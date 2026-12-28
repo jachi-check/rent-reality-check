@@ -36,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <p>AI 답의 출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a>. 순위가 아니라 AI가 쓴 문장을 옮겼고, 많이 나온 동네가 좋은 동네라는 뜻은 아니에요.</p>
             <p>계약의 출처: <a href="https://data.seoul.go.kr/dataList/OA-21276/S/1/datasetView.do">서울특별시 공공데이터, 서울시 부동산 전월세가 정보</a>(공공누리 제1유형).</p>
             <p>신고된 계약만 세므로 실제 매물과 다를 수 있어요. 계약 전에 등기부등본과 관리비를 직접 확인해 주세요.</p>
+            <p>이 사이트의 코드: <a href="https://github.com/jachi-check/rent-reality-check">GitHub 저장소</a>. 누구나 가져다 고쳐 쓸 수 있어요.</p>
           </div>
         </footer>
       </body>
