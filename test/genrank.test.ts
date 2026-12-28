@@ -88,6 +88,11 @@ test("아직 도는 중인 주는 최신 주로 보지 않는다", async () => {
   assert.deepEqual(await completedWeeks(KEY), ["2026-12-20", "2026-12-13"]);
 });
 
+test("한 주를 두 번 쟀어도 그 주는 한 번만 센다", async () => {
+  serve([], [{ week_start: "2026-12-27", status: "failed" }, { week_start: "2026-12-27", status: "completed" }, { week_start: "2026-12-27", status: "completed" }, { week_start: "2026-12-20", status: "completed" }]);
+  assert.deepEqual(await completedWeeks(KEY), ["2026-12-27", "2026-12-20"]);
+});
+
 test("실패한 까닭을 알려 준다", async () => {
   respond(async () => json({ code: "RATE_LIMITED" }, 429));
   await assert.rejects(completedWeeks(KEY), kindOf("limit"));

@@ -42,10 +42,10 @@ export async function fetchGenRank(path: string, key: string): Promise<Json> {
   return body;
 }
 
-/** 측정이 끝난 전국 주. 새 주가 먼저다. */
+/** 측정이 끝난 전국 주. 새 주가 먼저다. 한 주에 질문 일부를 다시 재면 끝난 기록이 둘 이상이다. */
 export async function completedWeeks(key: string): Promise<string[]> {
   const body = await fetchGenRank("/runs?scope=national&weeks=26", key);
-  const weeks = list(body.runs, "runs").filter((r) => r.status === "completed").map((r) => text(r.week_start, "week_start")).sort().reverse();
+  const weeks = [...new Set(list(body.runs, "runs").filter((r) => r.status === "completed").map((r) => text(r.week_start, "week_start")))].sort().reverse();
   if (weeks.length === 0) throw failure("error", "끝난 측정이 없음");
   return weeks;
 }
