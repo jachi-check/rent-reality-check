@@ -77,5 +77,5 @@ test("넓이는 ㎡나 평이 숫자와 함께 적힌 답만 세고, 월세는 �
   const texts = ["전용 6평 안팎 원룸", "3~4평 방", "33㎡ 이하", "8월 평균 월세 50만 원", "상위 10 평균", "방이 넓은 편"];
   const range = { from: 30, to: 40 };
   const claims = [["20", "신림동", range], ["20", "봉천동", range], ["13", "신림동", range], ["06", "서울", range], ["05", "노원구", null]].map(([day, placeName, range]) => ({ week: `2026-12-${day}`, model: "가", placeName, range }) as Checked);
-  assert.deepEqual(areaLines(texts, claims), ["AI 답 6개 중 방 넓이를 적은 답은 3개예요", "동네나 구의 월세를 금액으로 말한 답은 2개예요. 고시원이 섞인 값은 뺐어요. 넓이는 ㎡나 평이 적힌 답을 모두 셌어요."]);
+  assert.deepEqual(areaLines(texts, claims), ["AI 답 6개 중 방 넓이를 적은 답은 3개예요", "동네나 구의 월세를 금액으로 말한 답은 2개예요. 고시원이나 오피스텔만의 값은 뺐어요. 넓이는 ㎡나 평이 적힌 답을 모두 셌어요."]);
 });

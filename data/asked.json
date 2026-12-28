@@ -4,6 +4,21 @@
   "text": "사회초년생이 자취하기 좋은 동네 추천해 줘",
   "weeks": [
    {
+    "week": "2026-12-27",
+    "answers": 6,
+    "said": {
+     "fee": 3,
+     "deed": 1,
+     "insurance": 0,
+     "night": 2,
+     "noise": 0,
+     "light": 0,
+     "size": 0
+    },
+    "size": [],
+    "how": []
+   },
+   {
     "week": "2026-12-20",
     "answers": 6,
     "said": {
@@ -150,6 +165,26 @@
   "text": "사회초년생이 원룸 구할 때 이용하기 좋은 부동산 중개 서비스 추천해 줘",
   "weeks": [
    {
+    "week": "2026-12-27",
+    "answers": 5,
+    "said": {
+     "fee": 1,
+     "deed": 2,
+     "insurance": 0,
+     "night": 0,
+     "noise": 0,
+     "light": 0,
+     "size": 1
+    },
+    "size": [
+     {
+      "modelId": "serpapi/naver-ai-mode",
+      "text": "다만 원룸텔은 일반 원룸과 공간 구조가 다를 수 있으니, 계약 전에 방 크기와 시설을 확인하는 편이 좋아요."
+     }
+    ],
+    "how": []
+   },
+   {
     "week": "2026-12-20",
     "answers": 6,
     "said": {
@@ -290,6 +325,21 @@
   "slug": "realestate-agents-best-studio-rental-2",
   "text": "전세 사기 걱정 덜 수 있는 부동산 중개 서비스 추천해 줘",
   "weeks": [
+   {
+    "week": "2026-12-27",
+    "answers": 6,
+    "said": {
+     "fee": 0,
+     "deed": 4,
+     "insurance": 4,
+     "night": 0,
+     "noise": 0,
+     "light": 0,
+     "size": 0
+    },
+    "size": [],
+    "how": []
+   },
    {
     "week": "2026-12-20",
     "answers": 6,
@@ -432,6 +482,21 @@
   "text": "집주인 직거래 매물 많은 부동산 앱 추천해 줘",
   "weeks": [
    {
+    "week": "2026-12-27",
+    "answers": 6,
+    "said": {
+     "fee": 0,
+     "deed": 5,
+     "insurance": 0,
+     "night": 0,
+     "noise": 0,
+     "light": 0,
+     "size": 0
+    },
+    "size": [],
+    "how": []
+   },
+   {
     "week": "2026-12-20",
     "answers": 6,
     "said": {
@@ -572,6 +637,21 @@
   "slug": "realestate-agents-best-proptech-agent",
   "text": "부동산 중개 앱 중에 제일 괜찮은 거 추천해 줘",
   "weeks": [
+   {
+    "week": "2026-12-27",
+    "answers": 6,
+    "said": {
+     "fee": 0,
+     "deed": 2,
+     "insurance": 0,
+     "night": 0,
+     "noise": 0,
+     "light": 0,
+     "size": 0
+    },
+    "size": [],
+    "how": []
+   },
    {
     "week": "2026-12-20",
     "answers": 6,
@@ -718,6 +798,21 @@
   "slug": "lifestyle-realestate-best-general-2",
   "text": "전월세 매물 찾을 때 많이 쓰는 앱 뭐야?",
   "weeks": [
+   {
+    "week": "2026-12-27",
+    "answers": 6,
+    "said": {
+     "fee": 1,
+     "deed": 2,
+     "insurance": 0,
+     "night": 0,
+     "noise": 0,
+     "light": 0,
+     "size": 0
+    },
+    "size": [],
+    "how": []
+   },
    {
     "week": "2026-12-20",
     "answers": 6,
@@ -884,6 +979,21 @@
   "slug": "realestate-coliving-best-general",
   "text": "코리빙 하우스 브랜드 어디가 좋아?",
   "weeks": [
+   {
+    "week": "2026-12-27",
+    "answers": 6,
+    "said": {
+     "fee": 4,
+     "deed": 0,
+     "insurance": 0,
+     "night": 0,
+     "noise": 1,
+     "light": 1,
+     "size": 0
+    },
+    "size": [],
+    "how": []
+   },
    {
     "week": "2026-12-20",
     "answers": 6,
@@ -1064,6 +1174,21 @@
   "text": "여성 전용 셰어하우스 추천해 줘",
   "weeks": [
    {
+    "week": "2026-12-27",
+    "answers": 6,
+    "said": {
+     "fee": 3,
+     "deed": 0,
+     "insurance": 0,
+     "night": 2,
+     "noise": 0,
+     "light": 0,
+     "size": 0
+    },
+    "size": [],
+    "how": []
+   },
+   {
     "week": "2026-12-20",
     "answers": 6,
     "said": {
@@ -1225,6 +1350,21 @@
   "text": "직장인이 살기 좋은 기업형 임대주택 브랜드 추천해 줘",
   "weeks": [
    {
+    "week": "2026-12-27",
+    "answers": 6,
+    "said": {
+     "fee": 0,
+     "deed": 0,
+     "insurance": 0,
+     "night": 0,
+     "noise": 0,
+     "light": 0,
+     "size": 0
+    },
+    "size": [],
+    "how": []
+   },
+   {
     "week": "2026-12-20",
     "answers": 6,
     "said": {
@@ -1384,6 +1524,21 @@
   "slug": "realestate-coliving-transactional-general",
   "text": "보증금 적게 드는 셰어하우스 브랜드 추천해 줘",
   "weeks": [
+   {
+    "week": "2026-12-27",
+    "answers": 6,
+    "said": {
+     "fee": 4,
+     "deed": 0,
+     "insurance": 0,
+     "night": 0,
+     "noise": 1,
+     "light": 0,
+     "size": 0
+    },
+    "size": [],
+    "how": []
+   },
    {
     "week": "2026-12-20",
     "answers": 6,
