@@ -40,8 +40,6 @@ export function ageNote(contractsTo: string, week: string): string {
   const months = Math.round((Date.parse(week) - Date.parse(contractsTo)) / (30.44 * 86_400_000));
   return months < 2 ? "" : keep(`AI가 답한 때보다 약 ${months === 12 ? "1년" : `${months}개월`} 앞선 계약이에요.`);
 }
-/** "2026-11-01" → "11/1" */
-export const monthDay = (iso: string) => iso.split("-").slice(1).map(Number).join("/");
 
 /** 답 원문의 마크다운 표시와 각주 번호를 걷어 낸다. 글자는 바꾸지 않는다. */
 export const plain = (text: string) => text.replace(/\\?\[강조 표시[^\]]*\]/g, "").replace(/\s*\[\d+(?:,\s*\d+)*\]/g, "").replace(/\*\*|\\(?=[~()\-.])/g, "").replace(/^[\s*#>|-]+|[\s*|]+$/g, "");

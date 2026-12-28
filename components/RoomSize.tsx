@@ -105,7 +105,7 @@ export function RoomDrawing({ waiting, here, there, others, area, areaName, onTh
         <div className="case" style={{ left: long(end) }} />
       </div>
       {children}
-      {counted.length > 0 && <p className="counted">신고된 계약 중 돈이 같은 {counted.join(", ")}을 크기순으로 놓고 한가운데 값을 썼어요. 아파트는 빼고 33㎡ 이하만 셌어요. 부엌과 화장실까지 합친 넓이라 남는 바닥은 더 좁아요. <span className="clause">AI 답 <a href={genrankQuestion(Q_JACHI)}>출처: GenRank.com</a></span></p>}
+      {counted.length > 0 && <p className="counted">같은 돈으로 신고된 {counted.join(", ")}의 한가운데 크기예요. 부엌과 화장실도 들어간 넓이예요. <span className="clause">AI 답 <a href={genrankQuestion(Q_JACHI)}>출처: GenRank.com</a></span></p>}
     </div>
   );
 }

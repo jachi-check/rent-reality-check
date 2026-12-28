@@ -112,6 +112,8 @@
     .said .ai::before { content: "AI 말 "; }
     .said .real::before { content: "계약 "; }
   }
+  /* 눈금 숫자끼리 붙지 않게 */
+  @media screen and (max-width: 359px) { .gap-axis .axis-num { font-size: 16px; } .gap-head small { display: none; } }
 }
 
 @layer base {
@@ -511,6 +513,7 @@ html:has(.lay[open]) { overflow: hidden; }
 /* 인쇄 단추를 누르면 그 종이 한 장만 남긴다. */
 @page { size: A4; margin: 14mm; }
 @layer print {
+  @media screen { .print-only { display: none; } }
   @media print {
     .no-print, body:has(.printing) :not(:has(.printing), .printing, .printing *) { display: none; }
     body:has(.printing) { background: none; font-size: 15px; }

@@ -5,7 +5,7 @@ import { fitBudget } from "../lib/budget.ts";
 import type { Budget, Place } from "../lib/types.ts";
 import { SMALL_COMPANY_CUT, YOUTH_RATES, youthLoan } from "../lib/loan-facts.ts";
 import { contractsFor } from "../lib/verdict.ts";
-import { count, keep, monthDay, percent, won } from "../lib/words.ts";
+import { count, dayName, keep, percent, won } from "../lib/words.ts";
 import { genrankEntity } from "../lib/site-info.ts";
 import { ErrorNotice } from "./ErrorNotice.tsx";
 import { SlowNotice } from "./SlowNotice.tsx";
@@ -46,7 +46,7 @@ export function BudgetRuler({ places, start, week, answers }: { places: BudgetPl
     <>
       <div className="in section">
         <h2>내 돈으로 다시 재기</h2>
-        <p className="read">{keep("신고된 월세와 전세 계약마다 월세에 대출 이자를 더해 한 달 금액을 내고, 내 조건에 드는 계약이 몇 %인지 보여 줘요. 넣은 숫자는 서버로 보내지 않아요.")}</p>
+        <p className="read">{keep("월세에 대출 이자를 더한 한 달 금액이 내 조건에 드는 계약이 몇 %인지 봐요. 넣은 숫자는 서버로 보내지 않아요.")}</p>
         <fieldset className="fields" aria-label="내 조건">
           <div className="field">
             <label htmlFor="cash">내 돈으로 낼 보증금 (만 원)</label>
@@ -84,13 +84,14 @@ export function BudgetRuler({ places, start, week, answers }: { places: BudgetPl
       <div className="in section" style={{ paddingTop: 40 }}>
         {budget !== start && file.state === "slow" && <SlowNotice>아래 비율은 바꾸기 전 조건으로 계산한 값이에요.</SlowNotice>}
         {budget !== start && file.state === "error" && <ErrorNotice onRetry={load}>아래 비율은 바꾸기 전 조건으로 계산한 값이에요.</ErrorNotice>}
+        <p className="read">{keep(`막대는 신고된 월세와 전세 계약 중 내 조건에 드는 비율이에요. AI 답은 ${dayName(week)} 주에 받은 ${answers}개 중 그 동네를 말한 개수예요.`)}</p>
         <ul className="fits">
           {rows.map(({ name, href, genrankSlug, fit, said }) => (
             <li key={name} className="fit">
               <a href={href} className="fit-name">{name}</a>
               <div className="fit-bar" aria-hidden="true"><i style={{ width: `${fit.share * 100}%` }} /></div>
               <b className="fit-num">{percent(fit.share)}</b>
-              <p className="fit-note">월세와 전세 계약 {count(fit.n)} 중 {count(fit.fits)}. {said ? keep(`${monthDay(week)} 주 AI 답 ${answers}개 중 ${said}개가 말한 동네`) : `${monthDay(week)} 주에는 AI가 말하지 않은 동네`} <a href={genrankEntity(genrankSlug)} aria-label={`GenRank.com ${name}`}>GenRank.com</a></p>
+              <p className="fit-note">{keep(`계약 ${count(fit.n)} 중 ${count(fit.fits)}, AI 답 ${said}개.`)} <a href={genrankEntity(genrankSlug)} aria-label={`GenRank.com ${name}`}>GenRank.com</a></p>
             </li>
           ))}
         </ul>

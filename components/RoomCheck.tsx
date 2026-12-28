@@ -282,7 +282,7 @@ export function RoomCheck({ places, picks, weeks, answers, basis, contracted, ar
         </div>
         <RoomDrawing waiting={waiting || noRent} here={shown.mine} there={shown.there} others={others} area={heard} areaName={mineName} onThere={compare}>
           <LayRoom again={heard !== null && heard === measured} money={money} here={mine} there={there} onArea={hear} />
-          <p className="told-none">{widerLine ?? keep(`휴대폰 카메라로 지금 있는 방이 몇 평인지 재서 ${here.name} 방이랑 견줘요.`)}</p>
+          <p className="told-none">{widerLine ?? keep("휴대폰 카메라로 지금 있는 방이 몇 평인지 재요.")}</p>
         </RoomDrawing>
         <div className="hero-result">
           {needsBook && file.state === "slow" && <SlowNotice>다 받으면 바로 재 볼게요.</SlowNotice>}
@@ -334,7 +334,7 @@ export function RoomCheck({ places, picks, weeks, answers, basis, contracted, ar
           <input id="room-area" type="number" inputMode="decimal" min={1} max={areaMax} step="any" value={area} onChange={(e) => setArea(e.target.value)} />
         </div>
         <p>
-          {widerLine ?? "넣으면 빨간 방이 본 방으로 바뀌고, 같은 돈으로 계약된 방 중 몇 건이 더 넓은지 나와요."}
+          {widerLine ?? "넣으면 그림과 결과가 본 방으로 바뀌어요."}
         </p>
         </div>
       </div>

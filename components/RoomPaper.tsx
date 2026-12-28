@@ -12,7 +12,7 @@ import { WRITER } from "./CheckMemo.tsx";
 export const sheetId = (roomId: string) => `room-${roomId}`;
 const BLANK = "blank";
 
-/** 적어 둔 방마다 한 장. 아직 없으면 빈칸에 손으로 적을 수 있는 종이가 나온다. */
+/** 적어 둔 방마다 한 장. 아직 없으면 물어볼 것만 보여 주고, 손으로 적을 칸은 인쇄할 때만 나온다. */
 export function RoomPaper({ rooms, kept, checks, contracted, change }: { rooms: SavedRoom[]; kept: boolean; checks: Map<string, RoomCheck>; contracted: string; change: (edit: (now: Notebook) => Notebook) => void }) {
   const [removed, setRemoved] = useState<{ room: SavedRoom; at: number } | null>(null);
   /** 누를 때마다 새 객체라서, 끝났다고 알리지 않는 브라우저에서도 다시 인쇄된다 */
@@ -52,7 +52,7 @@ export function RoomPaper({ rooms, kept, checks, contracted, change }: { rooms: 
   return (
     <section className="in section" id="paper">
       <h2>방 보러 갈 때 들고 갈 종이</h2>
-      <p className="read">{rooms.length > 0 ? `물어본 것은 체크해 두세요. ${kept ? "이 기기에만 남고 서버로 보내지 않아요." : "이 브라우저가 저장을 막고 있어서 화면을 닫으면 사라져요."}` : "위에서 방을 적어 두면 그 방 숫자가 채워지고 하나씩 체크할 수 있어요. 그냥 인쇄해서 손으로 적어도 돼요."}</p>
+      <p className="read">{rooms.length > 0 ? `물어본 것은 체크해 두세요. ${kept ? "이 기기에만 남고 서버로 보내지 않아요." : "이 브라우저가 저장을 막고 있어서 화면을 닫으면 사라져요."}` : "위에서 방을 적어 두면 그 방의 동네와 금액이 여기에 채워져요. 인쇄하면 손으로 적을 칸도 나와요."}</p>
       {sheets}
       <p className="read"><b>만든 사람.</b> {WRITER}</p>
     </section>
@@ -70,6 +70,7 @@ function Sheet({ room, check, contracted, printing, onPrint, onEdit, onRemove }:
   const questions = questionsFor(ctx);
   const message = brokerMessage(ctx);
   const lines = room && check && roomLines(room.place, check);
+  const blank = room ? undefined : "print-only";
 
   async function copy() {
     try {
@@ -98,7 +99,7 @@ function Sheet({ room, check, contracted, printing, onPrint, onEdit, onRemove }:
     <article className={printing ? "paper printing" : "paper"} id={room ? sheetId(room.id) : undefined} tabIndex={-1} aria-label={room ? `${room.place} 월세 ${won(room.rent)} 방` : "빈 종이"}>
       <table className="form-sheet">
         <tbody>
-          <tr>
+          <tr className={blank}>
             <th scope="row">본 방</th>
             <td>
               {room ? (
@@ -110,14 +111,14 @@ function Sheet({ room, check, contracted, printing, onPrint, onEdit, onRemove }:
               ) : <p className="blanks"><span className="clause"><b>동네</b><Gap /></span><span className="clause"><b>집 종류</b><Gap /></span><span className="clause"><b>보증금</b><Gap />만 원</span><span className="clause"><b>월세</b><Gap />만 원</span></p>}
             </td>
           </tr>
-          <tr>
+          <tr className={blank}>
             <th scope="row">{room ? <label htmlFor={`visit-${room.id}`}>방 보는 날</label> : "방 보는 날"}</th>
             <td>
               {room ? <input id={`visit-${room.id}`} type="date" max="9999-12-31" value={room.visit ?? ""} onChange={(e) => onEdit({ visit: e.target.value || null })} /> : <><Gap />월 <Gap />일</>}
               {room && !room.visit && <p className="note no-print">적으면 달력에 넣을 수 있어요.</p>}
             </td>
           </tr>
-          <tr>
+          <tr className={blank}>
             <th scope="row">{room ? <label htmlFor={`fee-${room.id}`}>들은 관리비<span className="sr"> (만 원)</span></label> : "들은 관리비"}</th>
             <td>
               {room ? <input id={`fee-${room.id}`} type="number" inputMode="decimal" min={0} step="any" value={room.fee ?? ""} onFocus={(e) => e.target.select()} onChange={(e) => onEdit({ fee: e.target.value === "" ? null : Math.max(0, Number(e.target.value)) })} /> : <Gap />}

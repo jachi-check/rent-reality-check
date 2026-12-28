@@ -6,7 +6,7 @@ import { GenRankSource } from "../components/GenRankSource.tsx";
 import { StaleNotice } from "../components/StaleNotice.tsx";
 import { askedLine, askedTotal } from "../lib/asked.ts";
 import { fitBudget } from "../lib/budget.ts";
-import { gapLines, gapRows, guLines, guMentions } from "../lib/gap.ts";
+import { gapRows, guLines, guMentions } from "../lib/gap.ts";
 import { START_BUDGET } from "../lib/loan-facts.ts";
 import { Q_JACHI } from "../lib/site-info.ts";
 import { checkRoom } from "../lib/room.ts";
@@ -63,7 +63,6 @@ export default async function Home() {
         <section>
           <div className="in section">
             <h2><GapTitle rows={gaps} /></h2>
-            <p className="read">{keep(gapLines(gaps)[0]!)}</p>
           </div>
           <GapTape rows={gaps} short />
           <div className="in">
