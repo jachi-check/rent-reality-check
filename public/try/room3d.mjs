@@ -1,0 +1,29 @@
+// 평면도를 벽이 선 방으로 세운다. 앞을 가리는 벽은 뒤에서 보면 안 그려져서 늘 안이 들여다보인다.
+import * as THREE from "three"; import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .92, ...o });
+export function stage(canvas, { spin = false } = {}) {
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, .1, 80), ctl = new OrbitControls(cam, canvas), group = new THREE.Group(), ghost = new THREE.Group();
+  r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xb9c2cf, 1.9), group, ghost); const sun = new THREE.DirectionalLight(0xfff1d6, 2.6); sun.position.set(4, 9, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 6; sun.shadow.bias = -.0006; Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7 }); scene.add(sun);
+  Object.assign(ctl, { enablePan: false, enableDamping: true, minPolarAngle: .15, maxPolarAngle: 1.35, autoRotate: spin && !matchMedia("(prefers-reduced-motion: reduce)").matches, autoRotateSpeed: .9 }); if (spin) ctl.enabled = false;
+  const tick = [], size = () => { const w = canvas.clientWidth, h = canvas.clientHeight, d = Math.min(2, devicePixelRatio); if (w && (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d))) { r.setPixelRatio(d); r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } return w; };
+  r.setAnimationLoop(() => { if (!size()) return; ctl.update(); tick.forEach((f) => f()); r.render(scene, cam); });
+  const clear = (g) => { g.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); g.clear(); };
+  /** P는 모서리(m, 오른쪽과 앞). 시계 방향이든 반대든 안쪽을 향하게 세운다. */
+  function build({ corners: P, high = 2.3, openings = [], person = null, bed = null }) {
+    clear(group); const turn = Math.sign(P.reduce((s, [x, y], i) => { const [u, v] = P[(i + 1) % P.length]; return s + x * v - u * y; }, 0)) || 1, Q = turn > 0 ? P : [...P].reverse();
+    const shape = new THREE.Shape(Q.map(([x, y]) => new THREE.Vector2(x, y))), floor = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: .12, bevelEnabled: false }), mat(0xd9b98c, { roughness: .7 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -.12; floor.receiveShadow = true; group.add(floor);
+    const lines = new THREE.Group(); Q.forEach(([x, y], i) => { const [u, v] = Q[(i + 1) % Q.length], len = Math.hypot(u - x, v - y); if (len < .03) return;
+      const w = new THREE.Mesh(new THREE.PlaneGeometry(len, high), mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: .12 })); w.position.set((x + u) / 2, high / 2, -(y + v) / 2); w.rotation.y = Math.atan2(v - y, u - x) + Math.PI; w.receiveShadow = true; group.add(w);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(len + .06, .035, .06), mat(0x111827, { roughness: .5 })); top.position.set((x + u) / 2, high, -(y + v) / 2); top.rotation.y = w.rotation.y; lines.add(top); }); group.add(lines);
+    for (const { name, a, b } of openings) { const len = Math.hypot(b[0] - a[0], b[1] - a[1]), [lo, hi] = name === "창" ? [.9, 2] : [0, 2], m = new THREE.Mesh(new THREE.BoxGeometry(len, hi - lo, .05), name === "창" ? mat(0x8ecbff, { emissive: 0x9fd4ff, emissiveIntensity: .5, roughness: .2 }) : mat(0x9a6b43)); m.position.set((a[0] + b[0]) / 2, (lo + hi) / 2, -(a[1] + b[1]) / 2); m.rotation.y = Math.atan2(b[1] - a[1], b[0] - a[0]); group.add(m); }
+    if (person) { const g = new THREE.Group(), body = new THREE.Mesh(new THREE.CapsuleGeometry(.17, .95, 8, 24), mat(0x2f6df6)), head = new THREE.Mesh(new THREE.SphereGeometry(.12, 24, 16), mat(0xf1c9a5)); body.position.y = .66; head.position.y = 1.5; g.add(body, head); g.position.set(person[0], 0, -person[1]); g.traverse((o) => { o.castShadow = true; }); group.add(g); }
+    if (bed) { const g = new THREE.Group(), base = new THREE.Mesh(new THREE.BoxGeometry(1.1, .3, 2), mat(0x7a5b3e)), top = new THREE.Mesh(new THREE.BoxGeometry(1.06, .18, 1.94), mat(0xf4f6fa)), quilt = new THREE.Mesh(new THREE.BoxGeometry(1.12, .1, 1.3), mat(0xffd21f)), pillow = new THREE.Mesh(new THREE.BoxGeometry(.62, .12, .34), mat(0xffffff)); base.position.y = .15; top.position.y = .39; quilt.position.set(0, .47, .33); pillow.position.set(0, .53, -.72); g.add(base, top, quilt, pillow); g.position.set(bed[0], 0, -bed[1]); g.rotation.y = bed[2] ?? 0; g.traverse((o) => { o.castShadow = true; o.receiveShadow = true; }); group.add(g); }
+    const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]), mid = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2], span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 3);
+    ctl.target.set(mid[0], .7, -mid[1]); if (!build.done) { const k = span * 2.75 + 2.2; cam.position.set(mid[0] + k * .52, k * .78, -mid[1] + k * .6); build.done = true; } return { mid, span };
+  }
+  /** 같은 돈의 다른 동네 방을 붉은 유리 상자로 겹친다. */
+  function over(area, [x, y], high = 2.3) { clear(ghost); if (!area) return; const s = Math.sqrt(area), g = new THREE.BoxGeometry(s, high, s), box = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xff4b33, transparent: true, opacity: .13, depthWrite: false, side: THREE.DoubleSide })), edge = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: 0xff2a10 })); box.position.set(x, high / 2 + .01, -y); edge.position.copy(box.position); ghost.add(box, edge); }
+  const toScreen = ([x, y, z]) => { const v = new THREE.Vector3(x, z, -y).project(cam); return [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight, v.z < 1]; };
+  return { build, over, tick, toScreen };
+}

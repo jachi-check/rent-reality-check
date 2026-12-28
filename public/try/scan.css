@@ -1,0 +1,33 @@
+:root { --ink: #111827; --soft: #5b6472; --mark: #ffd21f; --there: #ff4b33; --sheet: #ffffff; font-family: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif; color: var(--ink); -webkit-tap-highlight-color: transparent; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #b9c6d6; }
+section { position: fixed; inset: 0; display: none; }
+[data-at="start"] .start, [data-at="live"] .live, [data-at="done"] .done { display: block; }
+button { font: 600 17px/1 inherit; font-family: inherit; min-height: 52px; padding: 0 20px; border: 0; border-radius: 16px; background: #eef1f5; color: var(--ink); cursor: pointer; }
+button:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+.main { width: 100%; min-height: 60px; background: var(--ink); color: #fff; font-size: 19px; }
+.main:disabled { opacity: .6; }
+.small { word-break: keep-all; font-size: 14px; line-height: 1.55; color: var(--soft); }
+.start canvas { position: absolute; inset: 0 0 auto; width: 100%; height: 56%; }
+.start-text { position: absolute; inset: auto 0 0; padding: 0 24px calc(28px + env(safe-area-inset-bottom)); display: grid; gap: 16px; max-width: 520px; margin: auto; }
+h1 { font-size: clamp(38px, 11.5vw, 54px); line-height: 1.12; letter-spacing: -.035em; font-weight: 800; }
+.start-text p:not(.small) { font-size: 17px; line-height: 1.55; word-break: keep-all; }
+.trouble:empty { display: none; } .trouble { color: #b42318; font-weight: 600; }
+.live { background: #000; }
+.live video, #marks { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.say { position: absolute; top: calc(20px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 40px); padding: 13px 20px; border-radius: 999px; background: rgb(17 24 39 / .82); color: #fff; font-size: 18px; font-weight: 650; text-align: center; word-break: keep-all; }
+.tray { position: absolute; inset: auto 12px calc(14px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 124px 1fr auto; gap: 14px; align-items: center; padding: 12px; border-radius: 26px; background: rgb(255 255 255 / .94); }
+.tray canvas { width: 124px; height: 124px; border-radius: 16px; background: #eef1f5; }
+.tray b { display: block; font-size: 34px; letter-spacing: -.03em; font-weight: 800; font-variant-numeric: tabular-nums; } .tray span { font-size: 15px; line-height: 1.4; color: var(--soft); word-break: keep-all; }
+.done { background: #b9c6d6; }
+#room { position: absolute; inset: 0 0 auto; width: 100%; height: 56%; touch-action: none; }
+#tags { position: absolute; inset: 0 0 auto; height: 56%; pointer-events: none; overflow: hidden; }
+#tags span { position: absolute; translate: -50% -50%; padding: 4px 9px; border-radius: 999px; background: #fff; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#tags span.there { background: var(--there); color: #fff; font-size: 15px; }
+.sheet { position: absolute; inset: 54% 0 0; overflow-y: auto; padding: 24px 22px calc(28px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; background: var(--sheet); display: grid; gap: 14px; align-content: start; }
+.sheet h2 { font-size: 40px; word-break: keep-all; line-height: 1.1; letter-spacing: -.035em; font-weight: 800; } .sheet p { font-size: 16px; line-height: 1.5; word-break: keep-all; }
+.near { min-height: 50px; display: flex; gap: 8px; overflow-x: auto; margin: 0 -22px; padding: 2px 22px; scrollbar-width: none; } .near button { flex: none; min-height: 46px; padding: 0 16px; font-size: 16px; } .near button[aria-pressed="true"] { background: var(--there); color: #fff; }
+.sheet .versus { font-size: 19px; font-weight: 700; } .versus:empty { display: none; }
+.ceil { display: flex; align-items: center; gap: 12px; font-size: 16px; } .ceil input { flex: 1; min-width: 0; accent-color: var(--ink); height: 32px; } .ceil output { width: 3.2em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (min-width: 900px) { #room, #tags { width: 62%; height: 100%; } .sheet { inset: 0 0 0 62%; border-radius: 0; align-content: center; } .start canvas { width: 60%; height: 100%; left: 40%; } .start-text { inset: 0 auto 0 0; width: 40%; align-content: center; padding-left: 5vw; } }

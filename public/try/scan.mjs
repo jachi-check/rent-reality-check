@@ -1,0 +1,115 @@
+import { stage } from "./room3d.mjs";
+import { BINS, chances, heldAt, lensOf, linesIn, outline, plan, profile } from "./outline.mjs";
+
+const $ = (id) => document.getElementById(id), at = (name) => { document.body.dataset.at = name; }, RAD = Math.PI / 180, SECTORS = 18, LONG = 392;
+const MODEL = window.MODEL_URL ?? "https://huggingface.co/ColorKeyLab/depth-anything-v2-small-room-structure/resolve/main/onnx/model_quantized.onnx";
+const ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
+
+// 첫 화면의 방. 네모가 아닌 방도 된다는 것을 글 대신 보여 준다
+const L = [[-1.4, -1.5], [2.6, -1.5], [2.6, 0.4], [1.2, 0.4], [1.2, 2.4], [-1.4, 2.4]];
+stage($("demo"), { spin: true }).build({ corners: L, openings: [{ name: "창", a: [-1, 2.38], b: [0.6, 2.38] }, { name: "문", a: [2.58, -1.2], b: [2.58, -0.35] }], person: [0.3, 0], bed: [-0.8, 1.35, 0] });
+
+/** 모델은 화면이 멈추지 않게 따로 돌린다. */
+const code = `import * as ort from "${ORT}ort.wasm.bundle.min.mjs"; ort.env.wasm.wasmPaths = "${ORT}"; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1; ort.env.logLevel = "error";
+let s; const M = [.485, .456, .406], D = [.229, .224, .225];
+onmessage = async ({ data }) => { try {
+  if (data.url) { const store = await caches?.open("room-model").catch(() => null), kept = await store?.match(data.url); const res = kept ?? await fetch(data.url); if (!res.ok) throw new Error("모델을 받지 못했어요 " + res.status);
+    const total = +res.headers.get("content-length") || 31237376, parts = []; let n = 0; for (const rd = res.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; postMessage({ got: Math.min(1, n / total) }); }
+    const all = new Blob(parts); if (!kept) store?.put(data.url, new Response(all)).catch(() => {}); s = await ort.InferenceSession.create(await all.arrayBuffer(), { executionProviders: ["wasm"] }); return postMessage({ ready: true }); }
+  const { id, px, w, h } = data, x = new Float32Array(3 * w * h), t = performance.now(); for (let i = 0; i < w * h; i++) for (let c = 0; c < 3; c++) x[c * w * h + i] = (px[i * 4 + c] / 255 - M[c]) / D[c];
+  const o = await s.run({ pixel_values: new ort.Tensor("float32", x, [1, 3, h, w]) }), l = o.structure_logits; postMessage({ id, logits: Float32Array.from(l.data), gh: l.dims[2], gw: l.dims[3], ms: performance.now() - t });
+} catch (e) { postMessage({ error: String(e?.message ?? e) }); } };`;
+let worker, ready = false, got = 0;
+function wake() { if (worker) return; worker = new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })), { type: "module" }); worker.onmessage = ({ data }) => { if (data.got !== undefined) got = data.got; if (data.ready) { ready = true; feed(); } if (data.error) fail(data.error); if (data.id !== undefined) read(data); }; worker.onerror = (e) => fail(e.message || "이 브라우저에서는 AI 모델을 돌리지 못해요."); worker.postMessage({ url: MODEL }); }
+
+/** deviceorientation의 각도를 휴대폰의 오른쪽, 위, 앞으로 바꾼다(본 앱의 lib/lay.ts와 같다). */
+function rotation(alpha, beta, gamma) { const [sa, sb, sg] = [alpha, beta, gamma].map((d) => Math.sin(d * RAD)), [ca, cb, cg] = [alpha, beta, gamma].map((d) => Math.cos(d * RAD));
+  return { right: [ca * cg - sa * sb * sg, sa * cg + ca * sb * sg, -cb * sg], up: [-sa * cb, ca * cb, sb], ahead: [-ca * sg - sa * sb * cg, ca * sb * cg - sa * sg, -cb * cg] }; }
+
+let pose = null, trail = [], first = null, shots = [], frames = [], busy = false, stream = null, loop = 0, tooLong = 0, spent = [], lens = 0.62, live = null, past = [], ending = 0;
+const turned = () => { const a = pose.yaw - first; return ((a % 360) + 360) % 360; };
+addEventListener("deviceorientation", ({ alpha, beta, gamma }) => { if (beta === null) return; const axes = rotation(alpha ?? 0, beta, gamma), yaw = Math.atan2(axes.ahead[0], axes.ahead[1]) / RAD, pitch = Math.asin(Math.max(-1, Math.min(1, axes.ahead[2]))) / RAD, t = performance.now(); pose = { axes, yaw, pitch, told: [alpha, beta, gamma], t }; past = [...past.filter((q) => t - q.t < 400), pose]; trail = [...trail.filter((q) => t - q.t < 260), { t, yaw }]; });
+const speed = () => { if (trail.length < 2) return 0; const a = trail[0], b = trail.at(-1); return Math.abs(((b.yaw - a.yaw + 540) % 360) - 180) / Math.max(0.03, (b.t - a.t) / 1000); };
+
+function fail(why) { stop(); $("trouble").textContent = why; $("go").disabled = false; $("go").textContent = "방 찍기"; at("start"); }
+const stop = () => { stream?.getTracks().forEach((t) => t.stop()); stream = null; cancelAnimationFrame(loop); };
+
+$("go").onclick = async () => {
+  $("trouble").textContent = ""; $("go").disabled = true; $("go").textContent = "카메라를 켜고 있어요";
+  try {
+    const ask = window.DeviceOrientationEvent?.requestPermission; if (ask && (await DeviceOrientationEvent.requestPermission()) !== "granted") return fail("움직임 센서를 허용해야 도는 방향을 알 수 있어요.");
+    wake(); stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "environment", width: { ideal: 1440 }, height: { ideal: 1080 } } });
+  } catch (e) { return fail(e.name === "NotAllowedError" ? "카메라를 허용하지 않아서 찍을 수 없어요. 브라우저 설정에서 허용해 주세요." : "카메라를 켜지 못했어요. 카카오톡 안이라면 크롬이나 삼성 인터넷으로 열어 주세요."); }
+  $("video").srcObject = stream; await $("video").play().catch(() => {}); shots = []; frames = []; spent = []; ending = 0; first = null; live = null; at("live"); await new Promise((r) => setTimeout(r, 700));
+  if (!pose) return fail("이 기기는 움직임 센서를 알려 주지 않아서 찍을 수 없어요. 휴대폰으로 열어 주세요."); watch();
+};
+$("quit").onclick = () => { stop(); $("go").disabled = false; $("go").textContent = "방 찍기"; at("start"); };
+
+/** 화면은 센서보다 조금 늦게 온다(ms). */
+const LATE = window.LATE ?? 80;
+/** 한쪽을 다 봤는지. 천장 선이 안 보인 쪽(weak)은 휴대폰을 들고 두 번까지 다시 찍는다. */
+const state = (sector) => { const s = shots.filter((q) => q.sector === sector); return !s.length ? "없음" : s.some((q) => !q.weak) || s.length > 2 ? "됨" : "다시"; };
+/** 도는 동안 20도마다 한 장씩 고른다. 흔들리거나 너무 기울면 기다린다. */
+function watch() {
+  loop = requestAnimationFrame(watch); const v = $("video"); if (!v.videoWidth || !pose) return;
+  if (first === null) first = pose.yaw; const sector = Math.floor(((turned() + 10) % 360) / (360 / SECTORS)), fast = speed(), tip = pose.pitch, here = state(sector), all = Array.from({ length: SECTORS }, (_, i) => state(i)); let say = "그대로 천천히 도세요";
+  const over = all.every((q) => q === "됨"), up = here === "다시"; tooLong = fast > 55 ? tooLong + 1 : 0;
+  if (over) say = "다 봤어요. 평면도를 그리고 있어요"; else if (tooLong > 6) say = "조금만 천천히 도세요"; else if (up) say = tip < 12 ? "여기는 휴대폰을 조금 들어 주세요" : "좋아요, 그대로 도세요"; else if (tip > 30) say = "휴대폰을 조금 숙여 주세요"; else if (tip < -16) say = "휴대폰을 조금 세워 주세요"; else if (!shots.length) say = "제자리에서 오른쪽으로 도세요"; else if (!all.includes("없음")) say = "노란 쪽을 한 번 더 비춰 주세요";
+  $("say").textContent = say;
+  if (!over && fast < 50 && (up ? tip >= 12 && tip <= 40 : here === "없음" && tip >= -16 && tip <= 30)) take(sector); paint();
+  if (over && !ending && frames.length === shots.length) { ending = 1; setTimeout(finish, 500); }
+}
+function take(sector) {
+  const v = $("video"), W0 = v.videoWidth, H0 = v.videoHeight, k = LONG / Math.max(W0, H0), w = Math.floor(Math.min(W0, H0 * 0.75) * k / 14) * 14, h = LONG, cw = w / k, c = Object.assign(document.createElement("canvas"), { width: w, height: h }), g = c.getContext("2d", { willReadFrequently: true }), then = performance.now() - LATE, p = past.reduce((a, b) => (Math.abs(b.t - then) < Math.abs(a.t - then) ? b : a));
+  g.drawImage(v, (W0 - cw) / 2, 0, cw, H0, 0, 0, w, h); shots.push({ sector, w, h, axes: p.axes, told: p.told, t: Math.round(p.t), px: g.getImageData(0, 0, w, h).data, canvas: c }); navigator.vibrate?.(12); feed();
+}
+function feed() { if (!ready || busy) return; const id = shots.findIndex((s) => !s.sent); if (id < 0) return; busy = true; const s = shots[id]; s.sent = true; worker.postMessage({ id, px: s.px, w: s.w, h: s.h }); }
+function read({ id, logits, gw, gh, ms }) {
+  busy = false; const s = shots[id]; if (!s) return; spent.push(Math.round(ms)); frames.push({ p: chances(logits, gw, gh), gw, gh, w: s.w, h: s.h, axes: s.axes, f: lens * LONG });
+  s.weak = linesIn(frames.at(-1)).filter((l) => l.kind === "ceil").length < gw * 0.28; const lines = frames.flatMap(linesIn), { held } = heldAt(lines, 2.3), prof = profile(lines, 2.3, held); live = { lines, prof, room: frames.length > 9 ? outline(prof) : null, held }; feed();
+}
+
+/** AI가 찾은 선을 지금 카메라 화면의 제자리에 점으로 찍고, 아래에는 평면도를 키운다. */
+function paint() {
+  const c = $("marks"), g = c.getContext("2d"), d = Math.min(2, devicePixelRatio), w = c.clientWidth, h = c.clientHeight, v = $("video"); if (c.width !== Math.round(w * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+  const f = lens * Math.max(v.videoWidth, v.videoHeight) * Math.max(w / v.videoWidth, h / v.videoHeight), { right, up, ahead } = pose.axes, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  for (const { kind, turn, reach, sure } of live?.lines ?? []) { const q = [Math.sin(turn), Math.cos(turn), (kind === "ceil" ? 1 : -1) / reach], z = dot(ahead, q); if (z <= 0.05) continue; const x = w / 2 + f * dot(right, q) / z, y = h / 2 - f * dot(up, q) / z; if (x < -9 || x > w + 9 || y < -9 || y > h + 9) continue; g.globalAlpha = Math.min(1, sure); g.fillStyle = kind === "ceil" ? "#ffd21f" : "#4ade80"; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill(); } g.globalAlpha = 1;
+  const n = frames.length, ok = Array.from({ length: SECTORS }, (_, i) => state(i) === "됨" && shots.every((s, j) => s.sector !== i || s.weak !== undefined)).filter(Boolean).length; $("count").textContent = ready ? `${Math.round(ok / SECTORS * 100)}%` : `${Math.round(got * 100)}%`; $("what").textContent = !ready ? "AI 모델을 받고 있어요. 먼저 돌아도 괜찮아요" : n < 3 ? "벽과 천장을 찾고 있어요" : live?.room ? `벽 ${live.room.walls.length}개를 찾았어요` : "평면도를 그리고 있어요"; map();
+}
+function map() {
+  const c = $("map"), g = c.getContext("2d"), S = c.width, m = S / 9.5, X = (x) => S / 2 + x * m, Y = (y) => S / 2 - y * m, turn0 = first * RAD, spin = (x, y) => [x * Math.cos(turn0) - y * Math.sin(turn0), x * Math.sin(turn0) + y * Math.cos(turn0)]; g.clearRect(0, 0, S, S);
+  for (let i = 0; i < SECTORS; i++) { const a = (i * 20 - 90) * RAD; g.beginPath(); g.lineWidth = 14; g.strokeStyle = { 됨: "#111827", 다시: "#f5b800", 없음: "#cfd6df" }[state(i)]; g.arc(S / 2, S / 2, S / 2 - 16, a - 8 * RAD, a + 8 * RAD); g.stroke(); }
+  if (live?.room) { const { corners, tilt } = live.room, co = Math.cos(tilt), si = Math.sin(tilt); g.beginPath(); corners.forEach(([x, y], i) => { const [u, v] = spin(x * co + y * si, y * co - x * si); g[i ? "lineTo" : "moveTo"](X(u), Y(v)); }); g.closePath(); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 12; g.lineJoin = "round"; g.strokeStyle = "#111827"; g.stroke(); }
+  g.fillStyle = "#e0a800"; live?.prof.forEach((b, i) => { if (!b) return; const a = (i + 0.5) / BINS * Math.PI * 2, [u, v] = spin(b.away * Math.sin(a), b.away * Math.cos(a)); g.beginPath(); g.arc(X(u), Y(v), 6, 0, 7); g.fill(); });
+  const now = turned() * RAD; g.fillStyle = "#2f6df6"; g.beginPath(); g.moveTo(S / 2, S / 2); g.arc(S / 2, S / 2, 92, now - Math.PI / 2 - 0.45, now - Math.PI / 2 + 0.45); g.closePath(); g.globalAlpha = 0.35; g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(S / 2, S / 2, 17, 0, 7); g.fill();
+}
+
+const data = await (await fetch(new URL("./data.json", import.meta.url))).json(), k = data.rents.indexOf(35), PY = 3.3058;
+let view3, result, picked = null;
+function finish() {
+  stop(); lens = window.LENS ?? lensOf(frames).lens; frames.forEach((f) => { f.f = lens * LONG; }); at("done"); view3 ??= stage($("room")); view3.tick.length = 0; view3.tick.push(tags); picked = data.places.find((p) => p.name === "봉천동")?.name; show();
+}
+function show() {
+  const high = +$("high").value, { room, held, by } = plan(frames, high); $("highout").textContent = `${high.toFixed(2).replace(/0$/, "")}m`; result = room;
+  if (!room) { $("size").textContent = "벽을 충분히 찾지 못했어요"; $("shape").textContent = "불을 켜고, 천장과 벽이 만나는 선이 보이게 휴대폰을 세워 들고 다시 돌아 주세요."; return; }
+  const put = (t, w) => { const s = w.axis === "x" ? Math.sin(t) : Math.cos(t), d = w.at / s; return [d * Math.sin(t), d * Math.cos(t)]; }, xs = room.corners.map((c) => c[0]), ys = room.corners.map((c) => c[1]);
+  const holes = room.openings.flatMap(({ name, from, to }) => { const i = Math.floor(((((from + to) / 2 + room.tilt) / (Math.PI * 2)) % 1 + 1) % 1 * BINS), w = room.walls.find((q) => q.bins.includes(i)); if (!w) return []; const [a, b] = [put(from, w), put(to, w)], ok = Math.hypot(a[0] - b[0], a[1] - b[1]); return ok > 0.3 && ok < 4 ? [{ name, a, b }] : []; });
+  Object.assign(room, view3.build({ corners: room.corners, high, openings: holes, person: [0, 0] })); room.high = high;
+  $("size").textContent = `약 ${(room.area / PY).toFixed(1)}평`; const n = (name) => holes.filter((h) => h.name === name).length;
+  $("shape").textContent = `${room.area.toFixed(1)}㎡, ${room.corners.length > 4 ? `벽이 꺾인 방이에요. 모서리 ${room.corners.length}개` : `${(Math.max(...xs) - Math.min(...xs)).toFixed(1)}m × ${(Math.max(...ys) - Math.min(...ys)).toFixed(1)}m`}${n("창") ? `, 창 ${n("창")}` : ""}${n("문") ? `, 문 ${n("문")}` : ""}`;
+  $("facts").textContent = `시험판. 든 높이 ${held.toFixed(2)}m(${by}곳), 화각값 ${lens.toFixed(3)}, 벽에서 벗어난 정도 ${(room.off * 100).toFixed(0)}%, 한 장 ${Math.round(spent.reduce((a, b) => a + b, 0) / spent.length)}ms. 동네 방은 보증금 1,000만 원에 월세 35만 원으로 신고된 단독·다가구 계약의 가운데 크기예요.`; near();
+}
+function near() {
+  $("near").replaceChildren(...data.places.filter((p) => p.by[k]).map((p) => { const b = document.createElement("button"); b.textContent = `${p.name} ${p.by[k].pyeong}평`; b.setAttribute("aria-pressed", String(p.name === picked)); b.onclick = () => { picked = p.name === picked ? null : p.name; near(); }; return b; }));
+  const p = data.places.find((q) => q.name === picked), d = p && result.area / PY - p.by[k].pyeong; view3.over(p?.by[k].area, result.mid, result.high); $("versus").textContent = p ? (Math.abs(d) < 0.15 ? `${p.name} 방과 크기가 같아요` : `${p.name}으로 가면 ${Math.abs(d).toFixed(1)}평 ${d > 0 ? "좁아져요" : "넓어져요"}`) : "";
+}
+function tags() {
+  if (!result) return; const list = result.corners.flatMap(([x, y], i) => { const [u, v] = result.corners[(i + 1) % result.corners.length], len = Math.hypot(u - x, v - y); return len < 0.5 ? [] : [[`${len.toFixed(1)}m`, [(x + u) / 2, (y + v) / 2, 0], ""]]; }); if (picked) list.push([picked, [...result.mid, result.high + 0.15], "there"]);
+  const box = $("tags"); while (box.children.length < list.length) box.append(document.createElement("span")); while (box.children.length > list.length) box.lastChild.remove(); list.forEach(([t, p, cls], i) => { const [x, y] = view3.toScreen(p), s = box.children[i]; s.textContent = t; s.className = cls; s.style.left = `${x}px`; s.style.top = `${y}px`; });
+}
+$("high").oninput = () => frames.length && show();
+$("again").onclick = () => { $("go").disabled = false; $("go").click(); };
+$("save").onclick = async () => {
+  const body = JSON.stringify({ at: new Date().toISOString(), ua: navigator.userAgent, video: [$("video").videoWidth, $("video").videoHeight], lens, high: +$("high").value, area: result?.area, spent, shots: shots.map((s) => ({ sector: s.sector, w: s.w, h: s.h, told: s.told, t: s.t, jpg: s.canvas.toDataURL("image/jpeg", 0.85) })) }), file = new File([body], "room-scan.txt", { type: "text/plain" });
+  if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {}); Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: file.name }).click();
+};
