@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aimAt, clipNear, farWall, focalLength, heading, project, REACH, roomFrom, rotation, resized, sideWall, toCamera, turnLeft, type Vec, wallAhead } from "../lib/lay.ts";
+import { aimAt, clipNear, farWall, focalLength, heading, project, REACH, roomFrom, rotation, resized, sideWall, tallerCeiling, toCamera, turnLeft, type Vec, wallAhead } from "../lib/lay.ts";
 import { labelRows } from "../lib/lay-draw.ts";
 import { depthLine } from "../lib/words.ts";
 
@@ -33,9 +33,9 @@ test("가구를 피해 옆쪽 바닥 선을 겨눠도 벽까지의 거리가 같
 });
 
 /** 깊이 3.6m, 너비 3m인 방에서 뒷벽과 왼쪽 벽에서 back, left만큼 떨어져 선 사람이 앞벽부터 오른쪽으로 돌며 겨눈 다섯 번. off는 벽마다 똑바로 본 쪽에서 비껴 겨눈 각도, raised는 천장을 볼 때 휴대폰이 올라간 높이 */
-function turnAround({ back = 1.4, left = 1.8, held = 1.5, raised = 0, alpha = 0, off = [0, 0, 0, 0] } = {}) {
+function turnAround({ back = 1.4, left = 1.8, held = 1.5, raised = 0, alpha = 0, off = [0, 0, 0, 0], high = 2.3 } = {}) {
   const away = [3.6 - back, 3 - left, back, left];
-  return [seen(held, away[0]! - REACH, 0, { alpha }), ...away.map((m, i) => seen(held + raised, m - REACH, 2.3, { alpha: alpha - i * 90, yaw: off[i] }))];
+  return [seen(held, away[0]! - REACH, 0, { alpha }), ...away.map((m, i) => seen(held + raised, m - REACH, high, { alpha: alpha - i * 90, yaw: off[i] }))];
 }
 test("방 어디에 서서 어느 높이로 들고 돌아도 방 크기와 선 자리가 같다", () => {
   for (const back of [0.8, 1.4, 2.6]) for (const left of [0.9, 1.8]) for (const held of [1.05, 1.25, 1.5]) for (const alpha of [0, 77, 300]) {
@@ -55,6 +55,17 @@ test("몸을 덜 돌거나, 옷장을 피해 천장 선을 비껴 겨눠도 넓�
 test("천장을 볼 때 휴대폰이 5cm 올라가도 넓이는 5% 안쪽으로만 달라진다", () => {
   const { depth, width } = roomFrom(turnAround({ raised: 0.05 }), 2.3)!;
   assert.ok(Math.abs((depth * width) / 10.8 - 1) < 0.05, `${depth} × ${width}`);
+});
+test("천장이 높은 방에서 눈높이에 들고 재면, 천장이 더 높다고 알아채고 그 높이로 다시 계산하면 맞는다", () => {
+  for (const high of [2.7, 2.8, 3]) {
+    const taps = turnAround({ high }), low = roomFrom(taps, 2.3)!, taller = tallerCeiling(low.held, 2.3)!;
+    assert.ok(low.depth * low.width < 10.8 * 0.8, `${high}m 천장을 2.3m로 보면 작게 나온다`);
+    near(taller, high);
+    const { depth, width, held } = roomFrom(taps, taller)!;
+    near(depth * width, 10.8);
+    assert.equal(tallerCeiling(held, taller), null, "고친 뒤에는 더 묻지 않는다");
+  }
+  for (const held of [1.35, 1.5, 1.65]) assert.equal(tallerCeiling(roomFrom(turnAround({ held }), 2.3)!.held, 2.3), null, `천장이 2.3m인 방에서 ${held}m에 들었을 때`);
 });
 test("방향을 알려 주지 않는 기기에서는 똑바로 겨눈 것으로 본다", () => {
   const { depth, width } = roomFrom(turnAround().map(({ slope }) => ({ slope, turn: 0 })), 2.3)!;

@@ -5,7 +5,7 @@ export type Axes = { right: Vec; up: Vec; ahead: Vec };
 
 /** 천장 높이의 처음 값(m). 방마다 달라서 잰 뒤에 바꿀 수 있다. */
 export const CEILING = 2.3;
-/** 서서 보는 높이(m). 재지 않고 그린 방을 볼 때만 쓴다. */
+/** 서서 휴대폰을 눈높이에 든 높이(m). 재지 않고 그린 방을 볼 때와, 천장이 더 높은 방인지 알아볼 때 쓴다. */
 export const STANDING = 1.5;
 /** 눈높이에 든 휴대폰은 몸 가운데에서 이만큼 앞에 있고 몸을 돌리면 함께 돈다(m). 눈에서 화면까지 32~36cm, 몸 가운데에서 눈까지 8cm쯤으로 어림했다. 더하지 않으면 방이 양쪽에서 그만큼씩 작게 재진다. */
 export const REACH = 0.4;
@@ -74,6 +74,9 @@ export function roomFrom([floor, ...walls]: Aim[], high: number): MyRoom | null 
   const depth = ahead.away + back + 2 * REACH, width = left + right + 2 * REACH;
   return { depth, width, held: ahead.held, spot: [left + REACH - width / 2, back + REACH], front: straight[0]! };
 }
+
+/** 휴대폰을 든 높이가 눈높이라기엔 낮게 나왔으면, 눈높이에 들었을 때의 천장 높이(m). 잰 길이가 모두 천장 높이에 비례해서 천장이 더 높은 방은 든 높이도 낮게 나온다. */
+export const tallerCeiling = (held: number, high: number): number | null => (held < 1.3 ? Math.round((high * STANDING * 10) / held) / 10 : null);
 
 /** 넓이가 area인 방을 내 방 모양 그대로 키우거나 줄였을 때, 선 자리에서 앞, 오른쪽, 뒤, 왼쪽 벽까지의 거리(m). 선 자리도 같은 비율로 옮겨서, 넓이가 같으면 네 벽이 모두 내 벽 자리에 온다. */
 export function resized({ depth, width, spot: [right, ahead] }: MyRoom, area: number): Walls {

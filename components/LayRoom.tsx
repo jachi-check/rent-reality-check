@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fonts } from "../lib/card.ts";
 import { cover, drawLaid, paintRoom, stillOf, type Laid, type View } from "../lib/lay-draw.ts";
-import { type Aim, aimAt, type Axes, CEILING, farWall, focalLength, heading, type MyRoom, REACH, roomFrom, rotation, sideWall, STANDING, TURN, turnLeft } from "../lib/lay.ts";
+import { type Aim, aimAt, type Axes, CEILING, farWall, focalLength, heading, type MyRoom, REACH, roomFrom, rotation, sideWall, STANDING, tallerCeiling, TURN, turnLeft } from "../lib/lay.ts";
 import { fitLens, type Still } from "../lib/lens.ts";
 import { LAY_HASH } from "../lib/site-info.ts";
 import { shareHash, type Money, type SizeRow } from "../lib/size.ts";
@@ -350,7 +350,7 @@ function Measured({ room: { name, area }, money, at, mine, laid, ready, high, ty
       </>
     );
   }
-  const { depth, width } = mine, floor = Math.round(depth * width), more = Math.round((parseFloat(pyeong(area)) - parseFloat(pyeong(floor))) * 10) / 10;
+  const { depth, width } = mine, floor = Math.round(depth * width), taller = tallerCeiling(mine.held, high), more = Math.round((parseFloat(pyeong(area)) - parseFloat(pyeong(floor))) * 10) / 10;
   if (laid) return (
     <>
       <p className="lay-say" role="status">{keep(Math.abs(more) < 0.3 ? `${name} 방이랑 크기가 비슷해요` : `${name} 방이 ${Math.abs(more)}평 더 ${more > 0 ? "넓어요" : "좁아요"}`)}</p>
@@ -363,7 +363,11 @@ function Measured({ room: { name, area }, money, at, mine, laid, ready, high, ty
     <>
       <p className="lay-say" role="status">{keep(`지금 있는\u00a0방은 약 ${pyeong(floor)}`)}</p>
       <p>{keep(`${metres(depth)} × ${metres(width)}, 약 ${floor}㎡예요. 보증금 ${money.deposit}에\u00a0월세\u00a0${money.rent}이면 ${name} 방은 부엌과 화장실까지 합쳐 보통 ${pyeong(area)}이에요.`)}</p>
-      <button type="button" className="pick main" onClick={onLay}>{keep(`${name} 방을 이 바닥에 겹쳐 보기`)}</button>
+      {taller && <>
+        <p>{keep(`눈높이에 들었나요? 그럼 천장이 ${metres(high)}보다 높은\u00a0방이에요.`)}</p>
+        <button type="button" className="pick main" onClick={() => onHigh(String(taller))}>{keep(`천장 ${metres(taller)}로 다시 계산하기`)}</button>
+      </>}
+      <button type="button" className={taller ? "pick" : "pick main"} onClick={onLay}>{keep(`${name} 방을 이 바닥에 겹쳐 보기`)}</button>
       <details className="fold" onToggle={(e) => { if (e.currentTarget.open) e.currentTarget.scrollIntoView(); }}>
         <summary>{keep(`천장을 ${metres(high)}로 봤어요. 다르면 고치기`)}</summary>
         <div className="field">
