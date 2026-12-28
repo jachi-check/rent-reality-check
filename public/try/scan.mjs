@@ -7,7 +7,7 @@ const ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
 
 // 첫 화면의 방. 네모가 아닌 방도 된다는 것을 글 대신 보여 준다
 const L = [[-1.4, -1.5], [2.6, -1.5], [2.6, 0.4], [1.2, 0.4], [1.2, 2.4], [-1.4, 2.4]];
-stage($("demo"), { spin: true }).build({ corners: L, openings: [{ name: "창", a: [-1, 2.38], b: [0.6, 2.38] }, { name: "문", a: [2.58, -1.2], b: [2.58, -0.35] }], person: [0.3, 0], bed: [-0.8, 1.35, 0] });
+stage($("demo"), { spin: true }).build({ corners: L, openings: [{ name: "창", a: [-1, 2.38], b: [0.6, 2.38] }, { name: "문", a: [2.58, -1.2], b: [2.58, -0.35] }], person: [0.75, -0.55], bed: [-0.8, 1.35, 0] });
 
 /** 모델은 화면이 멈추지 않게 따로 돌린다. */
 const code = `import * as ort from "${ORT}ort.wasm.bundle.min.mjs"; ort.env.wasm.wasmPaths = "${ORT}"; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1; ort.env.logLevel = "error";
@@ -74,13 +74,13 @@ function paint() {
   const c = $("marks"), g = c.getContext("2d"), d = Math.min(2, devicePixelRatio), w = c.clientWidth, h = c.clientHeight, v = $("video"); if (c.width !== Math.round(w * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
   const f = lens * Math.max(v.videoWidth, v.videoHeight) * Math.max(w / v.videoWidth, h / v.videoHeight), { right, up, ahead } = pose.axes, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   for (const { kind, turn, reach, sure } of live?.lines ?? []) { const q = [Math.sin(turn), Math.cos(turn), (kind === "ceil" ? 1 : -1) / reach], z = dot(ahead, q); if (z <= 0.05) continue; const x = w / 2 + f * dot(right, q) / z, y = h / 2 - f * dot(up, q) / z; if (x < -9 || x > w + 9 || y < -9 || y > h + 9) continue; g.globalAlpha = Math.min(1, sure); g.fillStyle = kind === "ceil" ? "#ffd21f" : "#4ade80"; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill(); } g.globalAlpha = 1;
-  const n = frames.length, ok = Array.from({ length: SECTORS }, (_, i) => state(i) === "됨" && shots.every((s, j) => s.sector !== i || s.weak !== undefined)).filter(Boolean).length; $("count").textContent = ready ? `${Math.round(ok / SECTORS * 100)}%` : `${Math.round(got * 100)}%`; $("what").textContent = !ready ? "AI 모델을 받고 있어요. 먼저 돌아도 괜찮아요" : n < 3 ? "벽과 천장을 찾고 있어요" : live?.room ? `벽 ${live.room.walls.length}개를 찾았어요` : "평면도를 그리고 있어요"; map();
+  const n = frames.length, ok = Array.from({ length: SECTORS }, (_, i) => state(i) === "됨" && shots.every((s, j) => s.sector !== i || s.weak !== undefined)).filter(Boolean).length; $("count").textContent = ready ? `${Math.round(ok / SECTORS * 100)}%` : `${Math.round(got * 100)}%`; $("what").textContent = !ready ? "AI 모델을 받고 있어요. 먼저 돌아도 괜찮아요" : n < 3 ? "벽과 천장을 찾고 있어요" : live?.room ? `벽 ${live.room.walls.length}개를 찾았어요` : "평면도를 그려요"; map();
 }
 function map() {
   const c = $("map"), g = c.getContext("2d"), S = c.width, m = S / 9.5, X = (x) => S / 2 + x * m, Y = (y) => S / 2 - y * m, turn0 = first * RAD, spin = (x, y) => [x * Math.cos(turn0) - y * Math.sin(turn0), x * Math.sin(turn0) + y * Math.cos(turn0)]; g.clearRect(0, 0, S, S);
   for (let i = 0; i < SECTORS; i++) { const a = (i * 20 - 90) * RAD; g.beginPath(); g.lineWidth = 14; g.strokeStyle = { 됨: "#111827", 다시: "#f5b800", 없음: "#cfd6df" }[state(i)]; g.arc(S / 2, S / 2, S / 2 - 16, a - 8 * RAD, a + 8 * RAD); g.stroke(); }
   if (live?.room) { const { corners, tilt } = live.room, co = Math.cos(tilt), si = Math.sin(tilt); g.beginPath(); corners.forEach(([x, y], i) => { const [u, v] = spin(x * co + y * si, y * co - x * si); g[i ? "lineTo" : "moveTo"](X(u), Y(v)); }); g.closePath(); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 12; g.lineJoin = "round"; g.strokeStyle = "#111827"; g.stroke(); }
-  g.fillStyle = "#e0a800"; live?.prof.forEach((b, i) => { if (!b) return; const a = (i + 0.5) / BINS * Math.PI * 2, [u, v] = spin(b.away * Math.sin(a), b.away * Math.cos(a)); g.beginPath(); g.arc(X(u), Y(v), 6, 0, 7); g.fill(); });
+  if (live && !live.room) { let last = null; g.lineWidth = 12; g.lineCap = "round"; g.strokeStyle = "#111827"; live.prof.concat(live.prof[0]).forEach((b, i) => { if (!b) { return; } const a = (i % BINS + 0.5) / BINS * Math.PI * 2, [u, v] = spin(b.away * Math.sin(a), b.away * Math.cos(a)), q = [X(u), Y(v), i, b.away]; if (last && q[2] - last[2] < 4 && Math.abs(q[3] - last[3]) < 0.5) { g.beginPath(); g.moveTo(last[0], last[1]); g.lineTo(q[0], q[1]); g.stroke(); } last = q; }); }
   const now = turned() * RAD; g.fillStyle = "#2f6df6"; g.beginPath(); g.moveTo(S / 2, S / 2); g.arc(S / 2, S / 2, 92, now - Math.PI / 2 - 0.45, now - Math.PI / 2 + 0.45); g.closePath(); g.globalAlpha = 0.35; g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(S / 2, S / 2, 17, 0, 7); g.fill();
 }
 
@@ -94,18 +94,22 @@ function show() {
   if (!room) { $("size").textContent = "벽을 충분히 찾지 못했어요"; $("shape").textContent = "불을 켜고, 천장과 벽이 만나는 선이 보이게 휴대폰을 세워 들고 다시 돌아 주세요."; return; }
   const put = (t, w) => { const s = w.axis === "x" ? Math.sin(t) : Math.cos(t), d = w.at / s; return [d * Math.sin(t), d * Math.cos(t)]; }, xs = room.corners.map((c) => c[0]), ys = room.corners.map((c) => c[1]);
   const holes = room.openings.flatMap(({ name, from, to }) => { const i = Math.floor(((((from + to) / 2 + room.tilt) / (Math.PI * 2)) % 1 + 1) % 1 * BINS), w = room.walls.find((q) => q.bins.includes(i)); if (!w) return []; const [a, b] = [put(from, w), put(to, w)], ok = Math.hypot(a[0] - b[0], a[1] - b[1]); return ok > 0.3 && ok < 4 ? [{ name, a, b }] : []; });
-  Object.assign(room, view3.build({ corners: room.corners, high, openings: holes, person: [0, 0] })); room.high = high;
+  Object.assign(room, view3.build({ corners: room.corners, high, openings: holes, person: null })); room.high = high;
   $("size").textContent = `약 ${(room.area / PY).toFixed(1)}평`; const n = (name) => holes.filter((h) => h.name === name).length;
   $("shape").textContent = `${room.area.toFixed(1)}㎡, ${room.corners.length > 4 ? `벽이 꺾인 방이에요. 모서리 ${room.corners.length}개` : `${(Math.max(...xs) - Math.min(...xs)).toFixed(1)}m × ${(Math.max(...ys) - Math.min(...ys)).toFixed(1)}m`}${n("창") ? `, 창 ${n("창")}` : ""}${n("문") ? `, 문 ${n("문")}` : ""}`;
-  $("facts").textContent = `시험판. 든 높이 ${held.toFixed(2)}m(${by}곳), 화각값 ${lens.toFixed(3)}, 벽에서 벗어난 정도 ${(room.off * 100).toFixed(0)}%, 한 장 ${Math.round(spent.reduce((a, b) => a + b, 0) / spent.length)}ms. 동네 방은 보증금 1,000만 원에 월세 35만 원으로 신고된 단독·다가구 계약의 가운데 크기예요.`; near();
+  $("facts").textContent = `든 높이 ${held.toFixed(2)}m(${by}곳), 화각값 ${lens.toFixed(3)}, 벽에서 벗어난 정도 ${(room.off * 100).toFixed(0)}%, 한 장 ${Math.round(spent.reduce((a, b) => a + b, 0) / spent.length)}ms, 찍은 장수 ${shots.length}`; near();
 }
 function near() {
   $("near").replaceChildren(...data.places.filter((p) => p.by[k]).map((p) => { const b = document.createElement("button"); b.textContent = `${p.name} ${p.by[k].pyeong}평`; b.setAttribute("aria-pressed", String(p.name === picked)); b.onclick = () => { picked = p.name === picked ? null : p.name; near(); }; return b; }));
   const p = data.places.find((q) => q.name === picked), d = p && result.area / PY - p.by[k].pyeong; view3.over(p?.by[k].area, result.mid, result.high); $("versus").textContent = p ? (Math.abs(d) < 0.15 ? `${p.name} 방과 크기가 같아요` : `${p.name}으로 가면 ${Math.abs(d).toFixed(1)}평 ${d > 0 ? "좁아져요" : "넓어져요"}`) : "";
 }
+/** 길이는 내 방의 검은 윗선 위에만 적는다. 두 방의 이름은 서로 먼 모서리에 붙인다. */
 function tags() {
-  if (!result) return; const list = result.corners.flatMap(([x, y], i) => { const [u, v] = result.corners[(i + 1) % result.corners.length], len = Math.hypot(u - x, v - y); return len < 0.5 ? [] : [[`${len.toFixed(1)}m`, [(x + u) / 2, (y + v) / 2, 0], ""]]; }); if (picked) list.push([picked, [...result.mid, result.high + 0.15], "there"]);
-  const box = $("tags"); while (box.children.length < list.length) box.append(document.createElement("span")); while (box.children.length > list.length) box.lastChild.remove(); list.forEach(([t, p, cls], i) => { const [x, y] = view3.toScreen(p), s = box.children[i]; s.textContent = t; s.className = cls; s.style.left = `${x}px`; s.style.top = `${y}px`; });
+  if (!result) return; const P = result.corners, H = result.high, side = picked && Math.sqrt(data.places.find((q) => q.name === picked).by[k].area) / 2, left = (list) => list.map((q) => [q, view3.toScreen(q)]);
+  const list = P.flatMap(([x, y], i) => { const [u, v] = P[(i + 1) % P.length], len = Math.hypot(u - x, v - y); return len < 0.7 ? [] : [[`${len.toFixed(1)}m`, view3.toScreen([(x + u) / 2, (y + v) / 2, H]), ""]]; });
+  if (picked) { const [mx, my] = result.mid, top = left([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [mx + a * side, my + b * side, H])).sort((a, b) => a[1][1] - b[1][1])[0][1]; list.push([`${picked} ${data.places.find((q) => q.name === picked).by[k].pyeong}평`, [top[0], top[1] - 22], "there"]); }
+  const low = left(P.map(([x, y]) => [x, y, 0])).sort((a, b) => b[1][1] - a[1][1])[0][1]; list.push([`내 방 ${(result.area / PY).toFixed(1)}평`, [low[0], low[1] + 20], "mine"]);
+  const box = $("tags"), W = box.clientWidth; while (box.children.length < list.length) box.append(document.createElement("span")); while (box.children.length > list.length) box.lastChild.remove(); list.forEach(([t, [x, y], cls], i) => { const s = box.children[i]; s.textContent = t; s.className = cls; const half = s.offsetWidth / 2 + 6; s.style.left = `${Math.max(half, Math.min(W - half, x))}px`; s.style.top = `${Math.max(20, y)}px`; });
 }
 $("high").oninput = () => frames.length && show();
 $("again").onclick = () => { $("go").disabled = false; $("go").click(); };
