@@ -1,15 +1,16 @@
 import { fonts, INK, png, RED, TAPE } from "./card.ts";
-import { type Axes, BEHIND, CEILING, clipNear, project, toCamera, type Vec } from "./lay.ts";
+import { type Axes, CEILING, clipNear, type MyRoom, project, toCamera, type Vec } from "./lay.ts";
 import { SITE_NAME } from "./site-info.ts";
 import { BED, DESK, fits, type Money } from "./size.ts";
+import { pyeong } from "./words.ts";
 
 /** 줄자 폭의 반(m) */
 const TAPE_HALF = 0.16;
 
-/** 깔아 볼 방. 이름은 짧은 이름이다. */
+/** 겹쳐 볼 방. 이름은 짧은 이름이다. */
 export type Laid = { name: string; area: number };
-/** 어디서 어느 쪽을 보는지. front는 방의 정면으로 잡은 쪽(라디안), w와 h는 화면 크기(px), eye는 눈높이(m), clear는 위쪽 단추가 가린 높이(px) */
-export type View = { axes: Axes; front: number; w: number; h: number; focal: number; eye: number; clear: number };
+/** 어디서 어느 쪽을 보는지. front는 방의 정면으로 잡은 쪽(라디안), w와 h는 화면 크기(px), eye는 눈높이(m), spot은 선 자리(방 가운데에서 오른쪽, 뒷벽에서 앞, m), clear는 위쪽 단추가 가린 높이(px) */
+export type View = { axes: Axes; front: number; w: number; h: number; focal: number; eye: number; spot: [right: number, ahead: number]; clear: number };
 /** 카메라 화면 위에는 바닥이 비치게 칠하고, 카메라가 없으면 천장까지 막힌 방을 그린다. */
 export type Look = keyof typeof LOOKS;
 const LOOKS = {
@@ -17,11 +18,11 @@ const LOOKS = {
   drawn: { floor: RED, end: "#e6eaea", sides: "#d3dadb", ceiling: "#f6f8f8", edge: INK },
 };
 
-/** 벽에 등을 대고 선 눈높이에서 본 방. 자리는 (가운데에서 오른쪽, 등 뒤 벽에서 앞, 바닥에서 위)이고 단위는 m다. mark는 내 방 벽까지의 거리 */
-export function paintRoom(g: CanvasRenderingContext2D, view: View, { name, area }: Laid, look: Look, mark: number | undefined, face: string) {
+/** 방 안에 서서 본 방. 자리는 (가운데에서 오른쪽, 뒷벽에서 앞, 바닥에서 위)이고 단위는 m다. mine은 재 놓은 내 방이고 뒷벽과 가운데를 맞춰 겹친다. */
+export function paintRoom(g: CanvasRenderingContext2D, view: View, { name, area }: Laid, look: Look, mine: MyRoom | null, face: string) {
   const { floor, end, sides, ceiling, edge } = LOOKS[look];
   const side = Math.sqrt(area), half = side / 2;
-  const seen = ([x, y, z]: Vec) => toCamera(view.axes, view.front, [x, y - BEHIND, z - view.eye]);
+  const seen = ([x, y, z]: Vec) => toCamera(view.axes, view.front, [x - view.spot[0], y - view.spot[1], z - view.eye]);
   function plane(corners: Vec[], fill: string | null, line?: string, width = 3) {
     const shown = clipNear(corners.map(seen)).map((p) => project(p, view));
     if (shown.length < 3) return;
@@ -46,9 +47,11 @@ export function paintRoom(g: CanvasRenderingContext2D, view: View, { name, area 
     const real = (view.focal * tall) / p[2];
     // 바탕 없는 글자는 억지로 키우면 그림의 선과 겹쳐서, 너무 작아지면 쓰지 않는다
     if (p[2] < 0.3 || (!back && real < 11)) return;
-    const size = Math.max(16, Math.min(44, real));
     let [x, y] = project(p, view);
-    const most = view.w * 0.92, below = view.clear + size * 0.68 + 10;
+    // 이름표가 들어갈 틈이 좁으면 글자를 줄인다
+    const gap = over ? (project(seen(over), view)[1] - view.clear - 16) / 1.36 : 44;
+    const size = Math.max(16, Math.min(44, view.w * 0.075, real, gap));
+    const most = view.w * 0.92, below = view.clear + size * 0.68 + 8;
     y += lines * size;
     if (!back) {
       // 반쯤 가려질 글자는 쓰지 않는다
@@ -80,31 +83,31 @@ export function paintRoom(g: CanvasRenderingContext2D, view: View, { name, area 
   plane(wall(-half, side, half, side), end, edge);
   for (const x of [-half, half]) plane(wall(x, 0, x, side), sides, edge);
   plane(flat(-half, 0, half, side), floor, edge, 4);
-  if (fits(area)) {
+  // 카메라에는 진짜 가구가 비쳐서 그리지 않는다
+  if (look === "drawn" && fits(area)) {
     plane(flat(-half, side - BED.h, -half + BED.w, side), null, "#fff", 2);
-    // 카메라 위에서는 "내 방 벽" 이름표에 반쯤 가려져서 책상을 뺀다
-    if (look === "drawn") plane(flat(half - DESK.w, side - DESK.h, half, side), null, "#fff", 2);
+    plane(flat(half - DESK.w, side - DESK.h, half, side), null, "#fff", 2);
     // 휴대폰 화면은 좁아서 침대가 다 안 들어온다. 글자는 줄자 쪽으로 당겨 둔다
     write("침대", [Math.min(-half + BED.w - 0.6, -0.7), side - BED.h / 2, 0], 0.17, "#fff");
-    if (look === "drawn") write("책상", [half - DESK.w / 2, side - DESK.h / 2, 0], 0.17, "#fff");
+    write("책상", [half - DESK.w / 2, side - DESK.h / 2, 0], 0.17, "#fff");
   }
 
   plane(flat(-TAPE_HALF, 0, TAPE_HALF, side), TAPE);
   for (let y = 0.5; y < side; y += 0.5) plane(flat(-TAPE_HALF, y - 0.012, y % 1 ? -TAPE_HALF / 2 : TAPE_HALF, y + 0.012), INK);
   for (let y = 1; y < side; y++) write(`${y}m`, [0, y, 0], 0.13, INK, undefined, 0.75);
   write(`${name} 방은 여기까지`, [0, side, 0.42], 0.22, "#fff", RED, 0, [0, side, 0]);
-  if (mark !== undefined) {
-    plane(flat(-3, mark - 0.03, 3, mark + 0.03), INK, "#fff", 2);
+  if (mine) {
+    plane(flat(-mine.width / 2, mine.depth - 0.03, mine.width / 2, mine.depth + 0.03), INK, "#fff", 2);
     // 깔린 방의 끝벽 글씨와 겹치지 않는 쪽에 적는다
-    write("내 방 벽", [0.8, mark, 0], 0.17, "#fff", INK, mark > side ? 1 : -1);
+    write(`내 방 벽 ${mine.depth.toFixed(1)}m`, [0.8, mine.depth, 0], 0.17, "#fff", INK, mine.depth > side ? 1.15 : -1.15);
   }
 }
 
 /** 카메라 화면을 w, h 칸에 꽉 채울 때의 배율. 영상 크기를 아직 모르면 세로 9:16으로 본다. */
 export const cover = (w: number, h: number, { videoWidth, videoHeight }: HTMLVideoElement) => Math.max(w / (videoWidth || 9), h / (videoHeight || 16));
 
-/** 지금 카메라 화면에 방을 깔아 한 장으로 만든다. 기기 안에서만 그린다. */
-export async function drawLaid(video: HTMLVideoElement, view: View, room: Laid, mark: number | undefined, { deposit, rent }: Money): Promise<Blob> {
+/** 지금 카메라 화면에 방을 겹쳐 한 장으로 만든다. 기기 안에서만 그린다. */
+export async function drawLaid(video: HTMLVideoElement, view: View, room: Laid, mine: MyRoom | null, { deposit, rent }: Money): Promise<Blob> {
   const width = 1080, strip = 270, scale = width / view.w, top = Math.round(view.h * scale);
   const canvas = Object.assign(document.createElement("canvas"), { width, height: top + strip });
   const g = canvas.getContext("2d")!;
@@ -112,7 +115,7 @@ export async function drawLaid(video: HTMLVideoElement, view: View, room: Laid, 
   const k = cover(view.w, view.h, video), w = video.videoWidth * k, h = video.videoHeight * k;
   g.scale(scale, scale);
   g.drawImage(video, (view.w - w) / 2, (view.h - h) / 2, w, h);
-  paintRoom(g, view, room, "live", mark, font.title);
+  paintRoom(g, view, room, "live", mine, font.title);
   // 글꼴을 기다리는 동안 손이 움직여도 누른 순간의 화면이 남게, 띠는 맨 나중에 그린다
   await Promise.all([document.fonts.load(`66px ${font.title}`, "가"), document.fonts.load(`66px ${font.body}`, "㎡")]);
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -124,7 +127,7 @@ export async function drawLaid(video: HTMLVideoElement, view: View, room: Laid, 
   g.textAlign = "left";
   g.textBaseline = "alphabetic";
   // 제목 글꼴에 없는 ㎡는 뒤에 적은 본문 글꼴로 나온다
-  for (const [text, y, size] of [[`${room.name} ${room.area}㎡ 방을 겹쳐 봤어요`, 88, 66], [`보증금 ${deposit}에 월세 ${rent}`, 158, 48], [`${SITE_NAME}  ${location.host}`, 220, 40]] as const) {
+  for (const [text, y, size] of [[`${room.name} ${pyeong(room.area)}(${room.area}㎡) 방을 겹쳐 봤어요`, 88, 66], [`보증금 ${deposit}에 월세 ${rent}`, 158, 48], [`${SITE_NAME}  ${location.host}`, 220, 40]] as const) {
     g.font = `${size}px ${font.title}, ${font.body}`;
     g.fillText(text, 48, top + y, width - 96);
   }

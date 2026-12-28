@@ -79,7 +79,7 @@ export function sizeLine(here: SizeRow, there: SizeRow, than = false): string {
 }
 
 export const metres = (v: number) => `${v.toFixed(1)}m`;
-/** 깔아 본 방의 한 변이 다른 방보다 얼마나 긴지 */
+/** 그린 방의 한 변이 다른 방보다 얼마나 긴지 */
 export function depthLine(name: string, side: number, than: string, thanSide: number): string {
   const more = side - thanSide;
   if (Math.abs(more) < 0.15) return `${name} 방은 ${than}이랑 한 변이 비슷해요`;

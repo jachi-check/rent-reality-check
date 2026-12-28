@@ -7,10 +7,10 @@ export type Axes = { right: Vec; up: Vec; ahead: Vec };
 export const CEILING = 2.3;
 /** 서서 보는 높이(m). 재지 않고 그린 방을 볼 때만 쓴다. */
 export const STANDING = 1.5;
-/** 벽에 등을 대고 휴대폰을 들면 휴대폰은 벽에서 이만큼 앞에 있다. 더하지 않으면 방이 그만큼 얕게 재진다. */
-export const BEHIND = 0.3;
-/** 이보다 먼 벽은 손이 조금만 떨려도 크게 바뀐다. */
-const FAR = 12;
+/** 눈높이에 든 휴대폰은 몸 가운데에서 이만큼 앞에 있고 몸을 돌리면 함께 돈다(m). 눈에서 화면까지 32~36cm, 몸 가운데에서 눈까지 8cm쯤으로 어림했다. 더하지 않으면 방이 양쪽에서 그만큼씩 작게 재진다. */
+export const REACH = 0.4;
+/** 휴대폰에서 벽까지 재는 거리(m). 더 멀면 손이 조금만 떨려도 크게 바뀐다. */
+const NEAREST = 0.3, FAR = 12;
 const NEAR = 0.05;
 
 const RAD = Math.PI / 180;
@@ -27,24 +27,48 @@ export function rotation(alpha: number, beta: number, gamma: number): Axes {
   };
 }
 
-/** 지금 보는 쪽이 북쪽에서 오른쪽으로 돈 각도(라디안). 발밑을 볼 때는 휴대폰 위쪽이 향한 쪽으로 본다. */
+/** 지금 보는 쪽이 북쪽에서 오른쪽으로 돈 각도(라디안). 발밑이나 머리 위를 볼 때는 휴대폰 위쪽으로 안다. */
 export function heading({ up, ahead }: Axes): number {
-  const [x, y] = Math.hypot(ahead[0], ahead[1]) > 0.35 ? ahead : up;
-  return Math.atan2(x, y);
+  const [x, y] = Math.hypot(ahead[0], ahead[1]) > 0.35 ? ahead : ahead[2] > 0 ? [-up[0], -up[1]] : up;
+  return Math.atan2(x!, y!);
 }
 
-/** 화면 가운데가 향한 높낮이. 위를 보면 +이고, 45도면 1이다. */
-export const slope = ({ ahead: [x, y, z] }: Axes) => z / Math.hypot(x, y);
+/** 화면 가운데로 겨눈 쪽. slope는 높낮이로 위를 보면 +이고 45도면 1이다. turn은 북쪽에서 오른쪽으로 돈 각도(라디안) */
+export type Aim = { slope: number; turn: number };
+export const aimAt = (axes: Axes): Aim => ({ slope: axes.ahead[2] / Math.hypot(axes.ahead[0], axes.ahead[1]), turn: heading(axes) });
 
-/** 같은 벽의 바닥 선과 천장 선을 본 기울기로 낸 벽까지의 거리와 휴대폰을 든 높이(m). 든 높이를 어림하지 않아서 가슴 높이로 들어도 맞고, 센서가 조금 틀려도 두 각에서 서로 지워진다. */
-export function farWall(floor: number, ceiling: number, high: number): { away: number; held: number } | null {
-  const away = high / (ceiling - floor), held = -floor * away;
-  return floor < 0 && ceiling > 0 && away >= 1 && away <= FAR && held >= 0.6 && held <= high - 0.3 ? { away, held } : null;
+const TURN = Math.PI / 2;
+/** 처음 본 벽에서 오른쪽으로 n번째 벽을 똑바로 보려면 오른쪽으로 더 돌 각도(라디안). 지나쳤으면 -다. */
+export const turnLeft = (first: Aim, n: number, now: Aim) => { const d = first.turn + n * TURN - now.turn; return Math.atan2(Math.sin(d), Math.cos(d)); };
+/** 벽을 똑바로 본 쪽이 straight일 때, 비껴 겨눈 기울기를 똑바로 겨눴을 때로 바꾼다. 비껴 보면 벽이 그만큼 멀어 보인다. */
+const faced = ({ slope, turn }: Aim, straight: number) => slope / Math.max(0.1, Math.cos(turn - straight));
+
+/** 같은 벽의 바닥 선과 천장 선을 겨눈 쪽으로 낸 벽까지의 거리와 휴대폰을 든 높이(m). 든 높이를 어림하지 않아서 가슴 높이로 들어도 맞고, 센서가 조금 틀려도 두 각에서 서로 지워진다. */
+export function farWall(floor: Aim, ceiling: Aim, high: number, straight = ceiling.turn): { away: number; held: number } | null {
+  const down = faced(floor, straight), up = faced(ceiling, straight), away = high / (up - down), held = -down * away;
+  return Math.cos(floor.turn - ceiling.turn) > 0.6 && down < 0 && up > 0 && away >= NEAREST && away <= FAR && held >= 0.8 && held <= high - 0.3 ? { away, held } : null;
 }
 /** 휴대폰을 든 높이를 알면 다른 벽은 천장 선만 봐도 된다. */
-export function sideWall(ceiling: number, held: number, high: number): number | null {
-  const away = (high - held) / ceiling;
-  return ceiling > 0 && away >= 0.7 && away <= FAR ? away : null;
+export function sideWall(ceiling: Aim, held: number, high: number, straight = ceiling.turn): number | null {
+  const up = faced(ceiling, straight), away = (high - held) / up;
+  return up > 0 && away >= NEAREST && away <= FAR ? away : null;
+}
+
+/** 잰 방(m). spot은 선 자리로, 방 가운데에서 오른쪽과 뒷벽에서 앞이다. front는 처음 본 벽 쪽(라디안) */
+export type MyRoom = { depth: number; width: number; held: number; spot: [right: number, ahead: number]; front: number };
+/** 앞벽의 바닥 선과 천장 선, 그리고 오른쪽으로 돌며 나머지 세 벽의 천장 선을 겨눈 것으로 방 크기를 낸다. 한자리에서 돌기만 해서 어디에 서도 되고 든 높이도 그대로다. */
+export function roomFrom([floor, ...walls]: Aim[], high: number): MyRoom | null {
+  if (!floor || walls.length < 4) return null;
+  // 벽은 서로 직각이라, 네 번 겨눈 쪽을 90도씩 되돌린 가운데 값이 벽을 똑바로 본 쪽이다. 한두 번 크게 비껴 겨눠도 끌려가지 않는다
+  const off = walls.map((wall, i) => -turnLeft(walls[0]!, i, wall));
+  const square = off.every((d) => Math.abs(d) < 1), [, a, b] = [...off].sort((x, y) => x - y), lean = (a! + b!) / 2;
+  const straight = walls.map(({ turn }, i) => (square ? walls[0]!.turn + i * TURN + lean : turn));
+  const ahead = farWall(floor, walls[0]!, high, straight[0]);
+  if (!ahead) return null;
+  const [right, back, left] = [1, 2, 3].map((i) => sideWall(walls[i]!, ahead.held, high, straight[i]));
+  if (!right || !back || !left) return null;
+  const depth = ahead.away + back + 2 * REACH, width = left + right + 2 * REACH;
+  return { depth, width, held: ahead.held, spot: [left + REACH - width / 2, back + REACH], front: straight[0]! };
 }
 
 /** front를 정면으로 둔 자리(오른쪽, 앞, 눈높이에서 위)를 카메라에서 본 자리(오른쪽, 위, 앞)로 바꾼다. */

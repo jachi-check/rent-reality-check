@@ -62,7 +62,7 @@ const QUESTIONS: Question[] = [
   },
   {
     id: "measure", when: "visit", applies: always,
-    text: () => "벽에 등을 대고 휴대폰으로 방 깊이와 너비를 재 보세요. 찍으면 넓이가 나와요.",
+    text: () => "휴대폰을 들고 제자리에서 한 바퀴 돌며 방을 재 보세요. 몇 평인지 나와요.",
     link: { href: "/ask", text: "재는 방법 보기" },
   },
   {

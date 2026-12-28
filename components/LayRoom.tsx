@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fonts } from "../lib/card.ts";
 import { cover, drawLaid, paintRoom, type Laid, type View } from "../lib/lay-draw.ts";
-import { type Axes, BEHIND, CEILING, farWall, focalLength, heading, rotation, sideWall, slope, STANDING } from "../lib/lay.ts";
+import { type Aim, aimAt, type Axes, CEILING, farWall, focalLength, heading, type MyRoom, REACH, roomFrom, rotation, sideWall, STANDING, turnLeft } from "../lib/lay.ts";
 import { LAY_HASH } from "../lib/site-info.ts";
 import { shareHash, type Money, type SizeRow } from "../lib/size.ts";
 import { depthLine, keep, metres, pyeong, shortName } from "../lib/words.ts";
@@ -23,8 +23,8 @@ type Step =
   | { at: "ready"; trouble: Trouble | null }
   /** 카메라와 센서를 써도 되는지 묻는 동안 */
   | { at: "opening" }
-  /** taps는 맞은편 벽의 바닥 선, 천장 선, 옆으로 옮겨 본 벽의 천장 선을 차례로 겨눈 기울기. laid면 재고 나서 방을 겹쳐 보는 중이다. */
-  | { at: "live"; stream: MediaStream; taps: number[]; laid: boolean; shot: Sent | "failed" | null }
+  /** taps는 STEPS의 순서로 겨눈 것. laid면 재고 나서 방을 겹쳐 보는 중이다. */
+  | { at: "live"; stream: MediaStream; taps: Aim[]; laid: boolean; shot: Sent | "failed" | null }
   | { at: "drawn"; by: "hand" | "tilt" };
 
 const byTouch = () => matchMedia("(pointer: coarse)").matches;
@@ -46,27 +46,30 @@ async function openCamera(tilt: Promise<boolean>): Promise<MediaStream | Trouble
   }
 }
 
-type Pose = { axes: Axes; front: number };
+/** compass는 몸을 돌린 만큼을 기기가 알려 주는지. 못 알려 주는 기기는 null이나 0만 준다. */
+type Pose = { axes: Axes; front: number; compass: boolean };
 /** 손으로 둘러볼 때. turn은 오른쪽으로, down은 아래로 돌린 각도(도) */
-const lookBy = ({ turn, down }: { turn: number; down: number }): Pose => ({ axes: rotation(-turn, 90 - down, 0), front: 0 });
+const lookBy = ({ turn, down }: { turn: number; down: number }): Pose => ({ axes: rotation(-turn, 90 - down, 0), front: 0, compass: false });
 const KEYS: Record<string, [right: number, down: number]> = { ArrowLeft: [-6, 0], ArrowRight: [6, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] };
 
-/** 같은 돈으로 계약된 방을 지금 선 바닥에 실제 크기로 깔아 본다. 카메라 화면은 기기 밖으로 나가지 않는다. */
+/** 지금 있는 방을 재고, 같은 돈으로 계약된 방을 그 바닥에 실제 크기로 겹쳐 본다. 카메라 화면은 기기 밖으로 나가지 않는다. */
 export function LayRoom({ again, money, here, there, onArea }: { /** 이미 잰 방이 그림에 있는지 */ again: boolean; money: Money; here: SizeRow; there: SizeRow; onArea: (area: number) => void }) {
   const [step, setStep] = useState<Step>({ at: "closed" });
   const [picked, setPicked] = useState("");
   const [high, setHigh] = useState(String(CEILING));
   /** 노란 줄에 붙은 말과, 지금 눌러도 되는지 */
-  const [aim, setAim] = useState({ ok: false, say: "" });
+  const [aim, setAim] = useState<Guide>({ ok: false, say: "", away: "" });
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const tools = useRef<HTMLDivElement>(null);
   const pose = useRef<Pose | null>(null);
-  /** 조금 전까지의 기울기와 그 시각(ms) */
-  const slopes = useRef<[at: number, slope: number][]>([]);
+  /** 조금 전까지 겨눈 쪽과 그 시각(ms) */
+  const aims = useRef<[at: number, aim: Aim][]>([]);
   const hand = useRef({ turn: 0, down: 10 });
   const grip = useRef({ x: 0, y: 0 });
+  /** 아래쪽 단추가 바뀐 시각(ms). 두 번 눌러서 다음 단추까지 눌리지 않게 한다. */
+  const changed = useRef(0);
   /** 허락을 기다리는 사이에 닫거나 다른 단추를 눌렀는지 알아내는 번호 */
   const asked = useRef(0);
 
@@ -74,10 +77,11 @@ export function LayRoom({ again, money, here, there, onArea }: { /** 이미 잰 
   const room = rooms.find((r) => r.name === picked) ?? rooms[0];
   const live = step.at === "live", drawn = step.at === "drawn";
   const stream = live ? step.stream : null;
-  const measured = live ? measure(step.taps, Number(high) >= 1.8 && Number(high) <= 5 ? Number(high) : CEILING) : null;
-  const laid = live && step.laid, eye = laid ? measured!.held! : STANDING, mark = laid ? measured!.width! : undefined;
+  const taps = live ? step.taps : [], ceiling = Number(high) >= 1.8 && Number(high) <= 5 ? Number(high) : CEILING;
+  const mine = roomFrom(taps, ceiling), laid = live && step.laid;
 
   useEffect(() => () => { asked.current++; }, []);
+  useEffect(() => { changed.current = performance.now(); }, [step.at, taps.length, laid]);
   useEffect(() => {
     if (!stream) return;
     video.current!.srcObject = stream;
@@ -92,12 +96,12 @@ export function LayRoom({ again, money, here, there, onArea }: { /** 이미 잰 
     // 옆으로 긴 PC 화면은 위아래가 좁아서, 더 숙여야 바닥이 반을 채운다
     hand.current = { turn: 0, down: byTouch() ? 10 : 24 };
     pose.current = drawn ? lookBy(hand.current) : null;
-    slopes.current = [];
+    aims.current = [];
     const tilt = ({ alpha, beta, gamma }: DeviceOrientationEvent) => {
       if (beta === null || gamma === null) return;
       const axes = rotation(alpha ?? 0, beta, gamma);
-      pose.current = { axes, front: felt ? pose.current!.front : heading(axes) };
-      slopes.current = [...slopes.current.slice(-60), [performance.now(), slope(axes)]];
+      pose.current = { axes, front: felt ? pose.current!.front : heading(axes), compass: !!alpha };
+      aims.current = [...aims.current.slice(-60), [performance.now(), aimAt(axes)]];
       if (!felt && drawn) setStep({ at: "drawn", by: "tilt" });
       felt = true;
     };
@@ -123,13 +127,13 @@ export function LayRoom({ again, money, here, there, onArea }: { /** 이미 잰 
       g.clearRect(0, 0, board.clientWidth, board.clientHeight);
       const view = sight();
       if (!view) return;
-      if (!live || laid) return paintRoom(g, view, room, live ? "live" : "drawn", mark, face);
-      const next = measured!.aim(slope(view.axes));
-      setAim((now) => (now.ok === next.ok && now.say === next.say ? now : next));
+      if (!live || laid) return paintRoom(g, view, room, live ? "live" : "drawn", mine, face);
+      const next = guide(taps, aimAt(view.axes), pose.current!.compass, ceiling);
+      setAim((now) => (now.say === next.say && now.away === next.away ? now : next));
     };
     draw();
     return () => cancelAnimationFrame(frame);
-  }, [step.at, laid, live && step.taps.length, high, room?.name, room?.area]);
+  }, [step.at, laid, taps.length, high, room?.name, room?.area]);
 
   /** 지금 화면에 보이는 대로. 센서 값이 아직 없거나, 화면이 바뀌어 캔버스가 막 사라졌으면 null이다. */
   function sight(): View | null {
@@ -137,7 +141,10 @@ export function LayRoom({ again, money, here, there, onArea }: { /** 이미 잰 
     const { clientWidth: w, clientHeight: h } = canvas.current, v = video.current;
     // 그린 방은 옆벽까지 보이게 카메라보다 넓게 본다
     const focal = v ? focalLength(Math.max(v.videoWidth || 9, v.videoHeight || 16) * cover(w, h, v)) : Math.max(w, h) / 2;
-    return { ...pose.current, w, h, focal, eye, clear: tools.current ? tools.current.offsetTop + tools.current.offsetHeight : 0 };
+    // 잰 방에서는 휴대폰이 몸을 따라 돌아서, 보는 쪽으로 팔 길이만큼 나가 있다
+    const { axes, front } = pose.current, turn = heading(axes) - front;
+    const stood = laid && mine ? { eye: mine.held, spot: [mine.spot[0] + REACH * Math.sin(turn), mine.spot[1] + REACH * Math.cos(turn)] as View["spot"] } : { eye: STANDING, spot: [0, REACH] as View["spot"] };
+    return { axes, front, w, h, focal, ...stood, clear: tools.current ? tools.current.offsetTop + tools.current.offsetHeight : 0 };
   }
   /** 지금 보는 쪽을 정면으로 잡는다. */
   function setFront() {
@@ -146,8 +153,8 @@ export function LayRoom({ again, money, here, there, onArea }: { /** 이미 잰 
   /** 누르는 순간 손이 흔들려서, 누르기 조금 전에 멈춰 있던 동안의 가운데 값을 쓴다. */
   function tap() {
     if (!live || !pose.current) return;
-    const now = performance.now(), still = slopes.current.filter(([at]) => at > now - 600 && at < now - 120).map(([, s]) => s).sort((a, b) => a - b);
-    setStep({ ...step, taps: [...step.taps, still[still.length >> 1] ?? slope(pose.current.axes)] });
+    const now = performance.now(), still = aims.current.filter(([at]) => at > now - 350 && at < now - 120).map(([, aim]) => aim).sort((a, b) => a.slope - b.slope);
+    setStep({ ...step, taps: [...step.taps, still[still.length >> 1] ?? aimAt(pose.current.axes)] });
   }
   function lookAround(right: number, down: number) {
     const now = hand.current;
@@ -193,7 +200,7 @@ export function LayRoom({ again, money, here, there, onArea }: { /** 이미 잰 
     const shown = (shot: Sent | "failed" | null) => setStep((now) => (now.at === "live" ? { ...now, shot } : now));
     const link = `${location.origin}/${shareHash({ ...money, here: here.name, there: there.name })}`;
     try {
-      const blob = await drawLaid(video.current!, { ...view, clear: 0 }, room, mark, money);
+      const blob = await drawLaid(video.current!, { ...view, clear: 0 }, room, mine, money);
       shown(await sendPicture(blob, `${room.name} 방 겹쳐 보기.png`, `${room.name} ${pyeong(room.area)} 방을 내 방에 겹쳐 봤어. 네 방도 재 봐.\n${link}`));
     } catch {
       shown("failed");
@@ -228,17 +235,18 @@ export function LayRoom({ again, money, here, there, onArea }: { /** 이미 잰 
             {live && <video ref={video} playsInline muted autoPlay />}
             <canvas ref={canvas} role="img" tabIndex={drawn ? 0 : -1} aria-label={live ? `${laid ? `카메라에 비친 바닥에 겹친 ${room.name} 방` : "방을 재는 카메라 화면"}` : `눈높이에서 본 ${room.name} 방.${byTouch() ? "" : " 화살표 키로 둘러봐요."}`}
               onClick={byHand || (live && !laid) ? undefined : setFront} onPointerDown={byHand ? hold : undefined} onPointerMove={byHand ? drag : undefined} onKeyDown={byHand ? turnByKey : undefined} />
-            {live && !laid && !measured!.width && <p className="lay-aim">{aim.say}</p>}
+            {live && !laid && !mine && <p className="lay-aim">{aim.say} {aim.away && <small>{aim.away}</small>}</p>}
             {/* shortcut: 눕힌 화면의 각도는 바로잡지 않고 세워 달라고만 한다, 눕혀 쓰려는 사람이 있으면 screen.orientation.angle만큼 돌린다 */}
             <p className="lay-upright">휴대폰을 세워 주세요</p>
             <div className="lay-top" ref={tools}>
-              <div role="group" aria-label="겹쳐 볼 방">
+              <div role="group" aria-label={live && !laid ? "재기" : "겹쳐 볼 방"}>
+                {live && !laid && taps.length > 0 && <button type="button" className="pick back" onClick={() => setStep({ ...step, taps: taps.slice(0, -1) })}>한 번 전으로</button>}
                 {(!live || laid) && rooms.map((r) => <button key={r.name} type="button" className="pick" aria-pressed={r === room} onClick={() => setPicked(r.name)}>{keep(`${r.name} ${pyeong(r.area)}`)}</button>)}
               </div>
               {close}
             </div>
           </div>
-          <div className="lay-foot">
+          <div className="lay-foot" onClickCapture={(e) => { if (performance.now() - changed.current < 400) e.stopPropagation(); }}>
             {!live ? <Stood room={room} other={rooms.find((r) => r !== room)} byHand={byHand} />
               : step.shot && step.shot !== "failed" ? (
                 <div className="sent" role="status">
@@ -246,8 +254,8 @@ export function LayRoom({ again, money, here, there, onArea }: { /** 이미 잰 
                   <button type="button" className="pick" onClick={() => setStep({ ...step, shot: null })}>다시 비추기</button>
                 </div>
               ) : <>
-                <Measured room={room} money={money} at={step.taps.length} {...measured!} laid={laid} ready={aim.ok} high={high} onHigh={setHigh} onTap={tap} onAgain={() => setStep({ ...step, taps: [], laid: false })}
-                  onLay={() => { setFront(); setStep({ ...step, laid: true }); }} onSend={send} onUse={(area) => { dialog.current!.close(); onArea(area); }} />
+                <Measured room={room} money={money} at={step.taps.length} mine={mine} laid={laid} ready={aim.ok} high={ceiling} typed={high} onHigh={setHigh} onTap={tap} onAgain={() => setStep({ ...step, taps: [], laid: false })}
+                  onLay={() => { if (pose.current && mine) pose.current.front = mine.front; setStep({ ...step, laid: true }); }} onSend={send} onUse={(area) => { dialog.current!.close(); onArea(area); }} />
                 {step.shot && <p role="alert">이 브라우저에서는 그림을 만들지 못했어요.</p>}
               </>}
           </div>
@@ -257,30 +265,42 @@ export function LayRoom({ again, money, here, there, onArea }: { /** 이미 잰 
   );
 }
 
-/** 겨눈 기울기로 낸 깊이와 너비(m), 휴대폰을 든 높이, 그리고 지금 겨눈 곳에 할 말 */
-function measure([floor, ceiling, across]: number[], high: number) {
-  const far = floor !== undefined && ceiling !== undefined ? farWall(floor, ceiling, high) : null;
-  const side = far && across !== undefined ? sideWall(across, far.held, high) : null;
-  const near = (away: number | null) => (away === null ? { ok: false, say: "천장 선에 맞추세요" } : { ok: true, say: `벽까지 ${metres(away + BEHIND)}` });
-  return {
-    depth: far && far.away + BEHIND, held: far?.held, width: side && side + BEHIND,
-    aim: (now: number) => floor === undefined ? (now < -0.06 ? { ok: true, say: "바닥 선" } : { ok: false, say: "아래로 기울이세요" })
-      : now < 0.03 ? { ok: false, say: "위로 기울이세요" }
-      : near(far ? sideWall(now, far.held, high) : farWall(floor, now, high)?.away ?? null),
-  };
+/** 잴 때 큰 글씨로 하는 말, 작은 글씨로 하는 말. 큰 글씨만 읽어도 맞게 움직이게 쓴다. */
+const STEPS = [
+  ["1/5 앞\u00a0벽의 바닥\u00a0선", "방 가운데쯤 서서 휴대폰을 눈높이에 들고, 앞\u00a0벽과 바닥이 만나는 선에 맞추세요. 침대가 가리면 그\u00a0벽에서 바닥이 보이는 곳이면 돼요."],
+  ["2/5 그\u00a0벽의 천장\u00a0선", "눈높이에 든 채로 휴대폰만 위로 기울여 맞추세요. 옷장이 가리면 그 옆으로 보이는 천장\u00a0선이면 돼요."],
+  ["3/5 오른쪽으로 돌아 천장\u00a0선", "그 자리에서 오른쪽으로 돌면 다음 벽이 보여요. 옷장이 가리면 그 옆으로 보이는 천장\u00a0선이면 돼요."],
+  ["4/5 한 번 더 돌아 천장\u00a0선", "그 자리에서 오른쪽으로 한 번 더 돌면 다음 벽이에요. 옷장이 가리면 그 옆으로 보이는 천장\u00a0선이면 돼요."],
+  ["5/5 마지막 벽의 천장\u00a0선", "그 자리에서 오른쪽으로 한 번만 더 돌면 마지막 벽이에요. 옷장이 가리면 그 옆으로 보이는 천장\u00a0선이면 돼요."],
+] as const;
+
+type Guide = { ok: boolean; say: string; away: string };
+/** 지금 겨눈 곳에 할 말과, 단추를 눌러도 되는지 */
+function guide(taps: Aim[], now: Aim, compass: boolean, high: number): Guide {
+  const no = (say: string, away = "") => ({ ok: false, say, away });
+  const [floor, first] = taps;
+  if (!floor) return now.slope < -0.2 ? { ok: true, say: "이 줄을 바닥 선에", away: "" } : no("아래로 기울이세요");
+  // 돌지 않고 같은 벽을 또 누르거나 벽을 건너뛰면 엉뚱한 방이 된다. 옷장을 피해 35도까지는 비껴 봐도 된다
+  const left = first && compass ? turnLeft(first, taps.length - 1, now) : 0;
+  if (Math.abs(left) > 0.61) return no(left < 0 && left > -2.4 ? "왼쪽으로 조금 도세요" : "오른쪽으로 도세요");
+  if (now.slope < 0.03) return no("위로 기울이세요");
+  const away = first ? sideWall(now, farWall(floor, first, high)?.held ?? high, high) : farWall(floor, now, high)?.away;
+  return away ? { ok: true, say: "이 줄을 천장 선에", away: `벽까지 ${metres(away + REACH)}` } : no("천장 선에 맞추세요", "맞췄는데 안 눌리면 한 번 전으로");
 }
 
 /** 어디에 서서 어느 선을 겨누는지 옆에서 본 그림 */
 const HowTo = () => (
-  <svg className="lay-how" viewBox="0 0 360 170" role="img" aria-label="벽에 등을 붙이고 서서 맞은편 벽의 바닥 선과 천장 선을 겨누는 그림">
+  <svg className="lay-how" viewBox="0 0 360 170" role="img" aria-label="방 가운데 서서 앞 벽의 바닥 선과 천장 선을 겨누고, 제자리에서 한 바퀴 도는 그림">
     <path d="M40 20H320V150H40Z" fill="#fff" stroke="var(--ink)" strokeWidth="4" />
-    <path d="M78 84 320 150M78 84 320 20" stroke="var(--tape)" strokeWidth="5" />
-    <circle cx="54" cy="64" r="10" fill="var(--ink)" />
-    <path d="M52 76V112L48 148M52 112 60 148M52 84 74 88" fill="none" stroke="var(--ink)" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M77 74V94" stroke="var(--red)" strokeWidth="6" />
+    <path d="M186 60 320 150M186 60 320 20" stroke="var(--tape)" strokeWidth="5" />
+    <circle cx="158" cy="60" r="10" fill="var(--ink)" />
+    <path d="M156 72V108L152 144M156 108 164 144M156 82 172 82 182 66" fill="none" stroke="var(--ink)" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M185 50V70" stroke="var(--red)" strokeWidth="6" />
+    <path d="M190 124C186 140 126 140 122 122" fill="none" stroke="var(--red)" strokeWidth="4" />
+    <path d="M113 128 121 111 132 125Z" fill="var(--red)" />
     <g fill="var(--red)"><circle cx="320" cy="150" r="13" /><circle cx="320" cy="20" r="13" /></g>
     <g fill="#fff" textAnchor="middle" fontSize="17" fontWeight="700"><text x="320" y="156">1</text><text x="320" y="26">2</text></g>
-    <g fill="var(--ink)" textAnchor="end" fontSize="17" fontWeight="600"><text x="296" y="122">바닥 선</text><text x="296" y="58">천장 선</text></g>
+    <g fill="var(--ink)" fontSize="17" fontWeight="600"><text x="300" y="93" textAnchor="end">바닥 선</text><text x="300" y="61" textAnchor="end">천장 선</text><text x="52" y="104">한 바퀴</text></g>
   </svg>
 );
 
@@ -289,11 +309,11 @@ function Ready({ name, opening, trouble, onCamera, onDrawn }: { name: string; op
     <>
       <h2>지금 있는 방이 몇 평인지 재요</h2>
       <HowTo />
-      <p>{keep("벽에 등을 붙이고 서서, 카메라에 나온 노란 줄을 선에 맞추고 눌러요.")}</p>
+      <p>{keep("방 가운데쯤 서서 휴대폰을 눈높이에 들어요. 노란 줄을 선에 맞추고 누르면서, 그 자리에서 오른쪽으로 한 바퀴 돌아요.")}</p>
       <ol>
-        <li>맞은편 벽의 바닥 선</li>
-        <li>같은 벽의 천장 선</li>
-        <li>{keep("옆으로 돌아서 한 번 더 천장 선")}</li>
+        <li>앞 벽의 바닥 선</li>
+        <li>그 벽의 천장 선</li>
+        <li className="rest">{keep("돌면서 나머지 벽 3개의 천장 선")}</li>
       </ol>
       {trouble && <p className="notice" role="alert">{TROUBLES[trouble]}</p>}
       <button type="button" className={trouble ? "pick" : "pick main"} disabled={opening} onClick={onCamera}>{opening ? "카메라를 켜고 있어요" : trouble ? "카메라 다시 켜 보기" : "카메라 켜고 재기"}</button>
@@ -304,47 +324,44 @@ function Ready({ name, opening, trouble, onCamera, onDrawn }: { name: string; op
 }
 
 /** 겨눌 곳을 하나씩 알려 주고, 다 재면 몇 평인지와 같은 돈의 다른 동네 방을 말한다. */
-function Measured({ room: { name, area }, money, at, depth, width, laid, ready, high, onHigh, onTap, onAgain, onLay, onSend, onUse }: {
-  room: Laid; money: Money; at: number; depth: number | null; width: number | null; laid: boolean; ready: boolean; high: string; onHigh: (high: string) => void;
+function Measured({ room: { name, area }, money, at, mine, laid, ready, high, typed, onHigh, onTap, onAgain, onLay, onSend, onUse }: {
+  room: Laid; money: Money; at: number; mine: MyRoom | null; laid: boolean; ready: boolean; high: number; typed: string; onHigh: (high: string) => void;
   onTap: () => void; onAgain: () => void; onLay: () => void; onSend: () => void; onUse: (area: number) => void;
 }) {
-  const again = <button type="button" className="pick" onClick={onAgain}>다시 재기</button>;
-  if (!depth || !width) {
-    const [say, more] = at === 0 ? ["1/3 맞은편 벽의 바닥 선", "벽에 등을 붙이고 서서, 노란 줄을 맞은편 벽과 바닥이 만나는 곳에 맞추세요. 가구가 가리면 옆의 보이는 바닥 선에 맞춰도 돼요."]
-      : at === 1 ? ["2/3 같은 벽의 천장 선", "서 있는 자리와 손 높이는 그대로 두고, 휴대폰만 천장 쪽으로 기울여 그 벽과 천장이 만나는 곳에 맞추세요."]
-      : at === 2 && depth ? ["3/3 옆으로 돌아서 천장 선", `방 깊이는 ${metres(depth)}예요. 이제 왼쪽이나 오른쪽 벽에 등을 붙이고, 마주 보이는 벽의 천장 선에 맞추세요.`]
-      : ["선이 맞지 않았어요", "바닥 선부터 다시 맞춰 주세요."];
+  const again = (say: string, main = false) => <button type="button" className={main ? "pick main" : "pick"} onClick={onAgain}>{say}</button>;
+  if (!mine) {
+    const [say, more] = STEPS[at] ?? ["선이 맞지 않았어요", "앞 벽의 바닥 선부터 다시 맞춰 주세요."];
     return (
       <>
         <p className="lay-say" role="status">{say}</p>
         <p>{keep(more)}</p>
-        {at < 2 || depth ? <button type="button" className="pick main" disabled={!ready} onClick={onTap}>{at === 0 ? "바닥 선에 맞췄어요" : "천장 선에 맞췄어요"}</button> : null}
-        {at > 0 && <div className="lay-row">{again}</div>}
+        {at < STEPS.length ? <button type="button" className="pick main" disabled={!ready} onClick={onTap}>{at === 0 ? "바닥 선에 맞췄어요" : "천장 선에 맞췄어요"}</button> : again("처음부터 다시 재기", true)}
       </>
     );
   }
-  const mine = Math.round(depth * width), more = Math.round((parseFloat(pyeong(area)) - parseFloat(pyeong(mine))) * 10) / 10;
+  const { depth, width } = mine, floor = Math.round(depth * width), more = Math.round((parseFloat(pyeong(area)) - parseFloat(pyeong(floor))) * 10) / 10;
   if (laid) return (
     <>
       <p className="lay-say" role="status">{keep(Math.abs(more) < 0.3 ? `${name} 방이랑 크기가 비슷해요` : `${name} 방이 ${Math.abs(more)}평 더 ${more > 0 ? "넓어요" : "좁아요"}`)}</p>
-      <p>{keep(`빨간 바닥이 ${name} 방의 보통 크기예요. 모양은 실제와 달라요. 비뚤면 벽을 똑바로 보고 화면을 누르세요.`)}</p>
-      <button type="button" className="pick main" onClick={() => onUse(mine)}>세 방을 한 그림에서 보기</button>
-      <div className="lay-row">{again}<button type="button" className="pick" onClick={onSend}>사진 보내기</button></div>
+      <p>{keep(`그 자리에서 처음 벽 쪽을 보세요. 빨간 바닥이 부엌과 화장실까지 합친 ${name} 방의 보통 크기예요. 비뚤면 그 벽을 똑바로 보고 화면을 누르세요.`)}</p>
+      <button type="button" className="pick main" onClick={() => onUse(floor)}>내 방까지 한 그림에서 보기</button>
+      <div className="lay-row">{again("다시 재기")}<button type="button" className="pick" onClick={onSend}>친구에게 보내기</button></div>
     </>
   );
   return (
     <>
-      <p className="lay-say" role="status">{keep(`지금 있는\u00a0방은 약 ${pyeong(mine)}`)}</p>
-      <p>{keep(`${metres(depth)} × ${metres(width)}, 약 ${mine}㎡예요. 보증금 ${money.deposit}에 월세 ${money.rent}이면 ${name} 방은 보통 ${pyeong(area)}이에요.`)}</p>
+      <p className="lay-say" role="status">{keep(`지금 있는\u00a0방은 약 ${pyeong(floor)}`)}</p>
+      <p>{keep(`${metres(depth)} × ${metres(width)}, 약 ${floor}㎡예요. 보증금 ${money.deposit}에\u00a0월세\u00a0${money.rent}이면 ${name} 방은 부엌과 화장실까지 합쳐 보통 ${pyeong(area)}이에요.`)}</p>
       <button type="button" className="pick main" onClick={onLay}>{keep(`${name} 방을 이 바닥에 겹쳐 보기`)}</button>
-      <div className="lay-row">{again}</div>
-      <details className="fold">
-        <summary>평수가 이상하면 천장 높이 고치기</summary>
+      <details className="fold" onToggle={(e) => { if (e.currentTarget.open) e.currentTarget.scrollIntoView(); }}>
+        <summary>{keep(`천장을 ${metres(high)}로 봤어요. 다르면 고치기`)}</summary>
         <div className="field">
           <label htmlFor="lay-high">천장 높이 (m)</label>
-          <input id="lay-high" type="number" inputMode="decimal" min={1.8} max={5} step={0.1} value={high} onChange={(e) => onHigh(e.target.value)} />
+          <input id="lay-high" type="number" inputMode="decimal" min={1.8} max={5} step={0.1} value={typed} onChange={(e) => onHigh(e.target.value)} />
         </div>
-        <p className="note">{keep("천장 높이로 거리를 계산해요. 모르면 2.3m로 두세요. 천장이 그보다 높은 방은 실제보다 작게 나와요.")}</p>
+        <p className="note">{keep("천장이 더 높으면 방이 실제보다 작게, 더 낮으면 크게 나와요. 네모난 방으로 보고 재서, 욕실이 튀어나온 방은 실제보다 크게 나와요.")}</p>
+        <p className="note">{keep("재는 동안 발을 옮겼거나, 옷장 윗선처럼 천장이 아닌 선에 맞췄으면 다시 재 주세요.")}</p>
+        <div className="lay-row">{again("처음부터 다시 재기")}</div>
       </details>
     </>
   );

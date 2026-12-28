@@ -48,9 +48,9 @@ export default async function Ask() {
       <section className="in section">
         <h2>줄자가 없으면 휴대폰으로 재 보세요</h2>
         <ol className="steps">
-          <li>{keep("벽에 등을 붙이고 서서 카메라로 맞은편 벽을 비춰요.")}</li>
-          <li>{keep("노란 줄을 그 벽의 바닥 선과 천장 선에 차례로 맞추면 벽까지 거리가 나와요.")}</li>
-          <li>{keep("옆 벽으로 옮겨 천장 선에 한 번 더 맞추면 몇 평인지 나와요.")}</li>
+          <li>{keep("방 가운데쯤 서서 휴대폰을 눈높이에 들고 앞 벽을 비춰요.")}</li>
+          <li>{keep("노란 줄을 그 벽의 바닥 선과 천장 선에 차례로 맞춰요.")}</li>
+          <li>{keep("제자리에서 돌면서 나머지 벽 3개의 천장 선에 맞추면 몇 평인지 나와요.")}</li>
           <li>{keep("같은 돈으로 계약된 다른 동네 방을 그 바닥에 겹쳐 볼 수 있어요.")}</li>
         </ol>
         <p><a className="pick main" href={`/${LAY_HASH}`}>내 방 크기 재기</a></p>
