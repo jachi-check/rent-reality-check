@@ -11,6 +11,8 @@ export const STANDING = 1.5;
 export const REACH = 0.4;
 /** 휴대폰에서 벽까지 재는 거리(m). 더 멀면 손이 조금만 떨려도 크게 바뀐다. */
 const NEAREST = 0.3, FAR = 12;
+/** 서서 눈높이에 들었다면 이보다 낮게 나올 수 없다(m). 천장이 3m인 방도 넘게 잡았다. 낮게 나오면 바닥 선이나 천장 선을 잘못 맞춘 것이다. */
+const LOWEST = 0.95;
 const NEAR = 0.05;
 
 const RAD = Math.PI / 180;
@@ -37,7 +39,7 @@ export function heading({ up, ahead }: Axes): number {
 export type Aim = { slope: number; turn: number };
 export const aimAt = (axes: Axes): Aim => ({ slope: axes.ahead[2] / Math.hypot(axes.ahead[0], axes.ahead[1]), turn: heading(axes) });
 
-const TURN = Math.PI / 2;
+export const TURN = Math.PI / 2;
 /** 처음 본 벽에서 오른쪽으로 n번째 벽을 똑바로 보려면 오른쪽으로 더 돌 각도(라디안). 지나쳤으면 -다. */
 export const turnLeft = (first: Aim, n: number, now: Aim) => { const d = first.turn + n * TURN - now.turn; return Math.atan2(Math.sin(d), Math.cos(d)); };
 /** 벽을 똑바로 본 쪽이 straight일 때, 비껴 겨눈 기울기를 똑바로 겨눴을 때로 바꾼다. 비껴 보면 벽이 그만큼 멀어 보인다. */
@@ -46,7 +48,7 @@ const faced = ({ slope, turn }: Aim, straight: number) => slope / Math.max(0.1, 
 /** 같은 벽의 바닥 선과 천장 선을 겨눈 쪽으로 낸 벽까지의 거리와 휴대폰을 든 높이(m). 든 높이를 어림하지 않아서 가슴 높이로 들어도 맞고, 센서가 조금 틀려도 두 각에서 서로 지워진다. */
 export function farWall(floor: Aim, ceiling: Aim, high: number, straight = ceiling.turn): { away: number; held: number } | null {
   const down = faced(floor, straight), up = faced(ceiling, straight), away = high / (up - down), held = -down * away;
-  return Math.cos(floor.turn - ceiling.turn) > 0.6 && down < 0 && up > 0 && away >= NEAREST && away <= FAR && held >= 0.8 && held <= high - 0.3 ? { away, held } : null;
+  return Math.cos(floor.turn - ceiling.turn) > 0.6 && down < 0 && up > 0 && away >= NEAREST && away <= FAR && held >= LOWEST && held <= high - 0.3 ? { away, held } : null;
 }
 /** 휴대폰을 든 높이를 알면 다른 벽은 천장 선만 봐도 된다. */
 export function sideWall(ceiling: Aim, held: number, high: number, straight = ceiling.turn): number | null {
@@ -54,6 +56,8 @@ export function sideWall(ceiling: Aim, held: number, high: number, straight = ce
   return up > 0 && away >= NEAREST && away <= FAR ? away : null;
 }
 
+/** 선 자리에서 앞, 오른쪽, 뒤, 왼쪽 벽까지의 거리(m) */
+export type Walls = [front: number, right: number, back: number, left: number];
 /** 잰 방(m). spot은 선 자리로, 방 가운데에서 오른쪽과 뒷벽에서 앞이다. front는 처음 본 벽 쪽(라디안) */
 export type MyRoom = { depth: number; width: number; held: number; spot: [right: number, ahead: number]; front: number };
 /** 앞벽의 바닥 선과 천장 선, 그리고 오른쪽으로 돌며 나머지 세 벽의 천장 선을 겨눈 것으로 방 크기를 낸다. 한자리에서 돌기만 해서 어디에 서도 되고 든 높이도 그대로다. */
@@ -69,6 +73,18 @@ export function roomFrom([floor, ...walls]: Aim[], high: number): MyRoom | null 
   if (!right || !back || !left) return null;
   const depth = ahead.away + back + 2 * REACH, width = left + right + 2 * REACH;
   return { depth, width, held: ahead.held, spot: [left + REACH - width / 2, back + REACH], front: straight[0]! };
+}
+
+/** 넓이가 area인 방을 내 방 모양 그대로 키우거나 줄였을 때, 선 자리에서 앞, 오른쪽, 뒤, 왼쪽 벽까지의 거리(m). 선 자리도 같은 비율로 옮겨서, 넓이가 같으면 네 벽이 모두 내 벽 자리에 온다. */
+export function resized({ depth, width, spot: [right, ahead] }: MyRoom, area: number): Walls {
+  const k = Math.sqrt(area / (depth * width));
+  return [(depth - ahead) * k, (width / 2 - right) * k, ahead * k, (width / 2 + right) * k];
+}
+
+/** 앞 벽에서 오른쪽으로 turn(라디안)만큼 돌았을 때 시선이 닿는 벽의 차례 */
+export function wallAhead(walls: Walls, turn: number): number {
+  const reach = walls.map((away, i) => { const c = Math.cos(turn - i * TURN); return c > 1e-9 ? away / c : Infinity; });
+  return reach.indexOf(Math.min(...reach));
 }
 
 /** front를 정면으로 둔 자리(오른쪽, 앞, 눈높이에서 위)를 카메라에서 본 자리(오른쪽, 위, 앞)로 바꾼다. */

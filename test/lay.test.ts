@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aimAt, clipNear, farWall, focalLength, heading, project, REACH, roomFrom, rotation, sideWall, toCamera, turnLeft, type Vec } from "../lib/lay.ts";
+import { aimAt, clipNear, farWall, focalLength, heading, project, REACH, roomFrom, rotation, resized, sideWall, toCamera, turnLeft, type Vec, wallAhead } from "../lib/lay.ts";
+import { labelRows } from "../lib/lay-draw.ts";
 import { depthLine } from "../lib/words.ts";
 
 const near = (got: number | null, want: number, what = "") => assert.ok(got !== null && Math.abs(got - want) < 1e-6, `${what} ${got} ≠ ${want}`);
@@ -136,4 +137,30 @@ test("한 변의 차이는 0.1m까지 말하고, 0.15m보다 덜 다르면 비�
   assert.equal(depthLine("봉천동", 4.36, "내 방", 3.6), "봉천동 방은 내 방보다 한 변이 0.8m 길어요");
   assert.equal(depthLine("봉천동", 4.36, "면목동 방", 5.2), "봉천동 방은 면목동 방보다 한 변이 0.8m 짧아요");
   for (const mine of [4.3, 4.5]) assert.equal(depthLine("봉천동", 4.36, "내 방", mine), "봉천동 방은 내 방이랑 한 변이 비슷해요");
+});
+
+test("겹쳐 보는 방은 내 방 모양 그대로라서, 넓이가 같으면 네 벽이 모두 내 벽 자리에 온다", () => {
+  const mine = roomFrom(turnAround(), 2.3)!, own = resized(mine, mine.depth * mine.width), wide = resized(mine, mine.depth * mine.width * 4);
+  [2.2, 1.2, 1.4, 1.8].forEach((away, i) => {
+    near(own[i]!, away, "같은 넓이");
+    near(wide[i]!, away * 2, "네 배 넓이");
+  });
+});
+test("보고 있는 벽은 90도씩 자르지 않고 시선이 닿는 벽으로 고른다", () => {
+  const long: [number, number, number, number] = [4, 1, 4, 1];
+  assert.deepEqual([0, 10, 40, 90, 170, 180, 270, -10, -40].map((d) => wallAhead(long, (d * Math.PI) / 180)), [0, 0, 1, 1, 2, 2, 3, 0, 3]);
+});
+test("눈높이일 수 없게 낮게 든 값은 받지 않는다", () => {
+  // 만든 사람이 2026-12-28에 사무실에서 잰 값. 칸막이 너머의 천장을 겨눠 0.83m 높이로 나왔다
+  assert.equal(farWall(seen(0.83, 2.37, 0), seen(0.83, 2.37, 2.3), 2.3), null);
+  assert.ok(farWall(seen(1.05, 2.37, 0), seen(1.05, 2.37, 2.3), 2.3));
+});
+test("두 벽의 이름표는 서로도, 상대의 선도 가리지 않는다", () => {
+  const half = 18;
+  for (let far = -200; far <= 380; far += 7) for (let near = far; near <= 420; near += 7) {
+    const { far: a, near: b } = labelRows({ far, near, half, top: 60, bottom: 380 });
+    if (a !== null) assert.ok(a - half >= 60 && a + half <= near, `먼 벽 ${far}, 가까운 벽 ${near}: ${a}`);
+    if (b !== null) assert.ok(b - half >= near && b + half <= 380, `먼 벽 ${far}, 가까운 벽 ${near}: ${b}`);
+    if (a !== null && b !== null) assert.ok(b - a >= 2 * half);
+  }
 });

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fonts } from "../lib/card.ts";
 import { cover, drawLaid, paintRoom, type Laid, type View } from "../lib/lay-draw.ts";
-import { type Aim, aimAt, type Axes, CEILING, farWall, focalLength, heading, type MyRoom, REACH, roomFrom, rotation, sideWall, STANDING, turnLeft } from "../lib/lay.ts";
+import { type Aim, aimAt, type Axes, CEILING, farWall, focalLength, heading, type MyRoom, REACH, roomFrom, rotation, sideWall, STANDING, TURN, turnLeft } from "../lib/lay.ts";
 import { LAY_HASH } from "../lib/site-info.ts";
 import { shareHash, type Money, type SizeRow } from "../lib/size.ts";
 import { depthLine, keep, metres, pyeong, shortName } from "../lib/words.ts";
@@ -141,14 +141,14 @@ export function LayRoom({ again, money, here, there, onArea }: { /** 이미 잰 
     const { clientWidth: w, clientHeight: h } = canvas.current, v = video.current;
     // 그린 방은 옆벽까지 보이게 카메라보다 넓게 본다
     const focal = v ? focalLength(Math.max(v.videoWidth || 9, v.videoHeight || 16) * cover(w, h, v)) : Math.max(w, h) / 2;
-    // 잰 방에서는 휴대폰이 몸을 따라 돌아서, 보는 쪽으로 팔 길이만큼 나가 있다
-    const { axes, front } = pose.current, turn = heading(axes) - front;
-    const stood = laid && mine ? { eye: mine.held, spot: [mine.spot[0] + REACH * Math.sin(turn), mine.spot[1] + REACH * Math.cos(turn)] as View["spot"] } : { eye: STANDING, spot: [0, REACH] as View["spot"] };
-    return { axes, front, w, h, focal, ...stood, clear: tools.current ? tools.current.offsetTop + tools.current.offsetHeight : 0 };
+    const { axes, front } = pose.current;
+    return { axes, front, w, h, focal, eye: laid && mine ? mine.held : STANDING, reach: REACH, clear: tools.current ? tools.current.offsetTop + tools.current.offsetHeight : 0 };
   }
-  /** 지금 보는 쪽을 정면으로 잡는다. */
+  /** 지금 보는 쪽을 정면으로 잡는다. 잰 방에서는 보고 있는 벽만 똑바로 맞추고 앞 벽을 바꾸지 않는다. */
   function setFront() {
-    if (pose.current) pose.current.front = heading(pose.current.axes);
+    if (!pose.current) return;
+    const now = heading(pose.current.axes);
+    pose.current.front = laid ? now - Math.round((now - pose.current.front) / TURN) * TURN : now;
   }
   /** 누르는 순간 손이 흔들려서, 누르기 조금 전에 멈춰 있던 동안의 가운데 값을 쓴다. */
   function tap() {
@@ -285,7 +285,7 @@ function guide(taps: Aim[], now: Aim, compass: boolean, high: number): Guide {
   if (Math.abs(left) > 0.61) return no(left < 0 && left > -2.4 ? "왼쪽으로 조금 도세요" : "오른쪽으로 도세요");
   if (now.slope < 0.03) return no("위로 기울이세요");
   const away = first ? sideWall(now, farWall(floor, first, high)?.held ?? high, high) : farWall(floor, now, high)?.away;
-  return away ? { ok: true, say: "이 줄을 천장 선에", away: `벽까지 ${metres(away + REACH)}` } : no("천장 선에 맞추세요", "맞췄는데 안 눌리면 한 번 전으로");
+  return away ? { ok: true, say: "이 줄을 천장 선에", away: `벽까지 ${metres(away + REACH)}` } : no("천장 선에 맞추세요", "안 눌리면 눈높이에 들고 한 번 전으로");
 }
 
 /** 어디에 서서 어느 선을 겨누는지 옆에서 본 그림 */
@@ -343,7 +343,7 @@ function Measured({ room: { name, area }, money, at, mine, laid, ready, high, ty
   if (laid) return (
     <>
       <p className="lay-say" role="status">{keep(Math.abs(more) < 0.3 ? `${name} 방이랑 크기가 비슷해요` : `${name} 방이 ${Math.abs(more)}평 더 ${more > 0 ? "넓어요" : "좁아요"}`)}</p>
-      <p>{keep(`그 자리에서 처음 벽 쪽을 보세요. 빨간 바닥이 부엌과 화장실까지 합친 ${name} 방의 보통 크기예요. 비뚤면 그 벽을 똑바로 보고 화면을 누르세요.`)}</p>
+      <p>{keep(`그 자리에서 돌며 벽을 보세요. 부엌과\u00a0화장실까지 합친 보통 ${name} 방을 내\u00a0방 모양대로 그렸어요. 비뚤면 벽을 똑바로\u00a0보고 화면을 누르세요.`)}</p>
       <button type="button" className="pick main" onClick={() => onUse(floor)}>내 방까지 한 그림에서 보기</button>
       <div className="lay-row">{again("다시 재기")}<button type="button" className="pick" onClick={onSend}>친구에게 보내기</button></div>
     </>
