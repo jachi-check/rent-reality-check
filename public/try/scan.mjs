@@ -108,7 +108,7 @@ function tags() {
   if (!result) return; const P = result.corners, H = result.high, side = picked && Math.sqrt(data.places.find((q) => q.name === picked).by[k].area) / 2, left = (list) => list.map((q) => [q, view3.toScreen(q)]);
   const list = P.flatMap(([x, y], i) => { const [u, v] = P[(i + 1) % P.length], len = Math.hypot(u - x, v - y); return len < 0.7 ? [] : [[`${len.toFixed(1)}m`, view3.toScreen([(x + u) / 2, (y + v) / 2, H]), ""]]; });
   if (picked) { const [mx, my] = result.mid, top = left([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [mx + a * side, my + b * side, H])).sort((a, b) => a[1][1] - b[1][1])[0][1]; list.push([`${picked} ${data.places.find((q) => q.name === picked).by[k].pyeong}평`, [top[0], top[1] - 22], "there"]); }
-  const low = left(P.map(([x, y]) => [x, y, 0])).sort((a, b) => b[1][1] - a[1][1])[0][1]; list.push([`내 방 ${(result.area / PY).toFixed(1)}평`, [low[0], low[1] + 20], "mine"]);
+  const here = view3.toScreen([0, 0, 0]); list.push([`내 방 ${(result.area / PY).toFixed(1)}평`, here, "mine"]); // 선 자리는 늘 방 안이다
   const box = $("tags"), W = box.clientWidth; while (box.children.length < list.length) box.append(document.createElement("span")); while (box.children.length > list.length) box.lastChild.remove(); list.forEach(([t, [x, y], cls], i) => { const s = box.children[i]; s.textContent = t; s.className = cls; const half = s.offsetWidth / 2 + 6; s.style.left = `${Math.max(half, Math.min(W - half, x))}px`; s.style.top = `${Math.max(20, y)}px`; });
 }
 $("high").oninput = () => frames.length && show();

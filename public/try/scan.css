@@ -21,11 +21,11 @@ h1 { font-size: clamp(38px, 11.5vw, 54px); line-height: 1.12; letter-spacing: -.
 .tray b { display: block; font-size: 34px; letter-spacing: -.03em; font-weight: 800; font-variant-numeric: tabular-nums; } .tray span { font-size: 15px; line-height: 1.4; color: var(--soft); word-break: keep-all; }
 #quit { position: absolute; top: calc(16px + env(safe-area-inset-top)); left: 14px; width: 48px; min-height: 48px; padding: 0; border-radius: 50%; background: rgb(17 24 39 / .82); color: #fff; font-size: 26px; font-weight: 400; }
 .done { background: #b9c6d6; }
-#room { position: absolute; inset: 0 0 auto; width: 100%; height: 56%; touch-action: none; }
-#tags { position: absolute; inset: 0 0 auto; height: 56%; pointer-events: none; overflow: hidden; }
+#room { position: absolute; inset: 0 0 auto; width: 100%; height: 50%; touch-action: none; }
+#tags { position: absolute; inset: 0 0 auto; height: 50%; pointer-events: none; overflow: hidden; }
 #tags span { position: absolute; translate: -50% -50%; padding: 4px 9px; border-radius: 999px; background: #fff; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #tags span.there, #tags span.mine { background: #d92f16; color: #fff; font-size: 15px; padding: 7px 12px; } #tags span.mine { background: var(--ink); }
-.sheet { position: absolute; inset: 54% 0 0; overflow-y: auto; padding: 24px 22px calc(28px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; background: var(--sheet); display: grid; gap: 14px; align-content: start; }
+.sheet { position: absolute; inset: 48% 0 0; overflow-y: auto; padding: 24px 22px calc(28px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; background: var(--sheet); display: grid; gap: 11px; align-content: start; }
 .sheet h2 { font-size: 40px; word-break: keep-all; line-height: 1.1; letter-spacing: -.035em; font-weight: 800; } .sheet p { font-size: 16px; line-height: 1.5; word-break: keep-all; }
 .near { min-height: 50px; display: flex; gap: 8px; overflow-x: auto; margin: 0 -22px; padding: 2px 22px; scrollbar-width: none; } .near button { flex: none; min-height: 46px; padding: 0 16px; font-size: 16px; } .near button[aria-pressed="true"] { background: #d92f16; color: #fff; }
 .sheet .versus { font-size: 19px; font-weight: 700; } .versus:empty { display: none; }

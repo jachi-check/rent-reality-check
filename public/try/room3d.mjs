@@ -23,8 +23,8 @@ export function stage(canvas, { spin = false } = {}) {
     ctl.target.set(mid[0], .7, -mid[1]); if (!build.done) { const k = span * 2.75 + 2.2; cam.position.set(mid[0] + k * .52, k * .78, -mid[1] + k * .6); build.done = true; } return { mid, span };
   }
   /** 같은 돈의 다른 동네 방을 붉은 유리 상자로 겹친다. */
-  function over(area, [x, y], high = 2.3) { clear(ghost); if (!area) return; const s = Math.sqrt(area) / 2, red = new THREE.MeshBasicMaterial({ color: 0xf03a20 }), bar = (w, h, d, a, b, c) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), red); q.position.set(x + a, b, c - y); ghost.add(q); }, t = .045;
-    for (const h of [.02, high]) for (const k of [-s, s]) { bar(2 * s + t, t, t, 0, h, k); bar(t, t, 2 * s + t, k, h, 0); } for (const a of [-s, s]) for (const c of [-s, s]) bar(t, high, t, a, high / 2, c); }
+  function over(area, [x, y], high = 2.3) { clear(ghost); if (!area) return; const s = Math.sqrt(area) / 2, red = new THREE.MeshBasicMaterial({ color: 0xe0341b }), faint = new THREE.MeshBasicMaterial({ color: 0xe0341b, transparent: true, opacity: .38, depthWrite: false }), bar = (w, h, d, a, b, c, m) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x + a, b, c - y); ghost.add(q); }, t = .04, n = .022;
+    for (const [h, w, m] of [[.02, t, red], [high, n, faint]]) for (const k of [-s, s]) { bar(2 * s + w, w, w, 0, h, k, m); bar(w, w, 2 * s + w, k, h, 0, m); } for (const a of [-s, s]) for (const c of [-s, s]) bar(n, high, n, a, high / 2, c, faint); }
   const toScreen = ([x, y, z]) => { const v = new THREE.Vector3(x, z, -y).project(cam); return [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight, v.z < 1]; };
   return { build, over, tick, toScreen };
 }
