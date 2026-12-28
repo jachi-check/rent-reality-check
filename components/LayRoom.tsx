@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { fonts } from "../lib/card.ts";
-import { cover, drawLaid, paintRoom, type Laid, type View } from "../lib/lay-draw.ts";
+import { cover, drawLaid, paintRoom, stillOf, type Laid, type View } from "../lib/lay-draw.ts";
 import { type Aim, aimAt, type Axes, CEILING, farWall, focalLength, heading, type MyRoom, REACH, roomFrom, rotation, sideWall, STANDING, TURN, turnLeft } from "../lib/lay.ts";
+import { fitLens, type Still } from "../lib/lens.ts";
 import { LAY_HASH } from "../lib/site-info.ts";
 import { shareHash, type Money, type SizeRow } from "../lib/size.ts";
 import { depthLine, keep, metres, pyeong, shortName } from "../lib/words.ts";
@@ -64,8 +65,12 @@ export function LayRoom({ again, money, here, there, onArea }: { /** 이미 잰 
   const canvas = useRef<HTMLCanvasElement>(null);
   const tools = useRef<HTMLDivElement>(null);
   const pose = useRef<Pose | null>(null);
-  /** 조금 전까지 겨눈 쪽과 그 시각(ms) */
-  const aims = useRef<[at: number, aim: Aim][]>([]);
+  /** 조금 전까지 휴대폰이 향한 쪽과 그 시각(ms) */
+  const aims = useRef<[at: number, axes: Axes][]>([]);
+  /** 바닥 선을 누를 때의 화면과, 거기서 고개를 들다가 가장 똑바로 앞을 본 화면. 천장 선을 누를 때의 화면까지 이어서 이 기기의 화각(lens)을 알아낸다. */
+  const low = useRef<Still | null>(null);
+  const mid = useRef<Still | null>(null);
+  const lens = useRef<number | null>(null);
   const hand = useRef({ turn: 0, down: 10 });
   const grip = useRef({ x: 0, y: 0 });
   /** 아래쪽 단추가 바뀐 시각(ms). 두 번 눌러서 다음 단추까지 눌리지 않게 한다. */
@@ -101,7 +106,7 @@ export function LayRoom({ again, money, here, there, onArea }: { /** 이미 잰 
       if (beta === null || gamma === null) return;
       const axes = rotation(alpha ?? 0, beta, gamma);
       pose.current = { axes, front: felt ? pose.current!.front : heading(axes), compass: !!alpha };
-      aims.current = [...aims.current.slice(-60), [performance.now(), aimAt(axes)]];
+      aims.current = [...aims.current.slice(-60), [performance.now(), axes]];
       if (!felt && drawn) setStep({ at: "drawn", by: "tilt" });
       felt = true;
     };
@@ -128,6 +133,8 @@ export function LayRoom({ again, money, here, there, onArea }: { /** 이미 잰 
       const view = sight();
       if (!view) return;
       if (!live || laid) return paintRoom(g, view, room, live ? "live" : "drawn", mine, face);
+      const level = (axes: Axes) => Math.abs(aimAt(axes).slope);
+      if (taps.length === 1 && level(view.axes) < 0.3 && (!mid.current || level(view.axes) < level(mid.current.axes) - 0.03)) mid.current = stillOf(video.current!, view.axes);
       const next = guide(taps, aimAt(view.axes), pose.current!.compass, ceiling);
       setAim((now) => (now.say === next.say && now.away === next.away ? now : next));
     };
@@ -140,7 +147,7 @@ export function LayRoom({ again, money, here, there, onArea }: { /** 이미 잰 
     if (!pose.current || !canvas.current) return null;
     const { clientWidth: w, clientHeight: h } = canvas.current, v = video.current;
     // 그린 방은 옆벽까지 보이게 카메라보다 넓게 본다
-    const focal = v ? focalLength(Math.max(v.videoWidth || 9, v.videoHeight || 16) * cover(w, h, v)) : Math.max(w, h) / 2;
+    const focal = v ? focalLength(Math.max(v.videoWidth || 9, v.videoHeight || 16) * cover(w, h, v), lens.current) : Math.max(w, h) / 2;
     const { axes, front } = pose.current;
     return { axes, front, w, h, focal, eye: laid && mine ? mine.held : STANDING, reach: REACH, clear: tools.current ? tools.current.offsetTop + tools.current.offsetHeight : 0 };
   }
@@ -153,8 +160,12 @@ export function LayRoom({ again, money, here, there, onArea }: { /** 이미 잰 
   /** 누르는 순간 손이 흔들려서, 누르기 조금 전에 멈춰 있던 동안의 가운데 값을 쓴다. */
   function tap() {
     if (!live || !pose.current) return;
-    const now = performance.now(), still = aims.current.filter(([at]) => at > now - 350 && at < now - 120).map(([, aim]) => aim).sort((a, b) => a.slope - b.slope);
-    setStep({ ...step, taps: [...step.taps, still[still.length >> 1] ?? aimAt(pose.current.axes)] });
+    const now = performance.now(), held = aims.current.filter(([at]) => at > now - 350 && at < now - 120).map(([, axes]) => axes).sort((a, b) => aimAt(a).slope - aimAt(b).slope);
+    const axes = held[held.length >> 1] ?? pose.current.axes, at = step.taps.length, still = at < 2 ? stillOf(video.current!, axes) : null;
+    if (at === 0) [low.current, mid.current] = [still, null];
+    // 한 번 알아낸 화각은 기기가 같으니, 다음에 못 알아내도 그대로 쓴다
+    if (at === 1 && low.current && mid.current && still) lens.current = fitLens(low.current, mid.current, still) ?? lens.current;
+    setStep({ ...step, taps: [...step.taps, aimAt(axes)] });
   }
   function lookAround(right: number, down: number) {
     const now = hand.current;

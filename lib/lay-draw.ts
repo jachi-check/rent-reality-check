@@ -1,5 +1,6 @@
 import { fonts, INK, png, RED, TAPE } from "./card.ts";
 import { type Axes, CEILING, clipNear, heading, type MyRoom, project, resized, toCamera, TURN, type Vec, wallAhead, type Walls } from "./lay.ts";
+import { edgesOf, type Still } from "./lens.ts";
 import { SITE_NAME } from "./site-info.ts";
 import { BED, DESK, fits, type Money } from "./size.ts";
 import { pyeong } from "./words.ts";
@@ -128,6 +129,16 @@ export function paintRoom(g: CanvasRenderingContext2D, view: View, { name, area 
 
 /** 카메라 화면을 w, h 칸에 꽉 채울 때의 배율. 영상 크기를 아직 모르면 세로 9:16으로 본다. */
 export const cover = (w: number, h: number, { videoWidth, videoHeight }: HTMLVideoElement) => Math.max(w / (videoWidth || 9), h / (videoHeight || 16));
+
+/** 지금 카메라 화면을 화각을 알아낼 만큼만 작게 남긴다. 기기 안에서만 쓴다. */
+export function stillOf(video: HTMLVideoElement, axes: Axes): Still | null {
+  const k = 160 / Math.max(video.videoWidth, video.videoHeight), width = Math.round(video.videoWidth * k), height = Math.round(video.videoHeight * k);
+  if (!width || !height) return null;
+  const g = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d")!;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(video, 0, 0, width, height);
+  return { edges: edgesOf(g.getImageData(0, 0, width, height)), w: width, h: height, axes };
+}
 
 /** 지금 카메라 화면에 방을 겹쳐 한 장으로 만든다. 기기 안에서만 그린다. */
 export async function drawLaid(video: HTMLVideoElement, view: View, room: Laid, mine: MyRoom | null, { deposit, rent }: Money): Promise<Blob> {

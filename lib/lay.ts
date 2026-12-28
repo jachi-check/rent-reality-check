@@ -109,6 +109,6 @@ export function clipNear(corners: Vec[]): Vec[] {
 /** 카메라에서 본 자리가 화면의 어느 점인지 */
 export const project = ([x, y, z]: Vec, { w, h, focal }: { w: number; h: number; focal: number }): [number, number] => [w / 2 + (focal * x) / z, h / 2 - (focal * y) / z];
 
-/** 카메라 화면의 긴 쪽이 long일 때의 초점 거리. */
-// shortcut: 긴 쪽 화각을 어느 기기나 64도로 어림한다(조준점까지의 거리는 화각과 관계없다), 깔린 방이 실제 벽과 눈에 띄게 어긋나는 기기가 나오면 맞추는 손잡이를 넣는다
-export const focalLength = (long: number) => long / 2 / Math.tan(32 * RAD);
+/** 카메라 화면의 긴 쪽이 long일 때의 초점 거리. lens는 이 기기의 화면들을 이어 알아낸 값(lib/lens.ts)이다. */
+// shortcut: 못 알아냈으면 긴 쪽 화각을 71도로 어림한다(조준점까지의 거리는 화각과 관계없다), 민무늬 방에서 깔린 방이 어긋난다는 말이 나오면 손으로 맞추는 칸을 넣는다
+export const focalLength = (long: number, lens: number | null) => long * (lens ?? 0.7);

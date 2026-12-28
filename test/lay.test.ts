@@ -118,9 +118,9 @@ test("겨눈 바닥은 화면 가운데에, 그 오른쪽과 먼 곳은 화면�
   }
 });
 
-test("화면 긴 쪽의 끝은 가운데에서 32도 벗어난 곳이다", () => {
+test("화각을 알아냈으면 화면 긴 쪽의 끝이 그 반만큼 벗어난 곳이다", () => {
   const edge: Vec = [0, Math.sin((32 * Math.PI) / 180), Math.cos((32 * Math.PI) / 180)];
-  near(project(edge, { w: 390, h: 800, focal: focalLength(800) })[1], 0);
+  near(project(edge, { w: 390, h: 800, focal: focalLength(800, 0.5 / Math.tan((32 * Math.PI) / 180)) })[1], 0);
 });
 
 test("카메라 뒤로 넘어간 바닥은 잘라 내고 앞쪽은 그대로 둔다", () => {
