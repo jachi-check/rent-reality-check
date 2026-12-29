@@ -33,7 +33,7 @@ export function stage(canvas, { spin = false } = {}) {
   /** 동네 방을 내 방과 같은 모양으로 넓이만 바꿔 바닥에 깐다. 내 방 밖으로 나온 분홍 테두리가 넓어지는 만큼이다. 깐 모서리를 돌려준다. */
   function over(area, P, mine) {
     clear(ghost); if (!area) return []; const k = Math.sqrt(area / mine), xs = P.map((p) => p[0]), ys = P.map((p) => p[1]), mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2, Q = P.map(([x, y]) => [mx + (x - mx) * k, my + (y - my) * k]), h = k > 1 ? -.06 : .02;
-    const face = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(Q.map(([x, y]) => new THREE.Vector2(x, y)))), new THREE.MeshBasicMaterial({ color: 0xe0341b, transparent: true, opacity: .34, depthWrite: false, side: THREE.DoubleSide })); face.rotation.x = -Math.PI / 2; face.position.y = h; ghost.add(face);
+    const face = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(Q.map(([x, y]) => new THREE.Vector2(x, y)))), new THREE.MeshBasicMaterial({ color: 0xe0341b, transparent: true, opacity: k > 1 ? .34 : .2, depthWrite: false, side: THREE.DoubleSide })); face.rotation.x = -Math.PI / 2; face.position.y = h; ghost.add(face);
     Q.forEach(([x, y], i) => { const [u, v] = Q[(i + 1) % Q.length], bar = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(u - x, v - y) + .045, .02, .045), new THREE.MeshBasicMaterial({ color: 0xe0341b })); bar.position.set((x + u) / 2, h, -(y + v) / 2); bar.rotation.y = Math.atan2(v - y, u - x); ghost.add(bar); }); return Q;
   }
   const toScreen = ([x, y, z]) => { const v = new THREE.Vector3(x, z, -y).project(cam); return [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight, v.z < 1]; };

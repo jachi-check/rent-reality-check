@@ -118,7 +118,7 @@ function show() {
 }
 function near() {
   $("near").replaceChildren(...data.places.filter((p) => p.by[k]).map((p) => { const b = document.createElement("button"); b.textContent = `${p.name} ${p.by[k].pyeong}평`; b.setAttribute("aria-pressed", String(p.name === picked)); b.onclick = () => { picked = p.name === picked ? null : p.name; near(); }; return b; }));
-  const p = data.places.find((q) => q.name === picked), d = p && result.area / PY - p.by[k].pyeong; result.there = view3.over(p?.by[k].area, result.corners, result.area); $("versus").classList.toggle("wider", d < -0.15); $("versus").textContent = p ? (Math.abs(d) < 0.15 ? `${p.name} 방과 크기가 같아요` : `${p.name}으로 가면 ${Math.abs(d).toFixed(1)}평 ${d > 0 ? "좁아져요" : "넓어져요"}`) : "";
+  const p = data.places.find((q) => q.name === picked), d = p && result.area / PY - p.by[k].pyeong; result.there = view3.over(p?.by[k].area, result.corners, result.area); $("versus").classList.toggle("marked", Math.abs(d) >= 0.15); $("versus").textContent = p ? (Math.abs(d) < 0.15 ? `${p.name} 방과 크기가 같아요` : `${p.name}으로 가면 ${Math.abs(d).toFixed(1)}평 ${d > 0 ? "좁아져요" : "넓어져요"}`) : "";
 }
 /** 길이는 보이는 벽이면 윗선 위에, 앞쪽이라 숨은 벽이면 바닥 선 아래에 적는다. 안으로 꺾인 벽은 다른 벽 위에 떠 보여서 적지 않는다. 서로 겹치면 짧은 벽의 길이를 뺀다. 내 방의 이름은 바닥에 적혀 있다. */
 function tags() {
