@@ -1,5 +1,5 @@
 import { stage } from "./room3d.mjs";
-import { BINS, REACH, chances, lensOf, linesIn, openings, outline, plan } from "./outline.mjs";
+import { BINS, REACH, chances, dim, lensOf, linesIn, openings, outline, plan } from "./outline.mjs";
 
 const $ = (id) => document.getElementById(id), at = (name) => { document.body.dataset.at = name; }, RAD = Math.PI / 180, SECTORS = 18, LONG = 392;
 const MODEL = window.MODEL_URL ?? "https://huggingface.co/ColorKeyLab/depth-anything-v2-small-room-structure/resolve/main/onnx/model_quantized.onnx";
@@ -49,18 +49,19 @@ $("quit").onclick = () => { stop(); $("go").disabled = false; $("go").textConten
 const LATE = window.LATE ?? 80;
 /** 한쪽을 다 봤는지. 천장 선이 안 보인 쪽(weak)은 휴대폰을 들고 한 번 더 찍는다. */
 const state = (sector) => { const s = shots.filter((q) => q.sector === sector); return !s.length ? "없음" : s.some((q) => !q.weak) || s.length > 1 ? "됨" : "다시"; };
-const turnTo = (sector) => ((sector * (360 / SECTORS) - turned() + 540) % 360) - 180; let floorFrom = 0;
+const turnTo = (sector) => ((sector * (360 / SECTORS) - turned() + 540) % 360) - 180; let floorFrom = 0, aim = -1;
 /** 도는 동안 20도마다 한 장씩 고른다. 흔들리거나 너무 기울면 기다린다. */
 function watch() {
   loop = requestAnimationFrame(watch); const v = $("video"); if (!v.videoWidth || !pose) return;
   if (first === null) first = pose.yaw; const sector = Math.floor(((turned() + 10) % 360) / (360 / SECTORS)), fast = speed(), tip = pose.pitch, here = state(sector), all = Array.from({ length: SECTORS }, (_, i) => state(i)); let say = "그대로 천천히 도세요";
-  // 한 장이 양옆 30도까지 보므로, 못 본 쪽도 양옆을 봤으면 충분하다. 다 돌면 바닥 선을 한 번 봐서 휴대폰을 든 높이를 잰다
-  const left = all.flatMap((q, i) => (q === "됨" ? [] : [i])), round = ending > 0 || shots.length > 9 && left.length < 6 && left.every((i) => !left.includes((i + 1) % SECTORS)), up = here === "다시"; tooLong = fast > 55 ? tooLong + 1 : 0;
+  // 한 장이 양옆 26도(넓은 렌즈는 38도)까지 보므로, 못 본 쪽이 하나(넓으면 둘)씩 떨어져 있으면 이웃 사진으로 충분하다. 다 돌면 바닥 선을 한 번 봐서 휴대폰을 든 높이를 잰다
+  const left = all.flatMap((q, i) => (q === "됨" ? [] : [i])), round = ending > 0 || shots.length > 9 && left.length < 6 && left.every((i) => !left.includes((i + 1) % SECTORS) || lens < 0.58 && !left.includes((i + 2) % SECTORS)), up = here === "다시"; tooLong = fast > 55 ? tooLong + 1 : 0;
   if (round && !floorFrom) floorFrom = performance.now(); const down = shots.filter((q) => q.sector === "바닥").length, over = ending > 0 || round && (down > 1 || (live?.room?.by ?? 0) > 5 || performance.now() - floorFrom > 9000);
-  const gap = left.length && left.length < 6 ? ((left.reduce((a, i) => (Math.abs(turnTo(i)) < Math.abs(a) ? turnTo(i) : a), 999))) : 0;
-  if (over) say = "다 봤어요, 멈춰도 돼요"; else if (round) say = "바닥이 보이게 숙여 주세요"; else if (tooLong > 6) say = "조금만 천천히 도세요"; else if (up) say = tip < 12 ? "조금 위로 들어 주세요" : "좋아요, 그대로 도세요"; else if (tip > 30) say = "조금 아래로 숙여 주세요"; else if (tip < -16) say = "조금 세워 주세요"; else if (!shots.length) say = "제자리에서 천천히 도세요"; else if (Math.abs(gap) > 14) say = gap > 0 ? "오른쪽을 더 비춰 주세요" : "왼쪽을 더 비춰 주세요";
+  // 한번 가리킨 쪽은 찍힐 때까지 바꾸지 않는다
+  if (left.length > 5) aim = -1; else if (!left.includes(aim)) aim = left.reduce((a, i) => (a < 0 || Math.abs(turnTo(i)) < Math.abs(turnTo(a)) ? i : a), -1); const gap = aim < 0 ? 0 : turnTo(aim);
+  if (over) say = "다 봤어요, 멈춰도 돼요"; else if (round) say = "바닥이 보이게 숙여 주세요"; else if (tooLong > 6) say = "조금만 천천히 도세요"; else if (up) say = tip < 12 ? "조금 위로 들어 주세요" : "좋아요, 그대로 도세요"; else if (tip > 38) say = "조금 아래로 숙여 주세요"; else if (tip < -16) say = "조금 세워 주세요"; else if (!shots.length) say = "제자리에서 천천히 도세요"; else if (Math.abs(gap) > 14) say = gap > 0 ? "오른쪽을 더 비춰 주세요" : "왼쪽을 더 비춰 주세요";
   $("say").textContent = say;
-  if (!over && fast < 50 && (up ? tip >= 12 && tip <= 40 : here === "없음" && tip >= -16 && tip <= 30)) take(sector); if (round && !over && fast < 40 && tip < -14 && tip > -48 && performance.now() - (shots.at(-1)?.t ?? 0) > 500) take("바닥"); paint(over, round);
+  if (!over && fast < 50 && (up ? tip >= 12 && tip <= 40 : here === "없음" && tip >= -16 && tip <= 40)) take(sector); if (round && !over && fast < 40 && tip < -14 && tip > -48 && performance.now() - (shots.at(-1)?.t ?? 0) > 500) take("바닥"); paint(over, round);
   if (over && !ending) ending = 1; if (ending === 1 && frames.length === shots.length) { ending = 2; setTimeout(finish, 500); }
 }
 function take(sector) {
@@ -69,7 +70,9 @@ function take(sector) {
 }
 function feed() { if (!ready || busy) return; const id = shots.findIndex((s) => !s.sent); if (id < 0) return; busy = true; const s = shots[id]; s.sent = true; worker.postMessage({ id, px: s.px, w: s.w, h: s.h }); }
 function read({ id, logits, gw, gh, ms }) {
-  busy = false; const s = shots[id]; if (!s) return; spent.push(Math.round(ms)); frames.push({ p: chances(logits, gw, gh), gw, gh, w: s.w, h: s.h, axes: s.axes, f: lens * LONG });
+  busy = false; const s = shots[id]; if (!s) return; spent.push(Math.round(ms)); frames.push({ p: chances(logits, gw, gh), gw, gh, w: s.w, h: s.h, axes: s.axes, f: lens * LONG, pic: dim(s.px, s.w, s.h) }); s.px = null;
+  // 화각은 사진이 여섯 장, 열두 장 모였을 때 전체에서 찾고, 그 사이에는 언저리만 본다
+  if (frames.length > 5 && frames.length % 3 === 0) { lens = window.LENS ?? lensOf(frames, frames.length % 6 ? lens : undefined).lens; frames.forEach((f) => { f.f = lens * LONG; }); }
   s.weak = linesIn(frames.at(-1)).filter((l) => l.kind === "ceil").length < gw * 0.28; const lines = frames.flatMap(linesIn), n = frames.length, room = n > 7 ? outline(lines, 2.3, live?.room && ![12, 18].includes(n) ? live.room.shape : undefined) : null; if (room) room.openings = openings(frames, room); live = { lines, room }; feed();
 }
 

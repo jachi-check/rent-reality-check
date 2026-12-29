@@ -1,7 +1,7 @@
 // AI가 가른 벽, 바닥, 천장으로 방의 평면도를 낸다. 벽끼리 직각이라고만 보고 벽의 수는 정하지 않아서 ㄱ자 방도 그려진다.
 // 땅은 x가 동쪽, y가 북쪽, z가 위(m). 방향(turn)은 북쪽에서 오른쪽으로 돈 라디안. axes는 lib/lay.ts의 rotation()과 같다.
 const [OTHER, WALL, FLOOR, CEIL, WINDOW, DOOR] = [0, 1, 2, 3, 4, 5];
-export const REACH = 0.4, BINS = 120;
+export const REACH = 0.2, BINS = 120;
 const TAU = Math.PI * 2, wrap = (a) => ((a % TAU) + TAU) % TAU, median = (v) => { const s = [...v].sort((a, b) => a - b); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : NaN; };
 
 /** 조각마다 여섯 가지일 확률 [6][행][열] */
@@ -19,11 +19,11 @@ export function ray({ right, up, ahead }, x, y, w, h, f) {
 /** 한 장에서 천장과 벽, 벽과 바닥이 맞닿은 선을 찾는다. 바닥 쪽은 가구가 끼면 벽 자리를 알 수 없어서 버리고, 천장 쪽은 커튼이나 붙박이장이 천장까지 닿은 것으로 본다. */
 export function linesIn({ p, gw, gh, w, h, axes, f }) {
   const at = (k, r, c) => p[(k * gh + r) * gw + c], side = (r, c) => at(WALL, r, c) + at(WINDOW, r, c) + at(DOOR, r, c), px = w / gw, py = h / gh, front = Math.atan2(axes.ahead[0], axes.ahead[1]), out = [];
-  /** 모델은 커튼과 장을 벽이 아니라 그 밖의 것으로 부른다. 천장이 끝난 뒤 아래에 천장이 다시 안 나오면 그 끝이 선이다. 등은 아래에 천장이 또 나와서 걸러진다. 천장 사이에 벽이 끼어 있으면 유리 너머로 보이는 다른 방의 천장이라 버린다. */
+  /** 모델은 커튼과 장을 벽이 아니라 그 밖의 것으로 부르고, 어두운 천장도 확신하지 못한다. 그래서 천장일 확률이 조금(0.1)이라도 남은 가장 아래 칸까지 천장으로 보고, 확률이 반으로 떨어지는 곳을 선으로 삼는다. 천장에 달린 등은 아래에 천장이 또 나와서 걸러진다. 천장 사이에 벽이 끼어 있으면 유리 너머로 보이는 다른 방의 천장이라 버린다. */
   const edge = (c) => {
-    let r = gh - 2; while (r >= 0 && at(CEIL, r, c) <= 0.5) r--; if (r < 1) return null; for (let q = 0; q < r; q++) if (side(q, c) > 0.5) return null;
-    const a = at(CEIL, r, c), b = at(CEIL, r + 1, c), sure = Math.min((a + at(CEIL, r - 1, c)) / 2, 1 - (b + at(CEIL, Math.min(gh - 1, r + 2), c)) / 2);
-    return sure > 0.6 ? { sure, row: r + (a - 0.5) / (a - b) } : null;
+    let r = gh - 2; while (r >= 0 && at(CEIL, r, c) <= 0.1) r--; if (r < 1) return null; for (let q = 0; q < r; q++) if (side(q, c) > 0.5) return null;
+    const a = at(CEIL, r, c), over = at(CEIL, r - 1, c), full = Math.max(a, over), half = full / 2, b = at(CEIL, r + 1, c);
+    return { sure: Math.sqrt(full), row: a > half ? r + (a - half) / (a - b) : r - 1 + (over - half) / (over - a) };
   };
   for (let c = 0; c < gw; c++) for (const [kind, k] of [["ceil", CEIL], ["floor", FLOOR]]) {
     const step = kind === "ceil" ? 1 : -1; let best = null;
@@ -134,19 +134,28 @@ export function openings(frames, { tilt }) {
   return out;
 }
 
-/** 긴 쪽의 몇 배가 초점 거리인지. 기기가 알려 주지 않아서, 여러 장에서 본 같은 벽이 가장 곧게 이어지는 값을 찾는다. */
-const LENSES = Array.from({ length: 13 }, (_, i) => 0.5 + i * 0.025);
-/** 같은 벽의 점들이 한 줄에서 벗어난 정도. 화각이 틀리면 화면 가장자리에서 본 벽이 휜다. */
-function bent(frames, high, from) {
-  const lines = frames.flatMap(linesIn), room = lines.length < 40 ? null : outline(lines, high, from); if (!room) return Infinity;
-  return misses(room.found, lines.map(point)).reduce((sum, e) => sum + Math.min(0.15, e), 0) / lines.length;
+const PW = 73, PH = 98, LENSES = Array.from({ length: 19 }, (_, i) => 0.35 + i * 0.025);
+/** 화각을 재려고 줄여 둔 밝기 그림. px는 RGBA */
+export function dim(px, w, h) {
+  const out = new Float32Array(PW * PH); for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) { let s = 0; const X = Math.floor(x * w / PW), Y = Math.floor(y * h / PH); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const o = ((Math.min(h - 1, Y + j)) * w + Math.min(w - 1, X + i)) * 4; s += 0.3 * px[o] + 0.59 * px[o + 1] + 0.11 * px[o + 2]; } out[y * PW + x] = Math.log(s / 16 + 8); } return out;
 }
-export function lensOf(frames, high = 2.3) {
-  const framed = (k) => frames.map((q) => ({ ...q, f: k * Math.max(q.w, q.h) })), from = plan(framed(0.65), high).room?.shape; if (!from) return { lens: 0.65, at: [] };
-  const at = LENSES.map((k) => bent(framed(k), high, from)), i = at.indexOf(Math.min(...at));
-  if (!Number.isFinite(at[i])) return { lens: 0.65, at };
-  const [a, b, c] = [at[i - 1], at[i], at[i + 1]], off = Number.isFinite(a) && Number.isFinite(c) && a + c > 2 * b ? (a - c) / (2 * (a + c - 2 * b)) : 0;
-  return { lens: LENSES[i] + off * 0.025, at };
+/** 초점 거리가 긴 쪽의 몇 배인지(lens). 기기가 알려 주지 않으므로, 이웃한 사진 두 장을 방향 센서대로 겹쳤을 때 가장 잘 포개지는 값을 찾는다. 길이는 휴대폰에서 천장까지가 1이고, 벽은 몸을 둘러싼 둥근 벽으로 어림한다(far). near를 주면 그 언저리만 본다. */
+export function lensOf(frames, near) {
+  const far = 1.9, reach = REACH / 0.87, ks = near ? LENSES.filter((k) => Math.abs(k - near) < 0.06) : LENSES;
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], S = frames.filter((q) => q.pic && q.axes.ahead[2] > -0.05).map(({ axes, pic }) => { const n = Math.hypot(axes.ahead[0], axes.ahead[1]); return { ...axes, pic, ox: reach * axes.ahead[0] / n, oy: reach * axes.ahead[1] / n }; }), pairs = [];
+  for (const A of S) for (const B of S) { const c = dot(A.ahead, B.ahead); if (A !== B && c > 0.83 && c < 0.99) pairs.push([A, B]); }
+  const at = ks.map((k) => { const f = k * PH; let sum = 0, n = 0;
+    for (const [A, B] of pairs) { let m = 0, a = 0, b = 0, aa = 0, bb = 0, ab = 0;
+      for (let y = 0; y < PH; y += 2) for (let x = 0; x < PW; x += 2) {
+        const p = (x + 0.5 - PW / 2) / f, q = (PH / 2 - y - 0.5) / f, vx = A.right[0] * p + A.up[0] * q + A.ahead[0], vy = A.right[1] * p + A.up[1] * q + A.ahead[1], vz = A.right[2] * p + A.up[2] * q + A.ahead[2], fl = Math.hypot(vx, vy), ux = vx / fl, uy = vy / fl, o = ux * A.ox + uy * A.oy;
+        let t = -o + Math.sqrt(o * o + far * far - reach * reach); if (vz / fl * t > 1) t = fl / vz;
+        const X = A.ox + ux * t - B.ox, Y = A.oy + uy * t - B.oy, Z = vz / fl * t, z = X * B.ahead[0] + Y * B.ahead[1] + Z * B.ahead[2]; if (z < 0.1) continue;
+        const u = PW / 2 - 0.5 + f * (X * B.right[0] + Y * B.right[1] + Z * B.right[2]) / z, v = PH / 2 - 0.5 - f * (X * B.up[0] + Y * B.up[1] + Z * B.up[2]) / z; if (!(u >= 0 && u < PW - 1.01 && v >= 0 && v < PH - 1.01)) continue;
+        const i = Math.floor(u), j = Math.floor(v), s = u - i, r = v - j, w = B.pic, e = (w[j * PW + i] * (1 - s) + w[j * PW + i + 1] * s) * (1 - r) + (w[(j + 1) * PW + i] * (1 - s) + w[(j + 1) * PW + i + 1] * s) * r, d = A.pic[y * PW + x];
+        m++; a += d; b += e; aa += d * d; bb += e * e; ab += d * e; }
+      if (m < 210) continue; const va = aa - a * a / m, vb = bb - b * b / m; if (va < 1 || vb < 1) continue; sum += (ab - a * b / m) / Math.sqrt(va * vb); n++; }
+    return n > 3 ? sum / n : -1; });
+  const top = Math.max(...at), i = at.indexOf(top); if (top < 0.3) return { lens: near ?? 0.62, at }; const l = at[i - 1], r = at[i + 1], off = l > -1 && r > -1 ? (l - r) / (2 * (l + r - 2 * top)) : 0; return { lens: ks[i] + off * 0.025, at };
 }
 
 export function plan(frames, high = 2.3, from, as) {
