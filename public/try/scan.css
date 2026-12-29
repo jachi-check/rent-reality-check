@@ -36,3 +36,5 @@ details { font-size: 14px; line-height: 1.55; color: #37414f; } summary { min-he
 .other { justify-self: start; min-height: 44px; margin: -8px 0 -4px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .other[hidden] { display: none; }
 .two::before { content: ""; position: absolute; inset: auto 0 100%; height: 28px; background: linear-gradient(rgb(255 255 255 / 0), var(--sheet)); pointer-events: none; }
+/* 방을 못 찾았을 때는 잰 값이 없으므로 다시 찍는 법만 남긴다 */
+.none :is(#room, #tags, .near, .versus, .ceil, .small, .other, details) { display: none; } .none .two::before { display: none; } .none .sheet { inset: 0; border-radius: 0; align-content: center; } .none .sheet h2 { font-size: 34px; } .none .two { position: static; grid-template-columns: 1fr; gap: 4px; margin-top: 8px; } .none #again { min-height: 60px; background: var(--ink); color: #fff; font-size: 19px; } .none #save { justify-self: center; width: auto; min-height: 48px; background: none; color: var(--ink); font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
