@@ -35,80 +35,78 @@ export function linesIn({ p, gw, gh, w, h, axes, f }) {
   return out;
 }
 
-/** 같은 쪽의 바닥 선과 천장 선으로 휴대폰을 든 높이(m)를 낸다. 겹치는 곳이 적으면 눈높이로 어림한다. */
-export function heldAt(lines, high) {
-  const bins = Array.from({ length: 180 }, () => ({ ceil: [], floor: [] }));
-  for (const l of lines) bins[Math.floor(wrap(l.turn) / TAU * 180) % 180][l.kind].push(l.reach);
-  const both = bins.filter((b) => b.ceil.length && b.floor.length).map((b) => { const u = median(b.ceil), v = median(b.floor); return (high * u) / (u + v); }).filter((x) => x > 0.9 && x < high - 0.25);
-  return { held: both.length >= 3 ? median(both) : Math.min(1.5, high - 0.5), by: both.length };
+/** 방향마다 하나씩, 천장 선과 바닥 선을 따로 모은 점. 휴대폰은 몸보다 REACH만큼 앞(ox, oy)에 있고, far는 천장이나 바닥까지의 높이를 1로 본 거리의 로그다.
+ *  AI 선은 각도로 1.5도쯤 흔들리므로, 눈높이에 가까운 선일수록 거리의 오차(soft)가 크다. */
+const point = ({ kind, turn, reach, front }) => ({ ceil: kind === "ceil", x: Math.sin(turn), y: Math.cos(turn), ox: REACH * Math.sin(front), oy: REACH * Math.cos(front), far: Math.log(reach), soft: 0.05 + 0.026 * (reach + 1 / reach) });
+function points(lines) {
+  const bins = Array.from({ length: BINS * 2 }, () => []);
+  for (const l of lines) bins[(l.kind === "ceil" ? 0 : BINS) + Math.floor(wrap(l.turn) / TAU * BINS) % BINS].push(l);
+  return bins.filter((b) => b.length).map((b) => { const s = b.sort((a, c) => a.reach - c.reach), half = s.reduce((n, q) => n + q.sure, 0) / 2; let n = 0; return point(s.find((q) => (n += q.sure) >= half) ?? s.at(-1)); });
 }
 
-/** 몸 가운데에서 본 방향마다 벽까지의 거리. 휴대폰은 몸보다 REACH만큼 앞에 있다. */
-export function profile(lines, high, held) {
-  const bins = Array.from({ length: BINS }, () => []);
-  for (const { kind, turn, reach, sure, front } of lines) {
-    const d = (kind === "ceil" ? high - held : held) * reach; if (d < 0.3 || d > 9) continue;
-    const x = REACH * Math.sin(front) + d * Math.sin(turn), y = REACH * Math.cos(front) + d * Math.cos(turn);
-    bins[Math.floor(wrap(Math.atan2(x, y)) / TAU * BINS) % BINS].push({ away: Math.hypot(x, y), w: kind === "ceil" ? sure : sure * 0.7 });
-  }
-  return bins.map((b) => { if (!b.length) return null; const s = b.sort((a, c) => a.away - c.away), half = s.reduce((t, q) => t + q.w, 0) / 2; let t = 0; for (const q of s) if ((t += q.w) >= half) return { away: q.away, n: b.length }; });
+// 한 번 꺾거나, 벽 하나의 천장이 낮거나(STEP), 한쪽 구역의 천장이 낮은 것(ZONE)을 인정하려면 설명되는 점이 그 값(비율)보다 더 늘어야 한다. EYE는 보통 휴대폰을 드는 높이(m)
+const BEND = 0.06, STEP = 0.05, ZONE = 0.05, SIDES = [[1, 1], [1, -1], [-1, -1], [-1, 1]], WALLS = ["R", "T", "L", "B"], EYE = 1.45;
+/** 점이 벽에서 soft만큼 벗어나면 반쯤 틀린 것으로 본다. */
+const badness = (e, soft) => (e * e) / (e * e + soft * soft);
+
+/** 방 s에서 몸에서 (ox, oy)만큼 떨어진 곳에서 (ux, uy) 쪽을 보면 닿는 벽과 거리. 벽 번호: 0 오른쪽, 1 위, 2 왼쪽, 3 아래, 4와 5는 안으로 들어온 모서리의 두 벽 */
+function look(s, ux, uy, ox = 0, oy = 0) {
+  const a = ux > 0 ? (s.R - ox) / ux : -(s.L + ox) / ux, b = uy > 0 ? (s.T - oy) / uy : -(s.B + oy) / uy; let d = a < b ? a : b, wall = a < b ? (ux > 0 ? 0 : 2) : uy > 0 ? 1 : 3;
+  if (s.c >= 0) { const [sx, sy] = SIDES[s.c], vx = sx * ux, vy = sy * uy, px = (sx > 0 ? s.R : s.L) - s.nx - sx * ox, py = (sy > 0 ? s.T : s.B) - s.ny - sy * oy, p = px <= 0 ? 0 : vx > 0 ? px / vx : Infinity, q = py <= 0 ? 0 : vy > 0 ? py / vy : Infinity, t = Math.max(p, q); if (t > 0 && t < d && t * vx >= px - 1e-9 && t * vy >= py - 1e-9) { d = t; wall = p > q ? 4 : 5; } }
+  return [Math.max(0.05, d), wall];
 }
+const fits = (s) => { if (Math.min(s.L, s.R, s.B, s.T) < 0.3 || Math.max(s.L, s.R, s.B, s.T) > 9 || s.h < 1 || s.h > s.H - 0.3) return false; if (s.low && (s.low < 0.1 || s.low > 0.9 || s.deep < 0.05 || s.deep > 0.75 * (s[WALLS[s.side]] + s[WALLS[(s.side + 2) % 4]]))) return false; if (s.c < 0) return true; const [sx, sy] = SIDES[s.c], X = sx > 0 ? s.R : s.L, Y = sy > 0 ? s.T : s.B; return s.nx > 0.5 && s.ny > 0.5 && s.nx < s.L + s.R - 0.6 && s.ny < s.B + s.T - 0.6 && Math.max(X - s.nx, Y - s.ny) > 0.2; };
 
-// 점이 벽에서 이만큼(로그 거리) 벗어나면 반쯤 틀린 것으로 본다. 한 번 꺾거나 천장이 낮은 벽을 인정하려면 설명되는 점이 그 값(비율)보다 더 늘어야 한다.
-const SOFT = 0.09, BEND = 0.06, STEP = 0.05, SIDES = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
-const badness = (e) => (e * e) / (e * e + SOFT * SOFT);
-
-/** 방 s에서 (ux, uy) 쪽을 보면 닿는 벽과 거리. 벽 번호: 0 오른쪽, 1 위, 2 왼쪽, 3 아래, 4와 5는 안으로 들어온 모서리의 두 벽 */
-function look(s, ux, uy) {
-  const a = ux > 0 ? s.R / ux : -s.L / ux, b = uy > 0 ? s.T / uy : -s.B / uy; let d = a < b ? a : b, wall = a < b ? (ux > 0 ? 0 : 2) : uy > 0 ? 1 : 3;
-  if (s.c >= 0) { const [sx, sy] = SIDES[s.c], vx = sx * ux, vy = sy * uy, px = (sx > 0 ? s.R : s.L) - s.nx, py = (sy > 0 ? s.T : s.B) - s.ny, p = px <= 0 ? 0 : vx > 0 ? px / vx : Infinity, q = py <= 0 ? 0 : vy > 0 ? py / vy : Infinity, t = Math.max(p, q); if (t > 0 && t < d && t * vx >= px - 1e-9 && t * vy >= py - 1e-9) { d = t; wall = p > q ? 4 : 5; } }
-  return [d, wall];
+/** 점마다 방 s의 벽에서 벗어난 정도 [로그 거리, 벽 번호, 점]. s.h는 휴대폰을 든 높이, s.H는 천장 높이(m).
+ *  s.low가 있으면 side쪽 벽에서 deep(m)까지는 천장이 한 단 낮아서, 그 안의 천장 선만 같은 비율(low)로 멀어 보인다. 바닥 선은 천장과 상관없이 맞아야 한다. */
+function gaps(s, pts) {
+  const co = Math.cos(s.tilt), si = Math.sin(s.tilt), up = Math.log(s.H - s.h), down = Math.log(s.h), edge = s.low ? s[WALLS[s.side]] - s.deep : 0, sign = s.side < 2 ? 1 : -1;
+  return pts.map((p) => { const x = p.x * co - p.y * si, y = p.y * co + p.x * si, ox = p.ox * co - p.oy * si, oy = p.oy * co + p.ox * si, [d, w] = look(s, x, y, ox, oy), under = s.low && p.ceil && (s.side % 2 ? oy + d * y : ox + d * x) * sign > edge; return [p.far + (p.ceil ? up : down) - Math.log(d) - (under ? s.low : 0), w, p]; });
 }
-const fits = (s) => { if (Math.min(s.L, s.R, s.B, s.T) < 0.3 || Math.max(s.L, s.R, s.B, s.T) > 9) return false; if (s.c < 0) return true; const [sx, sy] = SIDES[s.c], X = sx > 0 ? s.R : s.L, Y = sy > 0 ? s.T : s.B; return s.nx > 0.5 && s.ny > 0.5 && s.nx < s.L + s.R - 0.6 && s.ny < s.B + s.T - 0.6 && Math.max(X - s.nx, Y - s.ny) > 0.2; };
-
-/** 설명하지 못한 점의 비율에 모양의 값을 더한 것. 천장이 한 단 낮으면 그 벽만 같은 비율로 멀어 보이므로 벽마다 비율(ks)을 둘까지 인정한다. */
-function judge(s, seen) {
-  if (s.low) return judgeLow(s, seen);
-  const co = Math.cos(s.tilt), si = Math.sin(s.tilt), by = [[], [], [], [], [], []]; let sum = 0;
-  for (const { x, y, far } of seen) { const [d, w] = look(s, x * co - y * si, y * co + x * si), e = far - Math.log(d); by[w].push(e); sum += badness(e); }
-  const ks = [1, 1, 1, 1, 1, 1], gains = by.map((v, w) => { if (v.length < 5) return null; const m = median(v); if (m < 0.1 || m > 0.8) return null; return { w, m, gain: v.reduce((t, e) => t + badness(e) - badness(e - m), 0) / seen.length - STEP }; }).filter((q) => q && q.gain > 0).sort((a, b) => b.gain - a.gain).slice(0, 2);
-  let cost = sum / seen.length + (s.c >= 0 ? BEND : 0); for (const { w, m, gain } of gains) { ks[w] = Math.exp(m); cost -= gain; }
+/** 설명하지 못한 점의 비율에 모양의 값을 더한 것. 낮은 구역이 없는 모양에서도 벽 하나가 통째로 낮은 것(ks)은 둘까지 인정한다. */
+function judge(s, pts) {
+  const off = gaps(s, pts), n = pts.length, ks = [1, 1, 1, 1, 1, 1]; let cost = 0.5 * Math.log(s.h / EYE) ** 2 + (s.c >= 0 ? BEND : 0) + (s.low ? ZONE : 0); for (const [e, , p] of off) cost += badness(e, p.soft) / n;
+  if (s.low) { ks[s.side] = Math.exp(s.low); return { cost, ks }; }
+  const by = [[], [], [], [], [], []]; for (const [e, w, p] of off) if (p.ceil) by[w].push([e, p.soft]);
+  const gains = by.map((v, w) => { if (v.length < 5) return null; const m = median(v.map(([e]) => e)); if (m < 0.1 || m > 0.8) return null; return { w, m, gain: v.reduce((t, [e, soft]) => t + badness(e, soft) - badness(e - m, soft), 0) / n - STEP }; }).filter((q) => q && q.gain > 0).sort((a, b) => b.gain - a.gain).slice(0, 2);
+  for (const { w, m, gain } of gains) { ks[w] = Math.exp(m); cost -= gain; }
   return { cost, ks };
 }
-/** 천장 한쪽이 낮은 네모 방(s.low). 벽 가운데서 천장이 낮아져도 되게, 점마다 보통 천장과 한 단 낮은 천장 중 맞는 쪽으로 잰다. */
-function judgeLow(s, seen) {
-  const co = Math.cos(s.tilt), si = Math.sin(s.tilt), off = seen.map(({ x, y, far }) => { const [d, w] = look(s, x * co - y * si, y * co + x * si); return [far - Math.log(d), w]; }); let best = { cost: Infinity };
-  for (const low of [0, 0.15, 0.25, 0.35, 0.45, 0.6]) { let sum = 0; const votes = [0, 0, 0, 0]; for (const [e, w] of off) { const a = badness(e), b = low ? badness(e - low) + 0.12 : 9; sum += Math.min(a, b); votes[w] += b < a ? 1 : -1; } const cost = sum / seen.length + (low ? 0.04 : 0); if (cost < best.cost) best = { cost, ks: [...votes.map((v) => (v > 0 ? Math.exp(low) : 1)), 1, 1] }; }
-  return best;
-}
-function settle(s, seen, sizes) {
-  let best = { s, ...judge(s, seen) }; const keys = s.c < 0 ? ["R", "T", "L", "B", "tilt"] : ["R", "T", "L", "B", "tilt", "nx", "ny"];
-  for (const size of sizes) for (let round = 0, moved = true; moved && round < 8; round++) { moved = false; for (const k of keys) for (const sign of [1, -1]) { const q = { ...best.s, [k]: k === "tilt" ? best.s.tilt + sign * size * 0.35 : best.s[k] * Math.exp(sign * size) }; if (!fits(q)) continue; const r = judge(q, seen); if (r.cost < best.cost - 1e-6) { best = { s: q, ...r }; moved = true; } } }
+const sized = (s, g, more) => ({ ...s, ...Object.fromEntries([...WALLS, "nx", "ny", "deep"].map((k) => [k, s[k] * g])), ...more });
+function settle(s, pts, steps) {
+  let best = { s, ...judge(s, pts) }; const keys = [...WALLS, "tilt", "h", ...(s.c < 0 ? [] : ["nx", "ny"]), ...(s.low ? ["low", "deep"] : [])];
+  for (const size of steps) for (let round = 0, moved = true; moved && round < 8; round++) { moved = false; for (const k of keys) for (const sign of [1, -1]) {
+    // 든 높이를 바꾸면 천장 선이 계속 맞도록 방의 크기도 같이 바꾼다
+    const b = best.s, h = b.h * Math.exp(sign * size * 0.5), q = k === "tilt" ? { ...b, tilt: b.tilt + sign * size * 0.35 } : k === "h" ? sized(b, (b.H - h) / (b.H - b.h), { h }) : { ...b, [k]: b[k] * Math.exp(sign * size) };
+    if (!fits(q)) continue; const r = judge(q, pts); if (r.cost < best.cost - 1e-6) { best = { s: q, ...r }; moved = true; } } }
   return best;
 }
 /** 네모에서 시작해, 뚜렷하게 더 잘 맞을 때만 한 모서리가 들어온 ㄱ자 방으로 본다. 천장만 한쪽이 낮은 네모 방이 ㄱ자처럼 보이므로 그쪽이 더 잘 맞는지도 견준다.
  *  from을 주면 그 모양 근처에서만 찾고, as로 "네모"나 "꺾임"을 주면 그 가운데서만 고른다. */
-function shapeOf(prof, from, as) {
-  const seen = prof.flatMap((b, i) => { if (!b) return []; const a = (i + 0.5) / BINS * TAU; return [{ x: Math.sin(a), y: Math.cos(a), far: Math.log(b.away), away: b.away }]; }); if (from) return settle(from, seen, [0.07, 0.03, 0.012]);
-  const boxes = [], lows = [], fine = [0.03, 0.012], first = (list) => list.sort((a, b) => a.cost - b.cost)[0].s; for (let d = 0; d < 90; d += 6) { const tilt = d * RAD, co = Math.cos(tilt), si = Math.sin(tilt), side = (sx, sy) => { const v = seen.map((q) => [q.x * co - q.y * si, q.y * co + q.x * si, q.away]).map(([x, y, w]) => [x * sx + y * sy, w]).filter(([c]) => c > 0.93).map(([c, w]) => c * w).sort((a, b) => a - b); return v.length ? Math.min(6, Math.max(0.4, v[Math.floor(v.length * 0.4)])) : 1.8; };
-    const s = { tilt, c: -1, nx: 0, ny: 0, R: side(1, 0), T: side(0, 1), L: side(-1, 0), B: side(0, -1) }; boxes.push(settle(s, seen, [0.16, 0.07])); lows.push(settle({ ...s, low: true }, seen, [0.16, 0.07])); }
-  const box = settle(first(boxes), seen, fine), low = settle(first(lows), seen, fine), four = low.cost < box.cost ? low : box; if (as === "네모") return four; let best = as ? { cost: Infinity } : box;
+function shapeOf(pts, H, from, as) {
+  const fine = [0.03, 0.012], rough = [0.16, 0.07], order = (list) => list.sort((a, b) => a.cost - b.cost); if (from) return settle(sized(from, (H - from.h) / (from.H - from.h), { H }), pts, [0.07, 0.03, 0.012]);
+  const side = (tilt, sx, sy) => { const co = Math.cos(tilt), si = Math.sin(tilt), v = pts.map((p) => { const x = p.x * co - p.y * si, y = p.y * co + p.x * si; return [x * sx + y * sy, (p.ox * co - p.oy * si) * sx + (p.oy * co + p.ox * si) * sy, Math.exp(p.far) * (p.ceil ? H - EYE : EYE)]; }).filter(([c]) => c > 0.93).map(([c, o, d]) => o + c * d).sort((a, b) => a - b); return v.length ? Math.min(6, Math.max(0.4, v[Math.floor(v.length * 0.4)])) : 1.8; };
+  const start = (tilt) => ({ H, h: EYE, tilt, c: -1, nx: 0, ny: 0, low: 0, side: 0, deep: 0, R: side(tilt, 1, 0), T: side(tilt, 0, 1), L: side(tilt, -1, 0), B: side(tilt, 0, -1) }), boxes = order(Array.from({ length: 15 }, (_, i) => settle(start(i * 6 * RAD), pts, rough))), box = settle(boxes[0].s, pts, fine);
+  // 낮은 천장 쪽 벽은 그만큼 멀어 보이므로 당겨 놓고 찾기 시작한다
+  const lows = order(boxes.slice(0, 3).flatMap(({ s: { tilt } }) => WALLS.map((k, side) => { const s = start(tilt), at = s[k] / 1.5; return settle({ ...s, [k]: at, low: 0.4, side, deep: at * 0.6 }, pts, rough); }))), low = settle(lows[0].s, pts, fine), four = low.cost < box.cost ? low : box; if (as === "네모") return four; let best = as ? { cost: Infinity } : box;
   for (const { s } of [box, boxes[1], boxes[2]]) for (let c = 0; c < 4; c++) { const [sx, sy] = SIDES[c], kx = sx > 0 ? "R" : "L", ky = sy > 0 ? "T" : "B", W = s.L + s.R, D = s.B + s.T;
-    for (const q of [{ nx: W * 0.35, ny: D * 0.35 }, { [kx]: s[kx] * 1.5, nx: s[kx] * 0.5, ny: D * 0.4 }, { [ky]: s[ky] * 1.5, ny: s[ky] * 0.5, nx: W * 0.4 }]) { const n = { ...s, c, ...q }; if (!fits(n)) continue; const r = settle(n, seen, [0.16, 0.07]); if (r.cost < best.cost + 0.02) { const z = settle(r.s, seen, fine); if (z.cost < best.cost) best = z; } } }
+    for (const q of [{ nx: W * 0.35, ny: D * 0.35 }, { [kx]: s[kx] * 1.5, nx: s[kx] * 0.5, ny: D * 0.4 }, { [ky]: s[ky] * 1.5, ny: s[ky] * 0.5, nx: W * 0.4 }]) { const n = { ...s, c, ...q }; if (!fits(n)) continue; const r = settle(n, pts, rough); if (r.cost < best.cost + 0.02) { const z = settle(r.s, pts, fine); if (z.cost < best.cost) best = z; } } }
   return as && best.s ? best : four.cost < best.cost ? four : best;
 }
 const RAD = Math.PI / 180;
+/** 점마다 고른 모양에서 벗어난 정도(로그 거리). 낮은 천장으로 설명되는 만큼은 뺀다. */
+const misses = ({ s, ks }, pts) => gaps(s, pts).map(([e, w, p]) => Math.abs(p.ceil && !s.low ? e - Math.log(ks[w]) : e));
 
-/** 벽의 차례와 모서리, 넓이. tilt는 방의 벽이 북쪽에서 돌아간 각도, 벽의 k는 그 벽의 천장이 낮아서 멀어 보인 비율 */
-export function outline(prof, from, as) {
-  if (prof.filter(Boolean).length < BINS * 0.5) return null;
-  const { s, cost, ks } = shapeOf(prof, from, as), co = Math.cos(s.tilt), si = Math.sin(s.tilt), at = [s.R, s.T, -s.L, -s.B], axis = ["x", "y", "x", "y", "x", "y"], corners = [];
+/** 벽의 차례와 모서리, 넓이. tilt는 방의 벽이 북쪽에서 돌아간 각도, 벽의 k는 그 벽의 천장이 낮아서 멀어 보인 비율, held는 휴대폰을 든 높이, by는 바닥 선이 보인 방향의 수 */
+export function outline(lines, high, from, as) {
+  const pts = points(lines), seen = pts.filter((p) => p.ceil).length / BINS; if (seen < 0.45) return null;
+  const found = shapeOf(pts, high, from, as), { s, cost, ks } = found, at = [s.R, s.T, -s.L, -s.B], axis = ["x", "y", "x", "y", "x", "y"], corners = [], co = Math.cos(s.tilt), si = Math.sin(s.tilt);
   if (s.c >= 0) { const [sx, sy] = SIDES[s.c]; at.push((sx > 0 ? s.R : -s.L) - sx * s.nx, (sy > 0 ? s.T : -s.B) - sy * s.ny); }
   SIDES.forEach(([sx, sy], c) => { const X = sx > 0 ? s.R : -s.L, Y = sy > 0 ? s.T : -s.B; if (c !== s.c) return corners.push([X, Y]); const three = [[at[4], Y], [at[4], at[5]], [X, at[5]]]; corners.push(...(sx * sy > 0 ? three : three.reverse())); });
-  const walls = at.map((v, w) => ({ axis: axis[w], at: v, k: ks[w], bins: [] })), off = [];
-  for (let i = 0; i < BINS; i++) { const a = (i + 0.5) / BINS * TAU, x = Math.sin(a), y = Math.cos(a), [d, w] = look(s, x * co - y * si, y * co + x * si); walls[w].bins.push(i); if (prof[i]) off.push(Math.abs(d * ks[w] / prof[i].away - 1)); }
-  const area = Math.abs(corners.reduce((sum, [x, y], i) => { const [u, v] = corners[(i + 1) % corners.length]; return sum + x * v - u * y; }, 0)) / 2;
-  return { corners, walls, area, tilt: s.tilt, cost, shape: s, seen: prof.filter(Boolean).length / BINS, off: median(off), known: off.filter((e) => e < 0.15).length / off.length };
+  const walls = at.map((v, w) => ({ axis: axis[w], at: v, k: ks[w], bins: [] }));
+  for (let i = 0; i < BINS; i++) { const a = (i + 0.5) / BINS * TAU, x = Math.sin(a), y = Math.cos(a); walls[look(s, x * co - y * si, y * co + x * si)[1]].bins.push(i); }
+  const area = Math.abs(corners.reduce((sum, [x, y], i) => { const [u, v] = corners[(i + 1) % corners.length]; return sum + x * v - u * y; }, 0)) / 2, off = misses(found, pts);
+  return { corners, walls, area, tilt: s.tilt, cost, shape: s, found, held: s.h, by: pts.length - seen * BINS, seen, off: median(off), known: off.filter((e) => e < 0.15).length / off.length };
 }
 
 /** 창과 문이 보인 방향들. 벽 위의 구간으로 묶는다. */
@@ -124,11 +122,8 @@ export function openings(frames, { tilt }) {
 const LENSES = Array.from({ length: 13 }, (_, i) => 0.5 + i * 0.025);
 /** 같은 벽의 점들이 한 줄에서 벗어난 정도. 화각이 틀리면 화면 가장자리에서 본 벽이 휜다. */
 function bent(frames, high, from) {
-  const lines = frames.flatMap(linesIn), { held } = heldAt(lines, high), room = outline(profile(lines, high, held), from); if (!room) return Infinity;
-  let sum = 0, n = 0;
-  for (const { kind, turn, reach, front } of lines) { const d = (kind === "ceil" ? high - held : held) * reach, x = REACH * Math.sin(front) + d * Math.sin(turn), y = REACH * Math.cos(front) + d * Math.cos(turn), away = Math.hypot(x, y), t = Math.atan2(x, y) - room.tilt, i = Math.floor(wrap(Math.atan2(x, y)) / TAU * BINS) % BINS;
-    const w = room.walls.find((q) => q.bins.includes(i)); if (!w) continue; const s = w.axis === "x" ? Math.sin(t) : Math.cos(t), want = w.k * w.at / s; if (!(want > 0)) { sum += 0.15; n++; continue; } sum += Math.min(0.15, Math.abs(Math.log(away / want))); n++; }
-  return n < 40 ? Infinity : sum / n;
+  const lines = frames.flatMap(linesIn), room = lines.length < 40 ? null : outline(lines, high, from); if (!room) return Infinity;
+  return misses(room.found, lines.map(point)).reduce((sum, e) => sum + Math.min(0.15, e), 0) / lines.length;
 }
 export function lensOf(frames, high = 2.3) {
   const framed = (k) => frames.map((q) => ({ ...q, f: k * Math.max(q.w, q.h) })), from = plan(framed(0.65), high).room?.shape; if (!from) return { lens: 0.65, at: [] };
@@ -139,6 +134,6 @@ export function lensOf(frames, high = 2.3) {
 }
 
 export function plan(frames, high = 2.3, from, as) {
-  const lines = frames.flatMap(linesIn), { held, by } = heldAt(lines, high), prof = profile(lines, high, held), room = outline(prof, from, as);
-  return { lines, held, by, prof, room: room && { ...room, openings: openings(frames, room) } };
+  const lines = frames.flatMap(linesIn), room = outline(lines, high, from, as);
+  return { lines, held: room?.held, by: room?.by, room: room && { ...room, openings: openings(frames, room) } };
 }
