@@ -75,7 +75,7 @@ const shapes = (list: Shape[]) => list.map((s) => `<path d="${s.d}" fill="${s.fi
 const ROOMS = {
   site: SITE_NAME, title: ROOM_WORDS.title, name: ROOM_WORDS.name, size: ROOM_WORDS.size,
   paid: ({ deposit, rent }: Money) => [`보증금 ${deposit}에 월세 ${rent}인 방`],
-  letters: { title: 82, badge: 40, name: 50, size: 95 },
+  letters: { title: 82, badge: 40, name: 50, size: 95, gap: 8 },
 };
 /** 첫 화면의 방 모형. 같은 돈으로 계약된 다른 동네의 방을 테두리로 겹친다. */
 export async function roomsImage(money: Money, here: SizeRow, there: SizeRow, words: typeof ROOMS = ROOMS) {
@@ -99,9 +99,9 @@ export async function roomsImage(money: Money, here: SizeRow, there: SizeRow, wo
         <div style={{ position: "absolute", left: SIDE, top: 48, display: "flex", flexDirection: "column", fontSize: words.letters.title, lineHeight: 1.12 }}>
           {words.title.map((line) => <div key={line}>{line}</div>)}
         </div>
-        <div style={{ position: "absolute", left: SIDE, bottom: 44, display: "flex", flexDirection: "column", fontSize: 38, lineHeight: 1.2, gap: 8 }}>
+        <div style={{ position: "absolute", left: SIDE, bottom: 44, display: "flex", flexDirection: "column", fontSize: 38, lineHeight: 1.2 }}>
           {words.paid(money).map((line) => <div key={line}>{line}</div>)}
-          <div style={{ fontSize: 50 }}>{words.site}</div>
+          <div style={{ fontSize: 50, marginTop: words.letters.gap }}>{words.site}</div>
         </div>
       </div>
     ),
