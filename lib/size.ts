@@ -43,6 +43,25 @@ export function widest(rows: SizeRow[], except: string): SizeRow | undefined {
   return measured.find((r) => r.n >= ENOUGH) ?? measured[0];
 }
 
+/** 첫 화면에서 미는 월세(만 원). 보증금과 집 종류는 START_MONEY와 같다. */
+export const RENTS = [30, 35, 40, 45, 50, 55, 60, 65, 70];
+/** 동네 하나를 RENTS마다 잰 것 */
+export type Sized = { name: string; by: Size[] };
+/** 첫 화면에 그리는 동 12곳. AI가 많이 말한 곳부터 보고, 같은 돈 계약이 넉넉한 월세가 네 칸은 되는 곳만 고른다. */
+export function shownDongs({ places, book }: Pick<Site, "places" | "book">): Sized[] {
+  const shown: Sized[] = [];
+  for (const { name, place } of places) {
+    if (shown.length === 12) break;
+    if (!isDong(place)) continue;
+    const contracts = contractsFor(book, place), by = RENTS.map((rent) => sizeOf(contracts, { ...START_MONEY, rent }));
+    if (by.filter(({ n }) => n >= ENOUGH).length >= 4) shown.push({ name, by });
+  }
+  return shown;
+}
+/** 겹쳐 볼 동네. AI가 가장 많이 말한 first와 견주고, first를 보고 있거나 거기 계약이 적으면 방이 가장 넓은 동네와 견준다. */
+export const rivalOf = (rows: SizeRow[], here: string, first: string): SizeRow | undefined =>
+  rows.find((r) => r.name === first && r.name !== here && r.room) ?? widest(rows, here);
+
 export type Rank = { narrow: number; wide: number; of: number };
 /** 같은 돈 계약이 충분한 동네끼리 견줘 좁은 쪽과 넓은 쪽에서 몇 번째인지. 몇 곳 안 되면 말하지 않는다. */
 export function rankOf(rows: SizeRow[], name: string): Rank | null {

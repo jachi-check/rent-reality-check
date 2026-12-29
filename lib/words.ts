@@ -1,5 +1,5 @@
 import type { PlaceNews, RoomCheck } from "./room.ts";
-import { ENOUGH, type Rank, type SizeRow } from "./size.ts";
+import { ENOUGH, type Money, type Rank, type SizeRow } from "./size.ts";
 import type { Claim, House, Said, Verdict } from "./types.ts";
 import { MIN_CONTRACTS } from "./verdict.ts";
 
@@ -62,13 +62,30 @@ export function josa(word: string, withFinal: string, without: string) {
 export const shortName = (name: string) => name.replace(/·.*/, " 등");
 export const pyeong = (area: number) => `${Math.round((area / 3.305785) * 10) / 10}평`;
 
+/** a보다 b가 몇 평 넓은지. 화면에 적힌 두 평수의 차이와 어긋나지 않게, 반올림한 평수끼리 뺀다 */
+const widerBy = (a: number, b: number) => Math.round((parseFloat(pyeong(b)) - parseFloat(pyeong(a))) * 10) / 10;
+
+/** 겹쳐 볼 방. mine이면 동네 방이 아니라 내 방이나 본 방이다. */
+export type Other = { label: string; area: number; mine: boolean };
+/** 첫 화면 그림 아래의 한 줄. 늘 넓은 쪽을 말한다. */
+export function widerLine(here: SizeRow, other: Other | null): string {
+  if (!here.room || !other) return `${josa(shortName(here.name), "은", "는")} 이 월세로 신고된 계약이 적어요`;
+  const name = `${shortName(here.name)} 방`, label = other.mine ? other.label : `${other.label} 방`, wider = widerBy(here.room.area, other.area), start = other.mine ? "" : "같은 돈이면 ", who = other.mine ? `${josa(name, "이", "가")} ` : "";
+  if (wider === 0) return `${josa(name, "과", "와")} ${josa(label, "은", "는")} 크기가 같아요`;
+  return wider > 0 ? `${start}${josa(label, "이", "가")} ${wider}평 넓어요` : `${start}${who}${label}보다 ${-wider}평 넓어요`;
+}
+/** 평수 옆에 두는 조건. 무엇을 몇 건 세었고 어디까지 들어간 넓이인지 */
+export function basisLine({ house, deposit, rent }: Money, { name, n, room }: SizeRow): string {
+  const contracts = `보증금 ${won(deposit)}에 월세 ${won(rent)}쯤으로 신고된 ${shortName(name)} ${HOUSE_NAMES[house].replace("·", ",\u00a0")} 계약`;
+  return room ? `${contracts} ${count(n)}의 가운데 크기예요. 부엌과 화장실도 들어간 넓이예요.` : `${contracts}이 ${count(n)}이에요. ${MIN_CONTRACTS}건보다 적으면 크기를 말하지 않아요.`;
+}
+
 /** 같은 돈으로 계약된 두 동네의 방을 견준 한 문장. 넓은 방은 오래된 집일 때가 많아 지은 해를 꼭 붙인다. 그림에 내 방이 끼면(than) 무엇과 견줬는지도 적는다. */
 export function sizeLine(here: SizeRow, there: SizeRow, than = false): string {
   if (!here.room && !there.room) return "두 동네 모두 이 돈으로 신고된 계약이 적어요. 월세나 집 종류를 바꿔 보세요.";
   const [few, other] = !here.room ? [here, there] : [there, here];
   if (!here.room || !there.room) return `${josa(few.name, "은", "는")} 이 돈으로 신고된 계약이 ${count(few.n)}이라 재지 않았어요. ${josa(other.name, "은", "는")} ${count(other.n)}이에요.`;
-  // 화면에 적힌 두 평수의 차이와 어긋나지 않게, 반올림한 평수끼리 뺀다
-  const wider = Math.round((parseFloat(pyeong(there.room.area)) - parseFloat(pyeong(here.room.area))) * 10) / 10;
+  const wider = widerBy(here.room.area, there.room.area);
   const newer = there.room.built !== null && here.room.built !== null ? there.room.built - here.room.built : null;
   const start = `같은 돈인데 ${shortName(there.name)} 방이${than ? ` ${shortName(here.name)} 방${wider === 0 ? "과" : "보다"}` : ""}`;
   const size = wider === 0 ? "크기가 같" : `${Math.abs(wider)}평 더 ${wider > 0 ? "넓" : "좁"}`;

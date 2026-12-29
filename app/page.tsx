@@ -10,7 +10,7 @@ import { gapRows, guLines, guMentions } from "../lib/gap.ts";
 import { START_BUDGET } from "../lib/loan-facts.ts";
 import { Q_JACHI } from "../lib/site-info.ts";
 import { checkRoom } from "../lib/room.ts";
-import { isDong, newestTold, opening } from "../lib/size.ts";
+import { isDong, newestTold, opening, shownDongs } from "../lib/size.ts";
 import { contractsFor, convertedRent, guRanking, histogram, MIN_CONTRACTS, wolse } from "../lib/verdict.ts";
 import { getAsked, getSite } from "../lib/load.ts";
 import { addDays, ageNote, dayName, keep, monthSpan, period, shorten } from "../lib/words.ts";
@@ -55,7 +55,7 @@ export default async function Home() {
 
   return (
     <>
-      <RoomCheck places={roomPlaces} picks={picks} start={start} next={next} asked={`방 구할 때 묻는 ${askedLine(asked)}.`} weeks={site.weeks} answers={site.jachi.map((w) => w.answers.length)} areaMax={site.book.areaMax} contracted={monthSpan(site.book.from, site.book.to)}
+      <RoomCheck places={roomPlaces} shown={shownDongs(site)} picks={picks} start={start} next={next} asked={`방 구할 때 묻는 ${askedLine(asked)}.`} weeks={site.weeks} answers={site.jachi.map((w) => w.answers.length)} areaMax={site.book.areaMax} contracted={monthSpan(site.book.from, site.book.to)}
         basis={`${period(site.book.from, site.book.to)} 맺고 신고한 새 월세 계약, 임대면적 ${site.book.areaMax}㎡ 이하, 아파트 제외. ${ageNote(site.book.to, site.week)}`}>
         {site.stale[Q_JACHI] && <StaleNotice week={site.week} reason={site.stale[Q_JACHI]} />}
       </RoomCheck>

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readShared, sameMoney, shareHash, sizeOf, startSizes, widerThan, widest, rankOf, type SizeRow, rentOf, opening, fits } from "../lib/size.ts";
+import { readShared, sameMoney, shareHash, sizeOf, startSizes, widerThan, widest, rankOf, type SizeRow, rentOf, RENTS, rivalOf, shownDongs, opening, fits } from "../lib/size.ts";
 import type { Contract, House, Place } from "../lib/types.ts";
-import { rankLine, sizeLine } from "../lib/words.ts";
+import { basisLine, rankLine, sizeLine, widerLine } from "../lib/words.ts";
 
 const home = (rent: number, area = 20, more: Partial<Contract> = {}): Contract => ({ deposit: 1000, rent, area, house: "단독다가구", built: 2000, floor: 2, ...more });
 const money = { house: "단독다가구" as House, deposit: 1000, rent: 50 };
@@ -97,4 +97,37 @@ test("좁은 편인지 넓은 편인지는 같은 돈 계약이 30건 이상인 
   assert.equal(rankLine("다동", rankOf(rows, "다동")!, true), "AI가 가장 많이 말한 다동은 같은 돈이면 AI 답에 나온 동\u00a05곳 중 3번째로 방이 좁아요. 계약이 30건 이상인 곳만 셌어요.");
   assert.equal(rankLine("가동", rankOf(rows, "가동")!, false), "가동은 같은 돈이면 AI 답에 나온 동\u00a05곳 중 방이 가장 좁아요. 계약이 30건 이상인 곳만 셌어요.");
   assert.equal(rankLine("라동", rankOf(rows, "라동")!, false), "라동은 같은 돈이면 AI 답에 나온 동\u00a05곳 중 2번째로 방이 넓어요. 계약이 30건 이상인 곳만 셌어요.");
+});
+
+test("겹쳐 볼 동네는 AI가 가장 많이 말한 곳이고, 그곳을 보고 있거나 계약이 적으면 가장 넓은 곳이다", () => {
+  const rows = [row("봉천동", 163, 18), row("면목동", 40, 28), row("화곡동", 35, 22)];
+  assert.equal(rivalOf(rows, "화곡동", "봉천동")?.name, "봉천동");
+  assert.equal(rivalOf(rows, "봉천동", "봉천동")?.name, "면목동");
+  assert.equal(rivalOf([row("봉천동", 4, null), ...rows.slice(1)], "면목동", "봉천동")?.name, "화곡동");
+  assert.equal(rivalOf([row("봉천동", 163, 18)], "봉천동", "봉천동"), undefined);
+});
+
+test("첫 화면에는 월세 네 칸에서 같은 돈 계약이 30건 넘는 동만 AI가 많이 말한 순서대로 12곳까지 나온다", () => {
+  const at = (rents: number[], n = 30) => rents.flatMap((rent) => Array.from({ length: n }, () => [1000, rent, 20, 0, 2000, 2] as [number, number, number, number, number, number]));
+  const dong = (name: string, dongs = [`관악구 ${name}`]) => ({ name, names: [name], place: { scope: "dongs", gu: "관악구", dongs }, entity: { slug: name, name }, answers: [] }) as never;
+  const names = Array.from({ length: 13 }, (_, i) => `넉넉${i}동`), four = at([30, 40, 50, 60]);
+  const book = { from: "", to: "", fetchedAt: "", areaMax: 33, dongs: { "관악구 세칸동": at([30, 40, 50]), "관악구 모자란동": at([30, 40, 50, 60], 29), ...Object.fromEntries(names.map((n) => [`관악구 ${n}`, four])) } };
+  const shown = shownDongs({ places: [dong("세칸동"), dong("모자란동"), dong("두 동", ["관악구 넉넉0동", "관악구 넉넉1동"]), ...names.map((n) => dong(n))], book });
+  assert.deepEqual(shown.map(({ name }) => name), names.slice(0, 12));
+  assert.deepEqual(shown[0]!.by.map(({ n }) => n), RENTS.map((rent) => (rent % 10 === 0 && rent < 70 ? 30 : 0)));
+});
+
+test("첫 화면의 한 줄은 넓은 쪽을 말하고, 화면에 적힌 평수끼리 뺀 값과 같다", () => {
+  const bong = row("봉천동", 81, 19), other = (label: string, area: number, mine = false) => ({ label, area, mine });
+  assert.equal(widerLine(bong, other("면목동", 27)), "같은 돈이면 면목동 방이 2.5평 넓어요");
+  assert.equal(widerLine(bong, other("화양동", 17)), "같은 돈이면 화양동 방보다 0.6평 넓어요");
+  assert.equal(widerLine(bong, other("내 방", 25, true)), "내 방이 1.9평 넓어요");
+  assert.equal(widerLine(bong, other("내 방", 11, true)), "봉천동 방이 내 방보다 2.4평 넓어요");
+  assert.equal(widerLine(bong, other("구로동", 19)), "봉천동 방과 구로동 방은 크기가 같아요");
+  assert.equal(widerLine(row("봉천동", 3, null), other("면목동", 27)), "봉천동은 이 월세로 신고된 계약이 적어요");
+});
+
+test("평수 옆의 조건은 보증금, 월세, 집 종류, 건수, 부엌과 화장실이 들어간 넓이인지를 말한다", () => {
+  assert.equal(basisLine({ ...money, rent: 35 }, row("봉천동", 81, 19)), "보증금 1,000만 원에 월세 35만 원쯤으로 신고된 봉천동 단독,\u00a0다가구 계약 81건의 가운데 크기예요. 부엌과 화장실도 들어간 넓이예요.");
+  assert.match(basisLine({ ...money, rent: 70 }, row("독산동", 6, null)), /계약이 6건이에요\. 10건보다 적으면/);
 });

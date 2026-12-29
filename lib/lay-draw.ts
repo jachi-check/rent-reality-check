@@ -1,4 +1,4 @@
-import { fonts, INK, png, RED, TAPE } from "./card.ts";
+import { type Face, fonts, INK, png, RED, TAPE } from "./card.ts";
 import { type Axes, CEILING, clipNear, heading, type MyRoom, project, resized, toCamera, TURN, type Vec, wallAhead, type Walls } from "./lay.ts";
 import { edgesOf, type Still } from "./lens.ts";
 import { SITE_NAME } from "./site-info.ts";
@@ -27,7 +27,7 @@ export function labelRows({ far, near, half, top, bottom }: { far: number; near:
 }
 
 /** 방 안에 서서 본 방. 자리는 (선 자리에서 오른쪽, 앞, 바닥에서 위)이고 단위는 m다. mine은 재 놓은 내 방이다. 있으면 견줄 방을 내 방 모양대로 그리고, 줄자와 이름표는 보고 있는 벽 쪽에 놓는다. */
-export function paintRoom(g: CanvasRenderingContext2D, view: View, { name, area }: Laid, look: Look, mine: MyRoom | null, face: string) {
+export function paintRoom(g: CanvasRenderingContext2D, view: View, { name, area }: Laid, look: Look, mine: MyRoom | null, face: Face) {
   const { floor, end, sides, ceiling, edge } = LOOKS[look];
   const side = Math.sqrt(area), half = side / 2, turn = heading(view.axes) - view.front;
   const [front, right, back, left]: Walls = mine ? resized(mine, area) : [side, half, 0, half];
@@ -57,7 +57,7 @@ export function paintRoom(g: CanvasRenderingContext2D, view: View, { name, area 
     const p = seen(at), size = Math.min(44, view.w * 0.075, (view.focal * tall) / p[2]);
     if (p[2] < 0.3 || size < 11) return false;
     const [x, row] = project(p, view), y = row + lines * size;
-    g.font = `${size}px ${face}`;
+    g.font = face(size);
     const wide = g.measureText(text).width / 2;
     if (x < wide || x > view.w - wide || y - size / 2 < view.clear || y + size / 2 > view.h || taken.some(([from, to]) => y + size / 2 > from && Math.min(row, y - size / 2) < to)) return false;
     g.fillStyle = color;
@@ -66,7 +66,7 @@ export function paintRoom(g: CanvasRenderingContext2D, view: View, { name, area 
   }
   /** 화면 끝에서 잘리지 않게 안으로 당긴 이름표. y는 가운데 높이(px) */
   function tag(text: string, x: number, y: number, size: number, back: string) {
-    g.font = `${size}px ${face}`;
+    g.font = face(size);
     const width = Math.min(g.measureText(text).width, view.w * 0.88) + size * 0.6, room = width / 2 + 8;
     g.fillStyle = back;
     x = Math.max(room, Math.min(view.w - room, x));
@@ -151,7 +151,7 @@ export async function drawLaid(video: HTMLVideoElement, view: View, room: Laid, 
   g.drawImage(video, (view.w - w) / 2, (view.h - h) / 2, w, h);
   paintRoom(g, view, room, "live", mine, font.title);
   // 글꼴을 기다리는 동안 손이 움직여도 누른 순간의 화면이 남게, 띠는 맨 나중에 그린다
-  await Promise.all([document.fonts.load(`66px ${font.title}`, "가"), document.fonts.load(`66px ${font.body}`, "㎡")]);
+  await document.fonts.load(font.title(66), "가");
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = TAPE;
   g.fillRect(0, top, width, strip);
@@ -160,9 +160,8 @@ export async function drawLaid(video: HTMLVideoElement, view: View, room: Laid, 
   g.fillStyle = INK;
   g.textAlign = "left";
   g.textBaseline = "alphabetic";
-  // 제목 글꼴에 없는 ㎡는 뒤에 적은 본문 글꼴로 나온다
   for (const [text, y, size] of [[`${room.name} ${pyeong(room.area)}(${room.area}㎡) 방을 겹쳐 봤어요`, 88, 66], [`보증금 ${deposit}에 월세 ${rent}`, 158, 48], [`${SITE_NAME}  ${location.host}`, 220, 40]] as const) {
-    g.font = `${size}px ${font.title}, ${font.body}`;
+    g.font = font.title(size);
     g.fillText(text, 48, top + y, width - 96);
   }
   return png(canvas);

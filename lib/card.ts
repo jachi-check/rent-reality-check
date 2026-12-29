@@ -2,33 +2,36 @@ import { BED, DESK, fits, type SizeRow } from "./size.ts";
 import type { House } from "./types.ts";
 import { HOUSE_NAMES, josa, pyeong } from "./words.ts";
 
-export const INK = "#17191a", RED = "#c91d0c", TAPE = "#ffc914";
+export const INK = "#17150f", RED = "#c91d0c", TAPE = "#ffd21f";
 export const CARD = { width: 1080, height: 1350 };
 
-type Card = { house: House; deposit: number; rent: number; here: SizeRow; there: SizeRow; from: string; font: { title: string; body: string } };
+type Card = { house: House; deposit: number; rent: number; here: SizeRow; there: SizeRow; from: string; font: Fonts };
 
+/** 크기(px)를 넣으면 캔버스에 쓸 글꼴 글을 준다. 제목은 굵고 본문은 보통이다. */
+export type Face = (size: number) => string;
+type Fonts = { title: Face; body: Face };
 /** 캔버스에는 CSS 변수를 바로 쓸 수 없어 글꼴 이름을 꺼내 쓴다. */
-export function fonts() {
-  const css = getComputedStyle(document.body);
-  return { title: css.getPropertyValue("--font-title"), body: css.getPropertyValue("--font-body") };
+export function fonts(): Fonts {
+  const name = getComputedStyle(document.body).getPropertyValue("--font");
+  return { title: (size) => `800 ${size}px ${name}`, body: (size) => `500 ${size}px ${name}` };
 }
 export const png = (canvas: HTMLCanvasElement) =>
   new Promise<Blob>((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error("그림을 만들지 못했어요"))), "image/png"));
 
 /** 친구에게 보낼 그림. 넣은 숫자가 밖으로 나가지 않게 브라우저 안에서 그린다. */
 export async function drawCard({ house, deposit, rent, here, there, from, font }: Card): Promise<Blob> {
-  await Promise.all([document.fonts.load(`80px ${font.title}`, "가"), document.fonts.load(`500 66px ${font.body}`, "㎡서울")]);
+  await Promise.all([document.fonts.load(font.title(80), "가"), document.fonts.load(font.body(66), "㎡서울")]);
   const canvas = Object.assign(document.createElement("canvas"), CARD);
   const g = canvas.getContext("2d")!;
   const text = (t: string, x: number, y: number, size: number, color = INK, face = font.title) => {
     g.fillStyle = color;
-    g.font = `${size}px ${face}`;
+    g.font = face(size);
     g.fillText(t, x, y);
     return x + g.measureText(t).width;
   };
   /** 이름이 긴 동네는 폭에 맞게 줄인다 */
   const shrink = (t: string, size: number, max: number, face = font.title) => {
-    g.font = `${size}px ${face}`;
+    g.font = face(size);
     return Math.min(size, (size * max) / g.measureText(t).width);
   };
   const rooms = [{ row: here, fill: RED, on: "#fff" }, { row: there, fill: "#fff", on: INK }];

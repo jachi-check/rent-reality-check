@@ -1,12 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Sans_KR } from "next/font/google";
 import localFont from "next/font/local";
 import Link from "next/link";
 import { SITE_NAME, SITE_URL } from "../lib/site-info.ts";
 import "./site.css";
 
-const title = localFont({ src: "./fonts/DoHyeon-Regular.ttf", variable: "--font-title", display: "swap" });
-const body = IBM_Plex_Sans_KR({ weight: ["400", "500", "700"], variable: "--font-body", preload: false, display: "swap" });
+const font = localFont({ src: "./fonts/JachiSans.woff2", variable: "--font", weight: "400 800", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -14,11 +12,11 @@ export const metadata: Metadata = {
   description: "내 보증금과 월세를 넣으면 AI가 말한 서울 자취 동네에서 같은 돈으로 계약된 방의 크기를 재 줘요. AI가 말한 월세도 신고된 계약에 대 봐요.",
   openGraph: { siteName: SITE_NAME, locale: "ko_KR", type: "website" },
 };
-export const viewport: Viewport = { themeColor: "#ffc914" };
+export const viewport: Viewport = { themeColor: "#ffd21f" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko" className={`${title.variable} ${body.variable}`}>
+    <html lang="ko" className={font.variable}>
       <body>
         <header className="top">
           <div className="in">

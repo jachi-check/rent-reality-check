@@ -54,7 +54,7 @@ export function RoomPaper({ rooms, kept, checks, contracted, change }: { rooms: 
       <h2>방 보러 갈 때 들고 갈 종이</h2>
       <p className="read">{rooms.length > 0 ? `물어본 것은 체크해 두세요. ${kept ? "이 기기에만 남고 서버로 보내지 않아요." : "이 브라우저가 저장을 막고 있어서 화면을 닫으면 사라져요."}` : "위에서 방을 적어 두면 그 방의 동네와 금액이 여기에 채워져요. 인쇄하면 손으로 적을 칸도 나와요."}</p>
       {sheets}
-      <p className="read"><b>만든 사람.</b> {WRITER}</p>
+      <p className="read maker"><b>만든 사람.</b> {WRITER}</p>
     </section>
   );
 }
