@@ -7,9 +7,9 @@ export function stage(canvas, { spin = false } = {}) {
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb9c2cf, 1.9), group, ghost); const sun = new THREE.DirectionalLight(0xfff1d6, 2.6); sun.position.set(4, 9, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 6; sun.shadow.bias = -.0006; Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7 }); scene.add(sun);
   Object.assign(ctl, { enablePan: false, enableDamping: true, minPolarAngle: .15, maxPolarAngle: 1.35, autoRotate: spin && !matchMedia("(prefers-reduced-motion: reduce)").matches, autoRotateSpeed: .9 }); if (spin) ctl.enabled = false;
   // 앞을 가리는 쪽의 윗선은 벽처럼 숨긴다. ways는 그 선이 달린 벽의 안쪽 방향이다
-  let tops = [], bars = []; const eye = new THREE.Vector3();
+  let tops = []; const eye = new THREE.Vector3();
   const tick = [], size = () => { const w = canvas.clientWidth, h = canvas.clientHeight, d = Math.min(2, devicePixelRatio); if (w && (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d))) { r.setPixelRatio(d); r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } return w; };
-  r.setAnimationLoop(() => { if (!size()) return; ctl.update(); for (const { mesh, ways, foot, holes = [] } of [...tops, ...bars]) { mesh.visible = ways.some((n) => n.dot(eye.subVectors(cam.position, mesh.position)) > 0); if (foot) foot.visible = !mesh.visible; for (const hole of holes) hole.visible = mesh.visible; } tick.forEach((f) => f()); r.render(scene, cam); });
+  r.setAnimationLoop(() => { if (!size()) return; ctl.update(); for (const { mesh, ways, foot, holes = [] } of tops) { mesh.visible = ways.some((n) => n.dot(eye.subVectors(cam.position, mesh.position)) > 0); if (foot) foot.visible = !mesh.visible; for (const hole of holes) hole.visible = mesh.visible; } tick.forEach((f) => f()); r.render(scene, cam); });
   const clear = (g) => { g.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); g.clear(); };
   /** P는 모서리(m, 오른쪽과 앞). 시계 방향이든 반대든 안쪽을 향하게 세운다. */
   function build({ corners: P, high = 2.3, openings = [], person = null, bed = null, label = "", least = 3 }) {
@@ -30,9 +30,12 @@ export function stage(canvas, { spin = false } = {}) {
     ctl.target.set(mid[0], .7, -mid[1]); if (!build.done) { const k = span * 2.75 + 2.2; cam.position.set(mid[0] + k * .52, k * .78, -mid[1] + k * .6); build.done = true; } return { mid, span, sides: tops };
   }
   /** 같은 돈의 다른 동네 방을 붉은 유리 상자로 겹친다. */
-  /** 동네 방을 빨간 상자로 겹친다. 바닥 선은 작은 쪽이 위에 오게 해서 큰 방의 선이 작은 방을 가로지르지 않는다. */
-  function over(area, [x, y], high = 2.3, mine = 0) { clear(ghost); bars = []; if (!area) return; const s = Math.sqrt(area) / 2, red = new THREE.MeshBasicMaterial({ color: 0xe0341b }), faint = new THREE.MeshBasicMaterial({ color: 0xe0341b, transparent: true, opacity: .7, depthWrite: false }), bar = (w, h, d, a, b, c, m, ...ways) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x + a, b, c - y); ghost.add(q); if (ways.length) bars.push({ mesh: q, ways }); }, to = (a, c) => new THREE.Vector3(-Math.sign(a), 0, -Math.sign(c)), t = .04, n = .022;
-    for (const [h, w, m] of [[area > mine ? -.06 : .02, t, red], [high, n, faint]]) for (const k of [-s, s]) { bar(2 * s + w, w, w, 0, h, k, m, ...(m === faint ? [to(0, k)] : [])); bar(w, w, 2 * s + w, k, h, 0, m, ...(m === faint ? [to(k, 0)] : [])); } for (const a of [-s, s]) for (const c of [-s, s]) bar(n, high, n, a, high / 2, c, faint, to(a, 0), to(0, c)); }
+  /** 동네 방을 내 방과 같은 모양으로 넓이만 바꿔 바닥에 깐다. 내 방 밖으로 나온 분홍 테두리가 넓어지는 만큼이다. 깐 모서리를 돌려준다. */
+  function over(area, P, mine) {
+    clear(ghost); if (!area) return []; const k = Math.sqrt(area / mine), xs = P.map((p) => p[0]), ys = P.map((p) => p[1]), mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2, Q = P.map(([x, y]) => [mx + (x - mx) * k, my + (y - my) * k]), h = k > 1 ? -.06 : .02;
+    const face = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(Q.map(([x, y]) => new THREE.Vector2(x, y)))), new THREE.MeshBasicMaterial({ color: 0xe0341b, transparent: true, opacity: .34, depthWrite: false, side: THREE.DoubleSide })); face.rotation.x = -Math.PI / 2; face.position.y = h; ghost.add(face);
+    Q.forEach(([x, y], i) => { const [u, v] = Q[(i + 1) % Q.length], bar = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(u - x, v - y) + .045, .02, .045), new THREE.MeshBasicMaterial({ color: 0xe0341b })); bar.position.set((x + u) / 2, h, -(y + v) / 2); bar.rotation.y = Math.atan2(v - y, u - x); ghost.add(bar); }); return Q;
+  }
   const toScreen = ([x, y, z]) => { const v = new THREE.Vector3(x, z, -y).project(cam); return [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight, v.z < 1]; };
   return { build, over, tick, toScreen };
 }
