@@ -24,13 +24,13 @@
   <video id="video" playsinline muted autoplay></video>
   <canvas id="marks"></canvas>
   <p id="say" class="say" role="status"></p>
-  <div class="tray"><canvas id="map" width="560" height="560"></canvas><div><b id="count">0%</b><span id="what">읽을 준비를 하고 있어요</span></div></div>
+  <div class="tray"><canvas id="map" width="560" height="560"></canvas><div><span id="phase"></span><b id="count">0%</b><span id="what"></span></div></div>
   <button id="quit" aria-label="닫기">×</button>
 </section>
 <section class="done">
   <canvas id="room"></canvas><div id="tags"></div>
   <div class="sheet">
-    <h2 id="size"></h2><p id="shape"></p>
+    <h2 id="size"></h2><p id="shape"></p><button id="other" class="other" hidden></button>
     <div class="near" id="near" role="group" aria-label="겹쳐 볼 동네"></div>
     <p id="versus" class="versus" role="status"></p>
     <label class="ceil">천장 높이 <input id="high" type="range" min="2.1" max="3" step="0.05" value="2.3"><output id="highout">2.3m</output></label>

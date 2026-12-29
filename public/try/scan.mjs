@@ -58,9 +58,9 @@ function watch() {
   const left = all.flatMap((q, i) => (q === "됨" ? [] : [i])), round = shots.length > 9 && left.length < 3 && left.every((i) => !left.includes((i + 1) % SECTORS)), up = here === "다시"; tooLong = fast > 55 ? tooLong + 1 : 0;
   if (round && !floorFrom) floorFrom = performance.now(); const down = shots.filter((q) => q.sector === "바닥").length, over = round && (down > 1 || (live?.by ?? 0) > 5 || performance.now() - floorFrom > 9000);
   const gap = left.length && left.length < 6 ? ((left.reduce((a, i) => (Math.abs(turnTo(i)) < Math.abs(a) ? turnTo(i) : a), 999))) : 0;
-  if (over) say = "다 봤어요. 평면도를 그리고 있어요"; else if (round) say = "이제 벽 아래 바닥이 보이게 숙여 주세요"; else if (tooLong > 6) say = "조금만 천천히 도세요"; else if (up) say = tip < 12 ? "여기는 휴대폰을 조금 들어 주세요" : "좋아요, 그대로 도세요"; else if (tip > 30) say = "휴대폰을 조금 숙여 주세요"; else if (tip < -16) say = "휴대폰을 조금 세워 주세요"; else if (!shots.length) say = "제자리에서 한쪽으로 천천히 도세요"; else if (Math.abs(gap) > 14) say = gap > 0 ? "오른쪽을 조금 더 비춰 주세요" : "왼쪽을 조금 더 비춰 주세요";
+  if (over) say = "이제 멈춰도 돼요"; else if (round) say = "바닥이 보이게 숙여 주세요"; else if (tooLong > 6) say = "조금만 천천히 도세요"; else if (up) say = tip < 12 ? "조금 위로 들어 주세요" : "좋아요, 그대로 도세요"; else if (tip > 30) say = "조금 아래로 숙여 주세요"; else if (tip < -16) say = "조금 세워 주세요"; else if (!shots.length) say = "제자리에서 천천히 도세요"; else if (Math.abs(gap) > 14) say = gap > 0 ? "오른쪽을 더 비춰 주세요" : "왼쪽을 더 비춰 주세요";
   $("say").textContent = say;
-  if (!over && fast < 50 && (up ? tip >= 12 && tip <= 40 : here === "없음" && tip >= -16 && tip <= 30)) take(sector); if (round && !over && fast < 40 && tip < -14 && tip > -48 && performance.now() - (shots.at(-1)?.t ?? 0) > 500) take("바닥"); paint();
+  if (!over && fast < 50 && (up ? tip >= 12 && tip <= 40 : here === "없음" && tip >= -16 && tip <= 30)) take(sector); if (round && !over && fast < 40 && tip < -14 && tip > -48 && performance.now() - (shots.at(-1)?.t ?? 0) > 500) take("바닥"); paint(over, round);
   if (over && !ending && frames.length === shots.length) { ending = 1; setTimeout(finish, 500); }
 }
 function take(sector) {
@@ -74,11 +74,13 @@ function read({ id, logits, gw, gh, ms }) {
 }
 
 /** AI가 찾은 선을 지금 카메라 화면의 제자리에 점으로 찍고, 아래에는 평면도를 키운다. */
-function paint() {
+function paint(over, round) {
   const c = $("marks"), g = c.getContext("2d"), d = Math.min(2, devicePixelRatio), w = c.clientWidth, h = c.clientHeight, v = $("video"); if (c.width !== Math.round(w * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
   const f = lens * Math.max(v.videoWidth, v.videoHeight) * Math.max(w / v.videoWidth, h / v.videoHeight), { right, up, ahead } = pose.axes, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   if (live?.room) wire(g, w, h, f, live); else for (const { kind, turn, reach, sure } of live?.lines ?? []) { const q = [Math.sin(turn), Math.cos(turn), (kind === "ceil" ? 1 : -1) / reach], z = dot(ahead, q); if (z <= 0.05) continue; const x = w / 2 + f * dot(right, q) / z, y = h / 2 - f * dot(up, q) / z; if (x < -9 || x > w + 9 || y < -9 || y > h + 9) continue; g.globalAlpha = Math.min(1, sure); g.fillStyle = kind === "ceil" ? "#ffd21f" : "#4ade80"; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill(); } g.globalAlpha = 1;
-  const n = frames.length, ok = Array.from({ length: SECTORS }, (_, i) => state(i) === "됨" && shots.every((s, j) => s.sector !== i || s.weak !== undefined)).filter(Boolean).length; $("count").textContent = ready ? `${Math.round(ok / SECTORS * 100)}%` : `${Math.round(got * 100)}%`; $("what").textContent = !ready ? "AI 모델을 받고 있어요. 먼저 돌아도 괜찮아요" : n < 3 ? "벽과 천장을 찾고 있어요" : live?.room ? `벽 ${live.room.walls.length}개를 찾았어요` : "평면도를 그려요"; map();
+  // 도는 동안의 숫자는 고리와 같은 것(둘러본 쪽)을 센다. 다 돌면 남은 사진을 읽은 만큼을 센다
+  const n = frames.length, seen = round ? 1 : Array.from({ length: SECTORS }, (_, i) => state(i) === "됨").filter(Boolean).length / SECTORS, [phase, part] = !ready ? ["AI 받는 중", got] : over ? ["그리는 중", n / shots.length] : ["둘러본 곳", seen];
+  $("phase").textContent = phase; $("count").textContent = `${Math.round(part * 100)}%`; $("what").textContent = !ready ? "먼저 돌아도 괜찮아요" : live?.room ? `찾은 벽 ${live.room.walls.length}개` : "벽 찾는 중"; $("what").className = ready && live?.room ? "key" : ""; map();
 }
 /** 찾은 방의 모서리를 지금 카메라 화면의 제자리에 그린다. 천장이 한 단 낮은 벽은 그 높이에 그린다. */
 function wire(g, w, h, f, { room, held }) {
@@ -87,28 +89,29 @@ function wire(g, w, h, f, { room, held }) {
   const line = (a, b, wide) => { for (const [color, more] of [["rgb(17 24 39 / .55)", 3], ["#ffd21f", 0]]) { g.beginPath(); let on = false; for (let i = 0; i <= 24; i++) { const q = put(a.map((v, k) => v + (b[k] - v) * i / 24)); if (q) g[on ? "lineTo" : "moveTo"](q[0], q[1]); on = !!q; } g.lineWidth = wide + more; g.strokeStyle = color; g.stroke(); } };
   g.lineCap = "round"; g.lineJoin = "round"; const P = room.corners, top = (a, b) => { const wall = room.walls.find((q) => (Math.abs(a[0] - b[0]) < 1e-6 ? q.axis === "x" && Math.abs(q.at - a[0]) < 1e-6 : q.axis === "y" && Math.abs(q.at - a[1]) < 1e-6)); return held + (2.3 - held) / (wall?.k ?? 1); };
   P.forEach((a, i) => { const b = P[(i + 1) % P.length], z = top(a, b), before = top(P[(i + P.length - 1) % P.length], a); line([...a, 0], [...a, Math.max(z, before)], 3); line([...a, z], [...b, z], 5); line([...a, 0], [...b, 0], 3); });
+  P.forEach((a, i) => { const b = P[(i + 1) % P.length], len = Math.hypot(a[0] - b[0], a[1] - b[1]), z = top(a, b); if (len < 0.7) return; const on = Array.from({ length: 41 }, (_, j) => put([a[0] + (b[0] - a[0]) * j / 40, a[1] + (b[1] - a[1]) * j / 40, z])).filter((q) => q && q[0] > 60 && q[0] < w - 60 && q[1] > 104 && q[1] < h - 250); if (on.length < 3) return;
+    const [x, y] = on[on.length >> 1], text = `벽 ${len.toFixed(1)}m`; g.font = "800 16px Pretendard Variable, Pretendard, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; const half = g.measureText(text).width / 2 + 12; g.fillStyle = "#ffd21f"; g.beginPath(); g.roundRect(x - half, y - 17, half * 2, 34, 17); g.fill(); g.fillStyle = "#111827"; g.fillText(text, x, y + 1); });
   g.font = "700 15px Pretendard Variable, Pretendard, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
   for (const { name, from, to } of room.openings ?? []) { const t = (from + to) / 2 + room.tilt, q = [Math.sin(t), Math.cos(t), 0], d = dot(ahead, q); if (d < 0.2) continue; const x = w / 2 + f * dot(right, q) / d, y = h / 2 - f * dot(up, q) / d; if (x < 20 || x > w - 20) continue; g.fillStyle = "#111827"; g.beginPath(); g.roundRect(x - 21, y - 16, 42, 32, 16); g.fill(); g.fillStyle = "#fff"; g.fillText(name, x, y + 1); }
 }
 function map() {
   const c = $("map"), g = c.getContext("2d"), S = c.width, m = S / 9.5, X = (x) => S / 2 + x * m, Y = (y) => S / 2 - y * m, turn0 = first * RAD, spin = (x, y) => [x * Math.cos(turn0) - y * Math.sin(turn0), x * Math.sin(turn0) + y * Math.cos(turn0)]; g.clearRect(0, 0, S, S);
-  for (let i = 0; i < SECTORS; i++) { const a = (i * 20 - 90) * RAD; g.beginPath(); g.lineWidth = 14; g.strokeStyle = { 됨: "#111827", 다시: "#f5b800", 없음: "#cfd6df" }[state(i)]; g.arc(S / 2, S / 2, S / 2 - 16, a - 8 * RAD, a + 8 * RAD); g.stroke(); }
+  for (let i = 0; i < SECTORS; i++) { const a = (i * 20 - 90) * RAD; g.beginPath(); g.lineWidth = 14; g.strokeStyle = state(i) === "됨" ? "#111827" : "#cfd6df"; g.arc(S / 2, S / 2, S / 2 - 16, a - 8 * RAD, a + 8 * RAD); g.stroke(); }
   if (live?.room) { const { corners, tilt } = live.room, co = Math.cos(tilt), si = Math.sin(tilt); g.beginPath(); corners.forEach(([x, y], i) => { const [u, v] = spin(x * co + y * si, y * co - x * si); g[i ? "lineTo" : "moveTo"](X(u), Y(v)); }); g.closePath(); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 12; g.lineJoin = "round"; g.strokeStyle = "#111827"; g.stroke(); }
-  if (live && !live.room) { let last = null; g.lineWidth = 12; g.lineCap = "round"; g.strokeStyle = "#111827"; live.prof.concat(live.prof[0]).forEach((b, i) => { if (!b) { return; } const a = (i % BINS + 0.5) / BINS * Math.PI * 2, [u, v] = spin(b.away * Math.sin(a), b.away * Math.cos(a)), q = [X(u), Y(v), i, b.away]; if (last && q[2] - last[2] < 4 && Math.abs(q[3] - last[3]) < 0.5) { g.beginPath(); g.moveTo(last[0], last[1]); g.lineTo(q[0], q[1]); g.stroke(); } last = q; }); }
   const now = turned() * RAD; g.fillStyle = "#2f6df6"; g.beginPath(); g.moveTo(S / 2, S / 2); g.arc(S / 2, S / 2, 92, now - Math.PI / 2 - 0.45, now - Math.PI / 2 + 0.45); g.closePath(); g.globalAlpha = 0.35; g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(S / 2, S / 2, 17, 0, 7); g.fill();
 }
 
 const data = await (await fetch(new URL("./data.json", import.meta.url))).json(), k = data.rents.indexOf(35), PY = 3.3058;
-let view3, result, picked = null, base;
+let view3, result, picked = null, base, kind;
 function finish() {
-  stop(); lens = window.LENS ?? lensOf(frames).lens; frames.forEach((f) => { f.f = lens * LONG; }); base = undefined; at("done"); view3 ??= stage($("room")); view3.tick.length = 0; view3.tick.push(tags); picked = data.places.find((p) => p.name === "봉천동")?.name; show();
+  stop(); lens = window.LENS ?? lensOf(frames).lens; frames.forEach((f) => { f.f = lens * LONG; }); base = kind = undefined; at("done"); view3 ??= stage($("room")); view3.tick.length = 0; view3.tick.push(tags); picked = data.places.find((p) => p.name === "봉천동")?.name; show();
 }
 function show() {
-  const high = +$("high").value, { room, held, by } = plan(frames, high, base); base ??= room?.shape; $("highout").textContent = `${high.toFixed(2).replace(/0$/, "")}m`; result = room;
+  const high = +$("high").value, { room, held, by } = plan(frames, high, base, kind); base ??= room?.shape; $("other").hidden = !room; $("other").textContent = room?.corners.length > 4 ? "모양이 달라요? 네모난 방으로 보기" : "모양이 달라요? 꺾인 방으로 보기"; $("highout").textContent = `${high.toFixed(2).replace(/0$/, "")}m`; result = room;
   if (!room) { $("size").textContent = "벽을 충분히 찾지 못했어요"; $("shape").textContent = "불을 켜고, 천장과 벽이 만나는 선이 보이게 휴대폰을 세워 들고 다시 돌아 주세요."; return; }
   const put = (t, w) => { const s = w.axis === "x" ? Math.sin(t) : Math.cos(t), d = w.at / s; return [d * Math.sin(t), d * Math.cos(t)]; }, xs = room.corners.map((c) => c[0]), ys = room.corners.map((c) => c[1]);
   const holes = room.openings.flatMap(({ name, from, to }) => { const i = Math.floor(((((from + to) / 2 + room.tilt) / (Math.PI * 2)) % 1 + 1) % 1 * BINS), w = room.walls.find((q) => q.bins.includes(i)); if (!w) return []; const [a, b] = [put(from, w), put(to, w)], ok = Math.hypot(a[0] - b[0], a[1] - b[1]); return ok > 0.3 && ok < 4 ? [{ name, a, b }] : []; });
-  Object.assign(room, view3.build({ corners: room.corners, high, openings: holes, person: null })); room.high = high;
+  Object.assign(room, view3.build({ corners: room.corners, high, openings: holes, person: null, least: 5, label: `${(room.area / PY).toFixed(1)}평` })); room.high = high;
   $("size").textContent = `약 ${(room.area / PY).toFixed(1)}평`; const n = (name) => holes.filter((h) => h.name === name).length;
   $("shape").textContent = `${room.area.toFixed(1)}㎡, ${room.corners.length > 4 ? `벽이 꺾인 방이에요. 모서리 ${room.corners.length}개` : `${(Math.max(...xs) - Math.min(...xs)).toFixed(1)}m × ${(Math.max(...ys) - Math.min(...ys)).toFixed(1)}m`}${n("창") ? `, 창 ${n("창")}` : ""}${n("문") ? `, 문 ${n("문")}` : ""}${room.walls.some((q) => q.k > 1) ? ". 천장이 낮은 쪽은 따로 쟀어요" : ""}${room.known < 0.6 ? ". 벽이 잘 안 보인 곳이 많아 크게 틀릴 수 있어요" : ""}`;
   $("facts").textContent = `든 높이 ${held.toFixed(2)}m(${by}곳), 화각값 ${lens.toFixed(3)}, 벽에서 벗어난 정도 ${(room.off * 100).toFixed(0)}%, 맞은 점 ${(room.known * 100).toFixed(0)}%, 낮은 천장 ${room.walls.map((q) => q.k.toFixed(2)).join("/")}, 한 장 ${Math.round(spent.reduce((a, b) => a + b, 0) / spent.length)}ms, 찍은 장수 ${shots.length}`; near();
@@ -117,15 +120,18 @@ function near() {
   $("near").replaceChildren(...data.places.filter((p) => p.by[k]).map((p) => { const b = document.createElement("button"); b.textContent = `${p.name} ${p.by[k].pyeong}평`; b.setAttribute("aria-pressed", String(p.name === picked)); b.onclick = () => { picked = p.name === picked ? null : p.name; near(); }; return b; }));
   const p = data.places.find((q) => q.name === picked), d = p && result.area / PY - p.by[k].pyeong; view3.over(p?.by[k].area, result.mid, result.high); $("versus").textContent = p ? (Math.abs(d) < 0.15 ? `${p.name} 방과 크기가 같아요` : `${p.name}으로 가면 ${Math.abs(d).toFixed(1)}평 ${d > 0 ? "좁아져요" : "넓어져요"}`) : "";
 }
-/** 길이는 내 방의 검은 윗선 위에만 적는다. 두 방의 이름은 서로 먼 모서리에 붙인다. */
+/** 길이는 보이는 벽이면 윗선 위에, 앞쪽이라 숨은 벽이면 바닥 선 아래에 적는다. 안으로 꺾인 벽은 숨으면 가리킬 선이 없어 적지 않는다. 서로 겹치면 짧은 벽의 길이를 뺀다. 내 방의 이름은 바닥에 적혀 있다. */
 function tags() {
-  if (!result) return; const P = result.corners, H = result.high, side = picked && Math.sqrt(data.places.find((q) => q.name === picked).by[k].area) / 2, left = (list) => list.map((q) => [q, view3.toScreen(q)]);
-  const list = P.flatMap(([x, y], i) => { const [u, v] = P[(i + 1) % P.length], len = Math.hypot(u - x, v - y); return len < 0.7 ? [] : [[`${len.toFixed(1)}m`, view3.toScreen([(x + u) / 2, (y + v) / 2, H]), ""]]; });
-  if (picked) { const [mx, my] = result.mid, top = left([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [mx + a * side, my + b * side, H])).sort((a, b) => a[1][1] - b[1][1])[0][1]; list.push([`${picked} ${data.places.find((q) => q.name === picked).by[k].pyeong}평`, [top[0], top[1] - 22], "there"]); }
-  const here = view3.toScreen([0, 0, 0]); list.push([`내 방 ${(result.area / PY).toFixed(1)}평`, here, "mine"]); // 선 자리는 늘 방 안이다
+  if (!result) return; const H = result.high, side = picked && Math.sqrt(data.places.find((q) => q.name === picked).by[k].area) / 2, left = (list) => list.map((q) => [q, view3.toScreen(q)]);
+  const edge = [0, 1].map((i) => result.corners.map((c) => c[i])).map((v) => [Math.min(...v), Math.max(...v)]), outer = (a, b) => edge.some(([lo, hi], i) => Math.abs(a[i] - b[i]) < 0.01 && (a[i] - lo < 0.01 || hi - a[i] < 0.01));
+  const list = result.sides.flatMap(({ mesh, from: [x, y], to: [u, v], len }) => { if (len < 0.7 || (!mesh.visible && !outer([x, y], [u, v]))) return []; const [a, b] = view3.toScreen([(x + u) / 2, (y + v) / 2, mesh.visible ? H : 0]); return [[`${len.toFixed(1)}m`, [a, b + (mesh.visible ? -20 : 20)], "", len]]; }).sort((a, b) => b[3] - a[3]).reduce((kept, q) => (kept.some((k) => Math.abs(k[1][0] - q[1][0]) < 58 && Math.abs(k[1][1] - q[1][1]) < 34) ? kept : [...kept, q]), []);
+  if (picked) { const [mx, my] = result.mid, top = left([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [mx + a * side, my + b * side, H])).sort((a, b) => a[1][1] - b[1][1])[0][1]; list.push([`${picked} 방 ${data.places.find((q) => q.name === picked).by[k].pyeong}평`, [top[0], top[1] - 22], "there"]); }
   const box = $("tags"), W = box.clientWidth; while (box.children.length < list.length) box.append(document.createElement("span")); while (box.children.length > list.length) box.lastChild.remove(); list.forEach(([t, [x, y], cls], i) => { const s = box.children[i]; s.textContent = t; s.className = cls; const half = s.offsetWidth / 2 + 6; s.style.left = `${Math.max(half, Math.min(W - half, x))}px`; s.style.top = `${Math.max(20, y)}px`; });
 }
+$("other").onclick = () => { kind = result.corners.length > 4 ? "네모" : "꺾임"; base = undefined; show(); };
 $("high").oninput = () => frames.length && show();
+// 카카오톡 안에서는 기록 파일이 저장되지 않아서 휴대폰의 기본 브라우저로 연다
+if (/KAKAOTALK/i.test(navigator.userAgent)) location.href = `kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}`;
 $("again").onclick = () => { $("go").disabled = false; $("go").click(); };
 $("save").onclick = async () => {
   const body = JSON.stringify({ at: new Date().toISOString(), ua: navigator.userAgent, video: [$("video").videoWidth, $("video").videoHeight], lens, high: +$("high").value, area: result?.area, spent, shots: shots.map((s) => ({ sector: s.sector, w: s.w, h: s.h, told: s.told, t: s.t, jpg: s.canvas.toDataURL("image/jpeg", 0.85) })) }), file = new File([body], "room-scan.txt", { type: "text/plain" });
