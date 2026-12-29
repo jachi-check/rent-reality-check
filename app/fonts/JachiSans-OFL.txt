@@ -1,6 +1,6 @@
 Copyright © 2023 Kil Hyung-jin (https://github.com/orioncactus/pretendard)
 
-JachiSans.woff2 is Pretendard Variable 1.309 cut down to the letters (2,474) and weights (400-800) this site uses, and renamed.
+JachiSans.woff2 is Pretendard Variable 1.309 cut down to the letters (2,474) and weights (400-800) this site uses, and renamed. JachiSans-ExtraBold.ttf is the same cut at weight 800, for link preview images.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

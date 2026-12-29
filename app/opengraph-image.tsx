@@ -2,7 +2,7 @@ import { claimImage, ogSize, roomsImage } from "../lib/og.tsx";
 import { getSite } from "../lib/load.ts";
 import { newestTold, opening } from "../lib/size.ts";
 
-export const alt = "같은 돈으로 계약된 두 동네의 방을 줄자로 잰 그림";
+export const alt = "같은 돈으로 계약된 두 동네의 방을 겹쳐 놓은 모형";
 export const size = ogSize;
 export const contentType = "image/png";
 export const revalidate = 3600;

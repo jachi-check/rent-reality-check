@@ -156,7 +156,7 @@ node scripts/refresh-rent.ts --csv 2025.csv --from 2025-10-01 --to 2025-12-31   
 - AI 답: [GenRank.com](https://www.genrank.com/ko-kr)
 - 계약: 서울특별시 공공데이터, [서울시 부동산 전월세가 정보](https://data.seoul.go.kr/dataList/OA-21276/S/1/datasetView.do) (공공누리 제1유형)
 - 대출 기준: [주택도시기금](https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020301.jsp), 전환율: [한국부동산원](https://www.reb.or.kr/r-one/)
-- 화면 글꼴: Pretendard에서 쓰는 글자만 남긴 것 (SIL Open Font License, `app/fonts/JachiSans-OFL.txt`), 공유 그림 글꼴: Do Hyeon (SIL Open Font License, `app/fonts/DoHyeon-OFL.txt`)
+- 화면과 공유 그림 글꼴: Pretendard에서 쓰는 글자만 남긴 것 (SIL Open Font License, `app/fonts/JachiSans-OFL.txt`)
 
 ## 라이선스
 
