@@ -1,0 +1,146 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { rotation } from "../lib/lay.ts";
+import { type Frame, REACH } from "../lib/scan/frame.ts";
+import { guideFor, type Shot } from "../lib/scan/guide.ts";
+import { DIM_COLS, DIM_ROWS, lensFrom } from "../lib/scan/lens.ts";
+import { holesOf, planFrom, type Point } from "../lib/scan/outline.ts";
+
+const RAD = Math.PI / 180, HIGH = 2.3, HELD = 1.45;
+const [WALL, FLOOR, CEILING, WINDOW] = [1, 2, 3, 4];
+const areaOf = (P: Point[]) => Math.abs(P.reduce((sum, [x, y], i) => { const [u, v] = P[(i + 1) % P.length]!; return sum + x * v - u * y; }, 0)) / 2;
+const box = (left: number, right: number, bottom: number, top: number): Point[] => [[left, bottom], [right, bottom], [right, top], [left, top]];
+
+type Room = {
+  corners: Point[];
+  /** 천장에 매달린 등 [x0, x1, y0, y1, 아랫면 높이]. 등이 있는 방은 벽이 모두 커튼이고, 등 너머의 천장은 어두워서 AI가 30%만 천장으로 본다. */
+  lamp?: [number, number, number, number, number];
+  /** 창이 있는 벽의 번호와 벽 위의 구간(m) */
+  window?: { wall: number; from: number; to: number };
+};
+/** 선 자리 (0, 0)에서 한 바퀴 돌며 찍은 사진. 실제 휴대폰처럼 센서가 1도쯤 틀리고, 휴대폰은 몸에서 REACH만큼 앞에 있다. */
+function shoot({ corners, lamp, window }: Room, { lens = 0.65, tilt = 25, pitch = 20, seed = 1, light = false } = {}): Frame[] {
+  let s = seed * 7919;
+  const random = () => ((s = (s * 16807) % 2147483647) / 2147483647), shake = () => Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
+  const width = 294, height = 392, cols = 21, rows = 28, focal = lens * height, cos = Math.cos(tilt * RAD), sin = Math.sin(tilt * RAD);
+  const P = corners.map(([x, y]): Point => [x * cos + y * sin, y * cos - x * sin]);
+
+  return Array.from({ length: 18 }, (_, i) => {
+    const yaw = i * 20 + shake() * 3, up = pitch + shake() * 4, roll = shake() * 2, axes = rotation(-yaw, 90 + up, roll), told = rotation(-(yaw + shake()), 90 + up + shake(), roll);
+    const from: Point = [REACH * Math.sin(yaw * RAD), REACH * Math.cos(yaw * RAD)];
+    /** 사진의 점 (px, py)에 비친 것과 그 자리 */
+    const hit = (px: number, py: number) => {
+      const a = (px - width / 2) / focal, b = (height / 2 - py) / focal, [dx, dy, dz] = [0, 1, 2].map((k) => axes.right[k]! * a + axes.up[k]! * b + axes.ahead[k]!) as [number, number, number];
+      let far = dz > 0 ? (HIGH - HELD) / dz : -HELD / dz, kind = dz > 0 ? CEILING : FLOOR, wall = -1, along = 0;
+      P.forEach(([x, y], k) => {
+        const [u, v] = P[(k + 1) % P.length]!, [ex, ey] = [u - x, v - y], down = dx * ey - dy * ex, t = ((x - from[0]) * ey - (y - from[1]) * ex) / down, on = ((x - from[0]) * dy - (y - from[1]) * dx) / down;
+        if (t <= 1e-6 || on < 0 || on > 1 || t >= far) return;
+        [far, wall, along] = [t, k, on * Math.hypot(ex, ey)];
+        const z = HELD + dz * t;
+        kind = window?.wall === k && along > window.from && along < window.to && z > 0.7 && z < 2 ? WINDOW : WALL;
+      });
+      if (lamp && dz > 0) {
+        // 방의 벽과 나란한 상자에 광선을 넣어 본다
+        const [x, y, ax, ay] = [from[0] * cos - from[1] * sin, from[0] * sin + from[1] * cos, dx * cos - dy * sin, dx * sin + dy * cos];
+        const spans = ([[x, ax, lamp[0], lamp[1]], [y, ay, lamp[2], lamp[3]], [HELD, dz, lamp[4], HIGH]] as const).map(([o, d, low, top]) => [(low - o) / d, (top - o) / d].sort((m, n) => m - n));
+        const near = Math.max(...spans.map(([m]) => m!)), end = Math.min(...spans.map(([, n]) => n!));
+        if (near > 0 && near < end && near < far) [far, kind, wall] = [near, 0, -2];
+      }
+      return { kind, wall, x: from[0] + dx * far, y: from[1] + dy * far, z: HELD + dz * far, along };
+    };
+    const chances = new Float32Array(6 * cols * rows);
+    for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) for (let k = 0; k < 9; k++) {
+      const { kind, x, y } = hit((col + ((k % 3) + 0.5) / 3) * 14, (row + (Math.floor(k / 3) + 0.5) / 3) * 14), add = (to: number, share: number) => { chances[(to * rows + row) * cols + col]! += share / 9; };
+      if (!lamp || kind === FLOOR) add(kind, 1);
+      else if (kind !== CEILING) add(0, 1);
+      else { const sure = x * cos - y * sin > lamp[1] ? 0.3 : 1; add(CEILING, sure); add(0, 1 - sure); }
+    }
+    // 벽마다 밝기가 다르고 무늬가 있는 방
+    const dim = !light ? new Float32Array(0) : Float32Array.from({ length: DIM_COLS * DIM_ROWS }, (_, n) => {
+      const { wall, x, y, z, along } = hit((((n % DIM_COLS) + 0.5) * width) / DIM_COLS, ((Math.floor(n / DIM_COLS) + 0.5) * height) / DIM_ROWS);
+      return wall < 0 ? 5 + (z > 1 ? 0.5 : 0.25 * Math.sin(4 * x) * Math.cos(4 * y)) : 4.4 + 0.25 * (wall % 2) + 0.35 * Math.sin(3 * along + wall) * Math.cos(3 * z);
+    });
+    return { chances, cols, rows, width, height, focal, axes: told, dim };
+  });
+}
+/** 넓이가 실제와 몇 % 안쪽으로 맞는지 */
+const near = (got: number, real: number, percent: number) => assert.ok(Math.abs(got / real - 1) * 100 < percent, `${got.toFixed(2)}, 실제 ${real.toFixed(2)}`);
+
+const SQUARE = box(-1.7, 1.7, -2, 2.4), BENT: Point[] = [[-1.6, -1.5], [2.4, -1.5], [2.4, 0.5], [1, 0.5], [1, 2.5], [-1.6, 2.5]];
+const CUT: Point[] = [[1.5, 1.8], [1.5, -1.6], [-1.4, -1.6], [-1.4, 0.8], [-0.4, 1.8]];
+
+for (const seed of [1, 2]) {
+  test(`네모 방은 모서리가 넷이고 창이 난 벽을 안다 (${seed})`, () => {
+    const plan = planFrom(shoot({ corners: SQUARE, window: { wall: 2, from: 0.8, to: 2.6 } }, { seed }))!;
+    assert.equal(plan.corners.length, 4);
+    near(plan.area, areaOf(SQUARE), 12);
+    const [hole, ...more] = holesOf(plan);
+    assert.ok(hole && more.length === 0 && hole.name === "창");
+    const wide = plan.corners.map(([x, y], i) => { const [u, v] = plan.corners[(i + 1) % 4]!; return Math.hypot(u - x, v - y); });
+    assert.ok(wide[hole.wall]! < wide[(hole.wall + 1) % 4]!, "창은 짧은 벽에 있다");
+    assert.ok(Math.abs(hole.to - hole.from - 1.8) < 0.5, `창의 너비 ${(hole.to - hole.from).toFixed(1)}m`);
+  });
+  test(`한쪽이 꺾인 방은 모서리가 여섯이고, 네모로 골라 볼 수 있다 (${seed})`, () => {
+    const frames = shoot({ corners: BENT }, { seed }), plan = planFrom(frames)!;
+    assert.equal(plan.corners.length, 6);
+    near(plan.area, areaOf(BENT), 12);
+    assert.equal(planFrom(frames, HIGH, { as: "네모" })!.corners.length, 4);
+  });
+  test(`한 모서리를 1m 자른 방은 모서리가 다섯이다 (${seed})`, () => {
+    const plan = planFrom(shoot({ corners: CUT }, { seed }))!;
+    assert.equal(plan.corners.length, 5);
+    near(plan.area, areaOf(CUT), 12);
+  });
+  test(`천장에 달린 등을 벽으로 읽지 않는다 (${seed})`, () => {
+    const plan = planFrom(shoot({ corners: SQUARE, lamp: [0.5, 0.8, -1.6, 2, 2.1] }, { seed }))!;
+    assert.equal(plan.corners.length, 4);
+    near(plan.area, areaOf(SQUARE), 12);
+  });
+}
+
+test("천장이 높다고 하면 방도 넓어진다", () => {
+  const frames = shoot({ corners: SQUARE }), plan = planFrom(frames)!;
+  assert.ok(planFrom(frames, 2.6, { near: plan.shape })!.area > plan.area * 1.05);
+});
+
+test("천장이 안 보이게 찍었으면 방을 지어내지 않는다", () => {
+  assert.equal(planFrom(shoot({ corners: SQUARE }, { pitch: -30 })), null);
+  assert.equal(planFrom([]), null);
+});
+
+test("이웃한 사진을 겹쳐서 넓은 렌즈와 보통 렌즈를 가려낸다", () => {
+  for (const lens of [0.47, 0.75]) {
+    const got = lensFrom(shoot({ corners: SQUARE }, { lens, pitch: 4, seed: 3, light: true }));
+    assert.ok(Math.abs(got - lens) < 0.03, `${got.toFixed(3)}, 실제 ${lens}`);
+  }
+});
+
+/** 안내대로 움직이는 사람. 1초에 30도씩 돌고, 숙이라면 숙인다. skip에 든 쪽은 처음 한 바퀴 동안 건너뛴다. */
+function follow(skip: number[] = []) {
+  const shots: Shot[] = [], said: string[] = [];
+  let pitch = 5, aim: number | null = null, floorSince: number | null = null;
+  for (let time = 0; time < 40_000; time += 50) {
+    const turned = (time * 0.03) % 360, jumped = time < 12_000 && skip.includes(Math.round(turned / 20) % 18);
+    const guide = guideFor({ shots, turned, pitch, speed: jumped ? 90 : 30, hurried: false, lens: 0.65, floors: 0, aim, floorWait: floorSince === null ? null : time - floorSince, sinceShot: time - (shots.at(-1)?.time ?? -1000) });
+    if (guide.say !== said.at(-1)) said.push(guide.say);
+    if (guide.take !== null) shots.push({ at: guide.take, time, weak: false });
+    if (guide.over) return { shots, said };
+    aim = guide.aim;
+    if (guide.round) floorSince ??= time;
+    pitch = guide.say.includes("바닥") ? -28 : 5;
+  }
+  throw new Error(`끝나지 않았다: ${said.join(", ")}`);
+}
+test("20도마다 한 장씩 찍고, 한 바퀴 돌면 바닥을 두 번 보고 끝낸다", () => {
+  const { shots, said } = follow();
+  assert.deepEqual(shots.slice(0, -2).map(({ at }) => at), Array.from({ length: shots.length - 2 }, (_, i) => i));
+  assert.ok(shots.length - 2 >= 16);
+  assert.deepEqual(shots.slice(-2).map(({ at }) => at), ["floor", "floor"]);
+  assert.equal(said[0], "제자리에서 천천히 도세요");
+  assert.deepEqual(said.slice(-2), ["바닥이 보이게 숙여 주세요", "다 봤어요, 멈춰도 돼요"]);
+});
+test("이어서 못 본 쪽이 있으면 그쪽을 더 비춰 달라고 한다", () => {
+  const { shots, said } = follow([6, 7, 8]);
+  assert.ok(said.some((s) => s === "오른쪽을 더 비춰 주세요" || s === "왼쪽을 더 비춰 주세요"), said.join(", "));
+  assert.ok(shots.some(({ at }) => at === 7));
+});
