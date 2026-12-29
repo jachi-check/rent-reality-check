@@ -1,5 +1,5 @@
 import { stage } from "./room3d.mjs";
-import { BINS, chances, heldAt, lensOf, linesIn, outline, plan, profile } from "./outline.mjs";
+import { BINS, REACH, chances, heldAt, lensOf, linesIn, openings, outline, plan, profile } from "./outline.mjs";
 
 const $ = (id) => document.getElementById(id), at = (name) => { document.body.dataset.at = name; }, RAD = Math.PI / 180, SECTORS = 18, LONG = 392;
 const MODEL = window.MODEL_URL ?? "https://huggingface.co/ColorKeyLab/depth-anything-v2-small-room-structure/resolve/main/onnx/model_quantized.onnx";
@@ -40,7 +40,7 @@ $("go").onclick = async () => {
     const ask = window.DeviceOrientationEvent?.requestPermission; if (ask && (await DeviceOrientationEvent.requestPermission()) !== "granted") return fail("움직임 센서를 허용해야 도는 방향을 알 수 있어요.");
     wake(); stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "environment", width: { ideal: 1440 }, height: { ideal: 1080 } } });
   } catch (e) { return fail(e.name === "NotAllowedError" ? "카메라를 허용하지 않아서 찍을 수 없어요. 브라우저 설정에서 허용해 주세요." : "카메라를 켜지 못했어요. 카카오톡 안이라면 크롬이나 삼성 인터넷으로 열어 주세요."); }
-  $("video").srcObject = stream; await $("video").play().catch(() => {}); shots = []; frames = []; spent = []; ending = 0; first = null; live = null; at("live"); await new Promise((r) => setTimeout(r, 700));
+  $("video").srcObject = stream; await $("video").play().catch(() => {}); shots = []; frames = []; spent = []; ending = 0; floorFrom = 0; first = null; live = null; at("live"); await new Promise((r) => setTimeout(r, 700));
   if (!pose) return fail("이 기기는 움직임 센서를 알려 주지 않아서 찍을 수 없어요. 휴대폰으로 열어 주세요."); watch();
 };
 $("quit").onclick = () => { stop(); $("go").disabled = false; $("go").textContent = "방 찍기"; at("start"); };
@@ -49,14 +49,18 @@ $("quit").onclick = () => { stop(); $("go").disabled = false; $("go").textConten
 const LATE = window.LATE ?? 80;
 /** 한쪽을 다 봤는지. 천장 선이 안 보인 쪽(weak)은 휴대폰을 들고 두 번까지 다시 찍는다. */
 const state = (sector) => { const s = shots.filter((q) => q.sector === sector); return !s.length ? "없음" : s.some((q) => !q.weak) || s.length > 2 ? "됨" : "다시"; };
+const turnTo = (sector) => ((sector * (360 / SECTORS) - turned() + 540) % 360) - 180; let floorFrom = 0;
 /** 도는 동안 20도마다 한 장씩 고른다. 흔들리거나 너무 기울면 기다린다. */
 function watch() {
   loop = requestAnimationFrame(watch); const v = $("video"); if (!v.videoWidth || !pose) return;
   if (first === null) first = pose.yaw; const sector = Math.floor(((turned() + 10) % 360) / (360 / SECTORS)), fast = speed(), tip = pose.pitch, here = state(sector), all = Array.from({ length: SECTORS }, (_, i) => state(i)); let say = "그대로 천천히 도세요";
-  const over = all.every((q) => q === "됨"), up = here === "다시"; tooLong = fast > 55 ? tooLong + 1 : 0;
-  if (over) say = "다 봤어요. 평면도를 그리고 있어요"; else if (tooLong > 6) say = "조금만 천천히 도세요"; else if (up) say = tip < 12 ? "여기는 휴대폰을 조금 들어 주세요" : "좋아요, 그대로 도세요"; else if (tip > 30) say = "휴대폰을 조금 숙여 주세요"; else if (tip < -16) say = "휴대폰을 조금 세워 주세요"; else if (!shots.length) say = "제자리에서 오른쪽으로 도세요"; else if (!all.includes("없음")) say = "노란 쪽을 한 번 더 비춰 주세요";
+  // 한두 쪽을 못 봤어도 양옆을 봤으면 충분하다. 다 돌면 바닥 선을 한 번 봐서 휴대폰을 든 높이를 잰다
+  const left = all.flatMap((q, i) => (q === "됨" ? [] : [i])), round = shots.length > 9 && left.length < 3 && left.every((i) => !left.includes((i + 1) % SECTORS)), up = here === "다시"; tooLong = fast > 55 ? tooLong + 1 : 0;
+  if (round && !floorFrom) floorFrom = performance.now(); const down = shots.filter((q) => q.sector === "바닥").length, over = round && (down > 1 || (live?.by ?? 0) > 5 || performance.now() - floorFrom > 9000);
+  const gap = left.length && left.length < 6 ? ((left.reduce((a, i) => (Math.abs(turnTo(i)) < Math.abs(a) ? turnTo(i) : a), 999))) : 0;
+  if (over) say = "다 봤어요. 평면도를 그리고 있어요"; else if (round) say = "이제 벽 아래 바닥이 보이게 숙여 주세요"; else if (tooLong > 6) say = "조금만 천천히 도세요"; else if (up) say = tip < 12 ? "여기는 휴대폰을 조금 들어 주세요" : "좋아요, 그대로 도세요"; else if (tip > 30) say = "휴대폰을 조금 숙여 주세요"; else if (tip < -16) say = "휴대폰을 조금 세워 주세요"; else if (!shots.length) say = "제자리에서 한쪽으로 천천히 도세요"; else if (Math.abs(gap) > 14) say = gap > 0 ? "오른쪽을 조금 더 비춰 주세요" : "왼쪽을 조금 더 비춰 주세요";
   $("say").textContent = say;
-  if (!over && fast < 50 && (up ? tip >= 12 && tip <= 40 : here === "없음" && tip >= -16 && tip <= 30)) take(sector); paint();
+  if (!over && fast < 50 && (up ? tip >= 12 && tip <= 40 : here === "없음" && tip >= -16 && tip <= 30)) take(sector); if (round && !over && fast < 40 && tip < -14 && tip > -48 && performance.now() - (shots.at(-1)?.t ?? 0) > 500) take("바닥"); paint();
   if (over && !ending && frames.length === shots.length) { ending = 1; setTimeout(finish, 500); }
 }
 function take(sector) {
@@ -66,15 +70,25 @@ function take(sector) {
 function feed() { if (!ready || busy) return; const id = shots.findIndex((s) => !s.sent); if (id < 0) return; busy = true; const s = shots[id]; s.sent = true; worker.postMessage({ id, px: s.px, w: s.w, h: s.h }); }
 function read({ id, logits, gw, gh, ms }) {
   busy = false; const s = shots[id]; if (!s) return; spent.push(Math.round(ms)); frames.push({ p: chances(logits, gw, gh), gw, gh, w: s.w, h: s.h, axes: s.axes, f: lens * LONG });
-  s.weak = linesIn(frames.at(-1)).filter((l) => l.kind === "ceil").length < gw * 0.28; const lines = frames.flatMap(linesIn), { held } = heldAt(lines, 2.3), prof = profile(lines, 2.3, held); live = { lines, prof, room: frames.length > 9 ? outline(prof) : null, held }; feed();
+  s.weak = linesIn(frames.at(-1)).filter((l) => l.kind === "ceil").length < gw * 0.28; const lines = frames.flatMap(linesIn), { held, by } = heldAt(lines, 2.3), prof = profile(lines, 2.3, held), n = frames.length, room = n > 7 ? outline(prof, n % 4 ? live?.room?.shape : undefined) : null; if (room) room.openings = openings(frames, room); live = { lines, prof, room, held, by }; feed();
 }
 
 /** AI가 찾은 선을 지금 카메라 화면의 제자리에 점으로 찍고, 아래에는 평면도를 키운다. */
 function paint() {
   const c = $("marks"), g = c.getContext("2d"), d = Math.min(2, devicePixelRatio), w = c.clientWidth, h = c.clientHeight, v = $("video"); if (c.width !== Math.round(w * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
   const f = lens * Math.max(v.videoWidth, v.videoHeight) * Math.max(w / v.videoWidth, h / v.videoHeight), { right, up, ahead } = pose.axes, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  for (const { kind, turn, reach, sure } of live?.lines ?? []) { const q = [Math.sin(turn), Math.cos(turn), (kind === "ceil" ? 1 : -1) / reach], z = dot(ahead, q); if (z <= 0.05) continue; const x = w / 2 + f * dot(right, q) / z, y = h / 2 - f * dot(up, q) / z; if (x < -9 || x > w + 9 || y < -9 || y > h + 9) continue; g.globalAlpha = Math.min(1, sure); g.fillStyle = kind === "ceil" ? "#ffd21f" : "#4ade80"; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill(); } g.globalAlpha = 1;
+  if (live?.room) wire(g, w, h, f, live); else for (const { kind, turn, reach, sure } of live?.lines ?? []) { const q = [Math.sin(turn), Math.cos(turn), (kind === "ceil" ? 1 : -1) / reach], z = dot(ahead, q); if (z <= 0.05) continue; const x = w / 2 + f * dot(right, q) / z, y = h / 2 - f * dot(up, q) / z; if (x < -9 || x > w + 9 || y < -9 || y > h + 9) continue; g.globalAlpha = Math.min(1, sure); g.fillStyle = kind === "ceil" ? "#ffd21f" : "#4ade80"; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill(); } g.globalAlpha = 1;
   const n = frames.length, ok = Array.from({ length: SECTORS }, (_, i) => state(i) === "됨" && shots.every((s, j) => s.sector !== i || s.weak !== undefined)).filter(Boolean).length; $("count").textContent = ready ? `${Math.round(ok / SECTORS * 100)}%` : `${Math.round(got * 100)}%`; $("what").textContent = !ready ? "AI 모델을 받고 있어요. 먼저 돌아도 괜찮아요" : n < 3 ? "벽과 천장을 찾고 있어요" : live?.room ? `벽 ${live.room.walls.length}개를 찾았어요` : "평면도를 그려요"; map();
+}
+/** 찾은 방의 모서리를 지금 카메라 화면의 제자리에 그린다. 천장이 한 단 낮은 벽은 그 높이에 그린다. */
+function wire(g, w, h, f, { room, held }) {
+  const { right, up, ahead } = pose.axes, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], co = Math.cos(room.tilt), si = Math.sin(room.tilt), flat = Math.hypot(ahead[0], ahead[1]) || 1, eye = [REACH * ahead[0] / flat, REACH * ahead[1] / flat, held];
+  const put = ([x, y, z]) => { const q = [x * co + y * si - eye[0], y * co - x * si - eye[1], z - eye[2]], d = dot(ahead, q); return d < 0.12 ? null : [w / 2 + f * dot(right, q) / d, h / 2 - f * dot(up, q) / d]; };
+  const line = (a, b, wide) => { for (const [color, more] of [["rgb(17 24 39 / .55)", 3], ["#ffd21f", 0]]) { g.beginPath(); let on = false; for (let i = 0; i <= 24; i++) { const q = put(a.map((v, k) => v + (b[k] - v) * i / 24)); if (q) g[on ? "lineTo" : "moveTo"](q[0], q[1]); on = !!q; } g.lineWidth = wide + more; g.strokeStyle = color; g.stroke(); } };
+  g.lineCap = "round"; g.lineJoin = "round"; const P = room.corners, top = (a, b) => { const wall = room.walls.find((q) => (Math.abs(a[0] - b[0]) < 1e-6 ? q.axis === "x" && Math.abs(q.at - a[0]) < 1e-6 : q.axis === "y" && Math.abs(q.at - a[1]) < 1e-6)); return held + (2.3 - held) / (wall?.k ?? 1); };
+  P.forEach((a, i) => { const b = P[(i + 1) % P.length], z = top(a, b), before = top(P[(i + P.length - 1) % P.length], a); line([...a, 0], [...a, Math.max(z, before)], 3); line([...a, z], [...b, z], 5); line([...a, 0], [...b, 0], 3); });
+  g.font = "700 15px Pretendard Variable, Pretendard, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+  for (const { name, from, to } of room.openings ?? []) { const t = (from + to) / 2 + room.tilt, q = [Math.sin(t), Math.cos(t), 0], d = dot(ahead, q); if (d < 0.2) continue; const x = w / 2 + f * dot(right, q) / d, y = h / 2 - f * dot(up, q) / d; if (x < 20 || x > w - 20) continue; g.fillStyle = "#111827"; g.beginPath(); g.roundRect(x - 21, y - 16, 42, 32, 16); g.fill(); g.fillStyle = "#fff"; g.fillText(name, x, y + 1); }
 }
 function map() {
   const c = $("map"), g = c.getContext("2d"), S = c.width, m = S / 9.5, X = (x) => S / 2 + x * m, Y = (y) => S / 2 - y * m, turn0 = first * RAD, spin = (x, y) => [x * Math.cos(turn0) - y * Math.sin(turn0), x * Math.sin(turn0) + y * Math.cos(turn0)]; g.clearRect(0, 0, S, S);
@@ -85,19 +99,19 @@ function map() {
 }
 
 const data = await (await fetch(new URL("./data.json", import.meta.url))).json(), k = data.rents.indexOf(35), PY = 3.3058;
-let view3, result, picked = null;
+let view3, result, picked = null, base;
 function finish() {
-  stop(); lens = window.LENS ?? lensOf(frames).lens; frames.forEach((f) => { f.f = lens * LONG; }); at("done"); view3 ??= stage($("room")); view3.tick.length = 0; view3.tick.push(tags); picked = data.places.find((p) => p.name === "봉천동")?.name; show();
+  stop(); lens = window.LENS ?? lensOf(frames).lens; frames.forEach((f) => { f.f = lens * LONG; }); base = undefined; at("done"); view3 ??= stage($("room")); view3.tick.length = 0; view3.tick.push(tags); picked = data.places.find((p) => p.name === "봉천동")?.name; show();
 }
 function show() {
-  const high = +$("high").value, { room, held, by } = plan(frames, high); $("highout").textContent = `${high.toFixed(2).replace(/0$/, "")}m`; result = room;
+  const high = +$("high").value, { room, held, by } = plan(frames, high, base); base ??= room?.shape; $("highout").textContent = `${high.toFixed(2).replace(/0$/, "")}m`; result = room;
   if (!room) { $("size").textContent = "벽을 충분히 찾지 못했어요"; $("shape").textContent = "불을 켜고, 천장과 벽이 만나는 선이 보이게 휴대폰을 세워 들고 다시 돌아 주세요."; return; }
   const put = (t, w) => { const s = w.axis === "x" ? Math.sin(t) : Math.cos(t), d = w.at / s; return [d * Math.sin(t), d * Math.cos(t)]; }, xs = room.corners.map((c) => c[0]), ys = room.corners.map((c) => c[1]);
   const holes = room.openings.flatMap(({ name, from, to }) => { const i = Math.floor(((((from + to) / 2 + room.tilt) / (Math.PI * 2)) % 1 + 1) % 1 * BINS), w = room.walls.find((q) => q.bins.includes(i)); if (!w) return []; const [a, b] = [put(from, w), put(to, w)], ok = Math.hypot(a[0] - b[0], a[1] - b[1]); return ok > 0.3 && ok < 4 ? [{ name, a, b }] : []; });
   Object.assign(room, view3.build({ corners: room.corners, high, openings: holes, person: null })); room.high = high;
   $("size").textContent = `약 ${(room.area / PY).toFixed(1)}평`; const n = (name) => holes.filter((h) => h.name === name).length;
-  $("shape").textContent = `${room.area.toFixed(1)}㎡, ${room.corners.length > 4 ? `벽이 꺾인 방이에요. 모서리 ${room.corners.length}개` : `${(Math.max(...xs) - Math.min(...xs)).toFixed(1)}m × ${(Math.max(...ys) - Math.min(...ys)).toFixed(1)}m`}${n("창") ? `, 창 ${n("창")}` : ""}${n("문") ? `, 문 ${n("문")}` : ""}`;
-  $("facts").textContent = `든 높이 ${held.toFixed(2)}m(${by}곳), 화각값 ${lens.toFixed(3)}, 벽에서 벗어난 정도 ${(room.off * 100).toFixed(0)}%, 한 장 ${Math.round(spent.reduce((a, b) => a + b, 0) / spent.length)}ms, 찍은 장수 ${shots.length}`; near();
+  $("shape").textContent = `${room.area.toFixed(1)}㎡, ${room.corners.length > 4 ? `벽이 꺾인 방이에요. 모서리 ${room.corners.length}개` : `${(Math.max(...xs) - Math.min(...xs)).toFixed(1)}m × ${(Math.max(...ys) - Math.min(...ys)).toFixed(1)}m`}${n("창") ? `, 창 ${n("창")}` : ""}${n("문") ? `, 문 ${n("문")}` : ""}${room.walls.some((q) => q.k > 1) ? ". 천장이 낮은 쪽은 따로 쟀어요" : ""}${room.known < 0.6 ? ". 벽이 잘 안 보인 곳이 많아 크게 틀릴 수 있어요" : ""}`;
+  $("facts").textContent = `든 높이 ${held.toFixed(2)}m(${by}곳), 화각값 ${lens.toFixed(3)}, 벽에서 벗어난 정도 ${(room.off * 100).toFixed(0)}%, 맞은 점 ${(room.known * 100).toFixed(0)}%, 낮은 천장 ${room.walls.map((q) => q.k.toFixed(2)).join("/")}, 한 장 ${Math.round(spent.reduce((a, b) => a + b, 0) / spent.length)}ms, 찍은 장수 ${shots.length}`; near();
 }
 function near() {
   $("near").replaceChildren(...data.places.filter((p) => p.by[k]).map((p) => { const b = document.createElement("button"); b.textContent = `${p.name} ${p.by[k].pyeong}평`; b.setAttribute("aria-pressed", String(p.name === picked)); b.onclick = () => { picked = p.name === picked ? null : p.name; near(); }; return b; }));

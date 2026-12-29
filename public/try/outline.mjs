@@ -54,42 +54,53 @@ export function profile(lines, high, held) {
   return bins.map((b) => { if (!b.length) return null; const s = b.sort((a, c) => a.away - c.away), half = s.reduce((t, q) => t + q.w, 0) / 2; let t = 0; for (const q of s) if ((t += q.w) >= half) return { away: q.away, n: b.length }; });
 }
 
-const CAP = 0.2, SWITCH = 0.55;
-/** 방향마다 어느 벽을 보고 있는지 정한다. 벽을 바꿀 때마다 값을 치르게 해서, 튀는 점 때문에 벽이 늘지 않는다. */
-function follow(prof, tilt, step) {
-  const dirs = prof.map((_, i) => (i + 0.5) / BINS * TAU - tilt), walls = new Map();
-  prof.forEach((b, i) => { if (!b) return; for (const [axis, v] of [["x", b.away * Math.sin(dirs[i])], ["y", b.away * Math.cos(dirs[i])]]) if (Math.abs(v) > 0.3) { const q = Math.round(v / step) * step; walls.set(axis + q.toFixed(2), { axis, at: q }); } });
-  const list = [...walls.values()]; if (!list.length) return null;
-  const miss = (l, i) => { const s = l.axis === "x" ? Math.sin(dirs[i]) : Math.cos(dirs[i]), d = l.at / s; if (!(d > 0) || d > 12) return 1.5; return prof[i] ? Math.min(CAP, Math.abs(Math.log(d / prof[i].away))) : 0; };
-  let cost = list.map(() => 0); const from = [];
-  for (let n = 0; n < BINS * 2; n++) { const i = n % BINS; let k = 0; cost.forEach((c, j) => { if (c < cost[k]) k = j; }); const jump = cost[k] + SWITCH, back = new Int16Array(list.length);
-    cost = cost.map((c, j) => { const stay = c <= jump; back[j] = stay ? j : k; return (stay ? c : jump) + miss(list[j], i); }); from.push(back); }
-  let j = cost.indexOf(Math.min(...cost)); const total = Math.min(...cost), path = Array(BINS);
-  for (let n = BINS * 2 - 1; n >= 0; n--) { if (n < BINS * 1.5 && n >= BINS * 0.5) path[n % BINS] = list[j]; j = from[n][j]; }
-  return { total, path, dirs };
-}
+// 점이 벽에서 이만큼(로그 거리) 벗어나면 반쯤 틀린 것으로 본다. 한 번 꺾거나 천장이 낮은 벽을 인정하려면 설명되는 점이 그 값(비율)보다 더 늘어야 한다.
+const SOFT = 0.09, BEND = 0.06, STEP = 0.05, SIDES = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
+const badness = (e) => (e * e) / (e * e + SOFT * SOFT);
 
-/** 벽의 차례와 모서리, 넓이. tilt는 방의 벽이 북쪽에서 돌아간 각도 */
-export function outline(prof) {
+/** 방 s에서 (ux, uy) 쪽을 보면 닿는 벽과 거리. 벽 번호: 0 오른쪽, 1 위, 2 왼쪽, 3 아래, 4와 5는 안으로 들어온 모서리의 두 벽 */
+function look(s, ux, uy) {
+  const a = ux > 0 ? s.R / ux : -s.L / ux, b = uy > 0 ? s.T / uy : -s.B / uy; let d = a < b ? a : b, wall = a < b ? (ux > 0 ? 0 : 2) : uy > 0 ? 1 : 3;
+  if (s.c >= 0) { const [sx, sy] = SIDES[s.c], vx = sx * ux, vy = sy * uy, px = (sx > 0 ? s.R : s.L) - s.nx, py = (sy > 0 ? s.T : s.B) - s.ny, p = px <= 0 ? 0 : vx > 0 ? px / vx : Infinity, q = py <= 0 ? 0 : vy > 0 ? py / vy : Infinity, t = Math.max(p, q); if (t > 0 && t < d && t * vx >= px - 1e-9 && t * vy >= py - 1e-9) { d = t; wall = p > q ? 4 : 5; } }
+  return [d, wall];
+}
+const fits = (s) => { if (Math.min(s.L, s.R, s.B, s.T) < 0.3 || Math.max(s.L, s.R, s.B, s.T) > 9) return false; if (s.c < 0) return true; const [sx, sy] = SIDES[s.c], X = sx > 0 ? s.R : s.L, Y = sy > 0 ? s.T : s.B; return s.nx > 0.5 && s.ny > 0.5 && s.nx < s.L + s.R - 0.6 && s.ny < s.B + s.T - 0.6 && Math.max(X - s.nx, Y - s.ny) > 0.2; };
+
+/** 설명하지 못한 점의 비율에 모양의 값을 더한 것. 천장이 한 단 낮으면 그 벽만 같은 비율로 멀어 보이므로 벽마다 비율(ks)을 둘까지 인정한다. */
+function judge(s, seen) {
+  const co = Math.cos(s.tilt), si = Math.sin(s.tilt), by = [[], [], [], [], [], []]; let sum = 0;
+  for (const { x, y, far } of seen) { const [d, w] = look(s, x * co - y * si, y * co + x * si), e = far - Math.log(d); by[w].push(e); sum += badness(e); }
+  const ks = [1, 1, 1, 1, 1, 1], gains = by.map((v, w) => { if (v.length < 5) return null; const m = median(v); if (m < 0.1 || m > 0.8) return null; return { w, m, gain: v.reduce((t, e) => t + badness(e) - badness(e - m), 0) / seen.length - STEP }; }).filter((q) => q && q.gain > 0).sort((a, b) => b.gain - a.gain).slice(0, 2);
+  let cost = sum / seen.length + (s.c >= 0 ? BEND : 0); for (const { w, m, gain } of gains) { ks[w] = Math.exp(m); cost -= gain; }
+  return { cost, ks };
+}
+function settle(s, seen, sizes) {
+  let best = { s, ...judge(s, seen) }; const keys = s.c < 0 ? ["R", "T", "L", "B", "tilt"] : ["R", "T", "L", "B", "tilt", "nx", "ny"];
+  for (const size of sizes) for (let round = 0, moved = true; moved && round < 8; round++) { moved = false; for (const k of keys) for (const sign of [1, -1]) { const q = { ...best.s, [k]: k === "tilt" ? best.s.tilt + sign * size * 0.35 : best.s[k] * Math.exp(sign * size) }; if (!fits(q)) continue; const r = judge(q, seen); if (r.cost < best.cost - 1e-6) { best = { s: q, ...r }; moved = true; } } }
+  return best;
+}
+/** 네모에서 시작해, 뚜렷하게 더 잘 맞을 때만 한 모서리가 들어온 ㄱ자 방으로 본다. from을 주면 그 모양 근처에서만 찾는다. */
+function shapeOf(prof, from) {
+  const seen = prof.flatMap((b, i) => { if (!b) return []; const a = (i + 0.5) / BINS * TAU; return [{ x: Math.sin(a), y: Math.cos(a), far: Math.log(b.away), away: b.away }]; }); if (from) return settle(from, seen, [0.07, 0.03, 0.012]);
+  const boxes = []; for (let d = 0; d < 90; d += 6) { const tilt = d * RAD, co = Math.cos(tilt), si = Math.sin(tilt), side = (sx, sy) => { const v = seen.map((q) => [q.x * co - q.y * si, q.y * co + q.x * si, q.away]).map(([x, y, w]) => [x * sx + y * sy, w]).filter(([c]) => c > 0.93).map(([c, w]) => c * w).sort((a, b) => a - b); return v.length ? Math.min(6, Math.max(0.4, v[Math.floor(v.length * 0.4)])) : 1.8; };
+    boxes.push(settle({ tilt, c: -1, nx: 0, ny: 0, R: side(1, 0), T: side(0, 1), L: side(-1, 0), B: side(0, -1) }, seen, [0.16, 0.07])); }
+  boxes.sort((a, b) => a.cost - b.cost); const fine = [0.03, 0.012]; let best = settle(boxes[0].s, seen, fine);
+  for (const { s } of [best, boxes[1], boxes[2]]) for (let c = 0; c < 4; c++) { const [sx, sy] = SIDES[c], kx = sx > 0 ? "R" : "L", ky = sy > 0 ? "T" : "B", W = s.L + s.R, D = s.B + s.T;
+    for (const q of [{ nx: W * 0.35, ny: D * 0.35 }, { [kx]: s[kx] * 1.5, nx: s[kx] * 0.5, ny: D * 0.4 }, { [ky]: s[ky] * 1.5, ny: s[ky] * 0.5, nx: W * 0.4 }]) { const n = { ...s, c, ...q }; if (!fits(n)) continue; const r = settle(n, seen, [0.16, 0.07]); if (r.cost < best.cost + 0.02) { const z = settle(r.s, seen, fine); if (z.cost < best.cost) best = z; } } }
+  return best;
+}
+const RAD = Math.PI / 180;
+
+/** 벽의 차례와 모서리, 넓이. tilt는 방의 벽이 북쪽에서 돌아간 각도, 벽의 k는 그 벽의 천장이 낮아서 멀어 보인 비율 */
+export function outline(prof, from) {
   if (prof.filter(Boolean).length < BINS * 0.5) return null;
-  let best = null; const tryAt = (tilt, step) => { const r = follow(prof, tilt, step); if (r && (!best || r.total < best.total)) best = { ...r, tilt }; };
-  for (let d = 0; d < 90; d += 3) tryAt(d * Math.PI / 180, 0.1);
-  const around = best.tilt; best = null; for (let d = -2; d <= 2; d += 0.5) tryAt(around + d * Math.PI / 180, 0.05);
-  const { path, dirs, tilt } = best, runs = [];
-  const start = path.findIndex((l, i) => l !== path[(i + BINS - 1) % BINS]); if (start < 0) return null;
-  for (let n = 0; n < BINS; n++) { const i = (start + n) % BINS, last = runs.at(-1); last && last.wall === path[i] ? last.bins.push(i) : runs.push({ wall: path[i], bins: [i] }); }
-  // 잰 점의 가운데 값으로 벽 자리를 다듬고, 거의 같은 자리의 이웃한 벽은 하나로 합친다
-  const fit = (r) => { const v = r.bins.filter((i) => prof[i]).map((i) => prof[i].away * (r.wall.axis === "x" ? Math.sin(dirs[i]) : Math.cos(dirs[i]))).filter((q) => Math.abs(q - r.wall.at) < 0.35); return v.length ? median(v) : r.wall.at; };
-  let walls = runs.map((r) => ({ axis: r.wall.axis, at: fit(r), bins: r.bins, wall: r.wall }));
-  for (let i = 0; walls.length > 4 && i < walls.length;) { const a = walls[i], b = walls[(i + 1) % walls.length]; if (a.axis === b.axis && Math.abs(a.at - b.at) < 0.25) { const m = { ...a, bins: [...a.bins, ...b.bins] }; m.at = (a.at * a.bins.length + b.at * b.bins.length) / m.bins.length; walls = walls.filter((q) => q !== b); walls[walls.indexOf(a)] = m; i = 0; } else i++; }
-  const corners = [];
-  walls.forEach((a, i) => { const b = walls[(i + 1) % walls.length], t = dirs[a.bins.at(-1)] + Math.PI / BINS;
-    if (a.axis !== b.axis) corners.push(a.axis === "x" ? [a.at, b.at] : [b.at, a.at]);
-    // 같은 쪽 벽이 두 번 이어지면 앞의 벽이 뒤의 벽을 가린 자리다. 가까운 벽이 끝나는 곳에서 꺾는다
-    else { const near = Math.abs(a.at) < Math.abs(b.at) ? a : b, along = near.axis === "x" ? near.at * Math.cos(t) / Math.sin(t) : near.at * Math.sin(t) / Math.cos(t); corners.push(...[a, b].map((q) => (q.axis === "x" ? [q.at, along] : [along, q.at]))); } });
-  const area = Math.abs(corners.reduce((s, [x, y], i) => { const [u, v] = corners[(i + 1) % corners.length]; return s + x * v - u * y; }, 0)) / 2;
-  const off = prof.flatMap((b, i) => { if (!b) return []; const w = path[i], d = w.at / (w.axis === "x" ? Math.sin(dirs[i]) : Math.cos(dirs[i])); return [Math.abs(d / b.away - 1)]; });
-  return { corners, walls, area, tilt, cost: best.total, seen: prof.filter(Boolean).length / BINS, off: median(off) };
+  const { s, cost, ks } = shapeOf(prof, from), co = Math.cos(s.tilt), si = Math.sin(s.tilt), at = [s.R, s.T, -s.L, -s.B], axis = ["x", "y", "x", "y", "x", "y"], corners = [];
+  if (s.c >= 0) { const [sx, sy] = SIDES[s.c]; at.push((sx > 0 ? s.R : -s.L) - sx * s.nx, (sy > 0 ? s.T : -s.B) - sy * s.ny); }
+  SIDES.forEach(([sx, sy], c) => { const X = sx > 0 ? s.R : -s.L, Y = sy > 0 ? s.T : -s.B; if (c !== s.c) return corners.push([X, Y]); const three = [[at[4], Y], [at[4], at[5]], [X, at[5]]]; corners.push(...(sx * sy > 0 ? three : three.reverse())); });
+  const walls = at.map((v, w) => ({ axis: axis[w], at: v, k: ks[w], bins: [] })), off = [];
+  for (let i = 0; i < BINS; i++) { const a = (i + 0.5) / BINS * TAU, x = Math.sin(a), y = Math.cos(a), [d, w] = look(s, x * co - y * si, y * co + x * si); walls[w].bins.push(i); if (prof[i]) off.push(Math.abs(d * ks[w] / prof[i].away - 1)); }
+  const area = Math.abs(corners.reduce((sum, [x, y], i) => { const [u, v] = corners[(i + 1) % corners.length]; return sum + x * v - u * y; }, 0)) / 2;
+  return { corners, walls, area, tilt: s.tilt, cost, shape: s, seen: prof.filter(Boolean).length / BINS, off: median(off), known: off.filter((e) => e < 0.15).length / off.length };
 }
 
 /** 창과 문이 보인 방향들. 벽 위의 구간으로 묶는다. */
@@ -104,21 +115,22 @@ export function openings(frames, { tilt }) {
 /** 긴 쪽의 몇 배가 초점 거리인지. 기기가 알려 주지 않아서, 여러 장에서 본 같은 벽이 가장 곧게 이어지는 값을 찾는다. */
 const LENSES = Array.from({ length: 13 }, (_, i) => 0.5 + i * 0.025);
 /** 같은 벽의 점들이 한 줄에서 벗어난 정도. 화각이 틀리면 화면 가장자리에서 본 벽이 휜다. */
-function bent(frames, high) {
-  const lines = frames.flatMap(linesIn), { held } = heldAt(lines, high), room = outline(profile(lines, high, held)); if (!room) return Infinity;
+function bent(frames, high, from) {
+  const lines = frames.flatMap(linesIn), { held } = heldAt(lines, high), room = outline(profile(lines, high, held), from); if (!room) return Infinity;
   let sum = 0, n = 0;
   for (const { kind, turn, reach, front } of lines) { const d = (kind === "ceil" ? high - held : held) * reach, x = REACH * Math.sin(front) + d * Math.sin(turn), y = REACH * Math.cos(front) + d * Math.cos(turn), away = Math.hypot(x, y), t = Math.atan2(x, y) - room.tilt, i = Math.floor(wrap(Math.atan2(x, y)) / TAU * BINS) % BINS;
-    const w = room.walls.find((q) => q.bins.includes(i)); if (!w) continue; const s = w.axis === "x" ? Math.sin(t) : Math.cos(t), want = w.at / s; if (!(want > 0)) { sum += 0.15; n++; continue; } sum += Math.min(0.15, Math.abs(Math.log(away / want))); n++; }
+    const w = room.walls.find((q) => q.bins.includes(i)); if (!w) continue; const s = w.axis === "x" ? Math.sin(t) : Math.cos(t), want = w.k * w.at / s; if (!(want > 0)) { sum += 0.15; n++; continue; } sum += Math.min(0.15, Math.abs(Math.log(away / want))); n++; }
   return n < 40 ? Infinity : sum / n;
 }
 export function lensOf(frames, high = 2.3) {
-  const at = LENSES.map((k) => bent(frames.map((q) => ({ ...q, f: k * Math.max(q.w, q.h) })), high)), i = at.indexOf(Math.min(...at));
-  if (!Number.isFinite(at[i])) return { lens: 0.62, at };
+  const framed = (k) => frames.map((q) => ({ ...q, f: k * Math.max(q.w, q.h) })), from = plan(framed(0.65), high).room?.shape; if (!from) return { lens: 0.65, at: [] };
+  const at = LENSES.map((k) => bent(framed(k), high, from)), i = at.indexOf(Math.min(...at));
+  if (!Number.isFinite(at[i])) return { lens: 0.65, at };
   const [a, b, c] = [at[i - 1], at[i], at[i + 1]], off = Number.isFinite(a) && Number.isFinite(c) && a + c > 2 * b ? (a - c) / (2 * (a + c - 2 * b)) : 0;
   return { lens: LENSES[i] + off * 0.025, at };
 }
 
-export function plan(frames, high = 2.3) {
-  const lines = frames.flatMap(linesIn), { held, by } = heldAt(lines, high), prof = profile(lines, high, held), room = outline(prof);
+export function plan(frames, high = 2.3, from) {
+  const lines = frames.flatMap(linesIn), { held, by } = heldAt(lines, high), prof = profile(lines, high, held), room = outline(prof, from);
   return { lines, held, by, prof, room: room && { ...room, openings: openings(frames, room) } };
 }
