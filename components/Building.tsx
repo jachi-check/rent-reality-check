@@ -1,7 +1,7 @@
 "use client";
 
 import { RENTS, type SizeRow } from "../lib/size.ts";
-import { keep, pyeong, shortName, won } from "../lib/words.ts";
+import type { RoomWords } from "../lib/words.ts";
 
 const INK = "#2a2320", RED = "#d9472b", GREEN = "#2f8f63", BLUE = "#3f7fbf", GOLD = "#e9b949", WOOD = "#b98a5a", PALE = "#cfcac0";
 /** m 단위로 그린 물건. 바닥이 y=0이고 위쪽이 음수다. */
@@ -36,8 +36,8 @@ const fits = (areas: number[], n: number, least: number, gap: number) =>
   Math.max(least, ...areas.map((_, i) => (i % n ? 0 : areas.slice(i, i + n).reduce((a, b) => a + b, gap))));
 
 /** 다가구를 반으로 자른 그림. wide는 방을 세울 순서를 정하는 넓이로, 월세를 바꿔도 방이 자리를 옮기지 않게 따로 받는다. */
-export function Building({ dongs, wide, here, line, basis, rent, onPlace, onRent, source }: {
-  dongs: SizeRow[]; wide: Map<string, number>; here: SizeRow; line: string; basis: string; rent: number; onPlace: (name: string) => void; onRent: (rent: number) => void; source: React.ReactNode;
+export function Building({ words, dongs, wide, here, line, basis, rent, onPlace, onRent, source }: {
+  words: RoomWords; dongs: SizeRow[]; wide: Map<string, number>; here: SizeRow; line: string; basis: string; rent: number; onPlace: (name: string) => void; onRent: (rent: number) => void; source: React.ReactNode;
 }) {
   const byWidth = dongs.toSorted((a, b) => (wide.get(b.name) ?? 0) - (wide.get(a.name) ?? 0));
   const rooms = SEATS.flatMap((i) => byWidth[i] ?? []), areas = rooms.map((r) => r.room?.area ?? 18);
@@ -46,15 +46,15 @@ export function Building({ dongs, wide, here, line, basis, rent, onPlace, onRent
     <section className="block">
       <div className="in">
         <div className="block-say">
-          <h2>월세가 같아도<br />동네마다 방이 달라요</h2>
-          <p>{keep(`AI가 추천한 서울 동네 ${rooms.length}곳을 신고된 계약으로 쟀어요. 옆으로 긴 방이 넓은 방이에요.`)}</p>
+          <h2>{words.building.title[0]}<br />{words.building.title[1]}</h2>
+          <p>{words.keep(words.building.lead(rooms.length))}</p>
         </div>
         <div className="house">
           <div className="roof">
-            <div className="sign" role="group" aria-label="월세 바꾸기">
-              <button type="button" aria-label="월세 내리기" disabled={!less} onClick={() => onRent(less!)}>−</button>
-              <p>월세 <b>{won(rent).replace(" ", "\u00a0")}</b></p>
-              <button type="button" aria-label="월세 올리기" disabled={!more} onClick={() => onRent(more!)}>+</button>
+            <div className="sign" role="group" aria-label={words.building.change}>
+              <button type="button" aria-label={words.building.lower} disabled={!less} onClick={() => onRent(less!)}>−</button>
+              <p>{`${words.building.rent} `}<b>{words.won(rent).replace(" ", "\u00a0")}</b></p>
+              <button type="button" aria-label={words.building.raise} disabled={!more} onClick={() => onRent(more!)}>+</button>
             </div>
             <svg className="roof-things" viewBox="0 0 150 60" aria-hidden="true">
               <path d="M4 60V24M58 60V24M4 27q27 8 54 0" fill="none" stroke={INK} strokeWidth="1.6" /><path d="M11 29l13 2v20l-13-1z" fill="#fff" /><path d="M28 31h11v13H28z" fill={GOLD} /><path d="M43 31l9-1v22l-9 1z" fill={RED} />
@@ -62,13 +62,13 @@ export function Building({ dongs, wide, here, line, basis, rent, onPlace, onRent
               <path d="M142 60V14M134 18h16M136 25h12" stroke={INK} strokeWidth="1.8" />
             </svg>
           </div>
-          <div className="floors" role="group" aria-label="동네" style={{ "--two": fits(areas, 2, 55, 5), "--three": fits(areas, 3, 68, 6) } as React.CSSProperties}>
+          <div className="floors" role="group" aria-label={words.places} style={{ "--two": fits(areas, 2, 55, 5), "--three": fits(areas, 3, 68, 6) } as React.CSSProperties}>
             {rooms.map(({ name, room }, i) => {
               const [w, thing] = THINGS[i % 4]!;
               return [
                 <button key={name} type="button" className={room ? "unit" : "unit shut"} aria-pressed={name === here.name} style={{ "--a": areas[i] } as React.CSSProperties} onClick={() => onPlace(name)}>
                   <span className="pane" />
-                  <span className="t"><i>{shortName(name)}</i> <b>{room ? pyeong(room.area) : "계약이 적어요"}</b></span>
+                  <span className="t"><i>{words.name(name)}</i> <b>{room ? words.size(room.area) : words.building.few}</b></span>
                   <Art wide={2} className="l">{BEDS[(i * 3 + (i >> 2)) % 4]}</Art>
                   <Art wide={w} className="r">{thing}</Art>
                   <Art wide={0.5} className="who">{person(SHIRTS[i % 4]!)}</Art>
@@ -83,8 +83,8 @@ export function Building({ dongs, wide, here, line, basis, rent, onPlace, onRent
       </div>
       <div className="street">
         <div className="in">
-          <p className="line">{keep(line)}</p>
-          <div className="basis"><p>{basis.split(/(?<=\.) /).map((said) => <span key={said} className="clause">{keep(said)} </span>)}</p>{source}</div>
+          <p className="line">{words.keep(line)}</p>
+          <div className="basis"><p>{basis.split(/(?<=\.) /).map((said) => <span key={said} className="clause">{words.keep(said)} </span>)}</p>{source}</div>
         </div>
       </div>
     </section>

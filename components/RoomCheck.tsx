@@ -8,7 +8,7 @@ import { NEAR, ENOUGH, isDong, rankOf, readShared, rentOf, RENTS, rivalOf, share
 import type { Place, House } from "../lib/types.ts";
 import { contractsFor, convertedRent, histogram, wolse } from "../lib/verdict.ts";
 import type { Checked } from "../lib/view.ts";
-import { basisLine, count, countedBy, dayName, HOUSE_NAMES, josa, keep, newsLine, percent, rankLine, roomLines, shortName, sizeLine, widerLine, won, type Other } from "../lib/words.ts";
+import { basisLine, count, countedBy, dayName, HOUSE_NAMES, josa, keep, newsLine, percent, rankLine, ROOM_WORDS, roomLines, shortName, sizeLine, widerLine, won, type Other } from "../lib/words.ts";
 import { Building } from "./Building.tsx";
 import { ErrorNotice } from "./ErrorNotice.tsx";
 import { FirstRoom } from "./FirstRoom.tsx";
@@ -281,7 +281,7 @@ export function RoomCheck({ places, shown, picks, weeks, answers, basis, contrac
 
   return (
     <>
-      <FirstRoom dongs={drawn.rows} here={drawn.mine} other={drawn.other} rent={money.rent} basis={drawn.basis} line={line} most={Math.max(...shown.flatMap(({ by }) => by.map(({ room }) => room?.area ?? 0)))}
+      <FirstRoom words={ROOM_WORDS} dongs={drawn.rows} here={drawn.mine} other={drawn.other} rent={money.rent} basis={drawn.basis} line={line} most={Math.max(...shown.flatMap(({ by }) => by.map(({ room }) => room?.area ?? 0)))}
         onPlace={(name) => moveTo(byName.get(name)!)} onRent={(rent) => write({ rent: String(rent) })}
         notice={notebook.rooms.length > 0 && (
           <div className="notice again">
@@ -293,7 +293,7 @@ export function RoomCheck({ places, shown, picks, weeks, answers, basis, contrac
         <LayRoom again={heard !== null && heard === measured} money={money} here={mine} there={there} onArea={hear} />
         <p>{areaLine ?? keep("휴대폰 카메라로 지금 있는 방이 몇 평인지 재요.")}</p>
       </FirstRoom>
-      <Building dongs={drawn.rows} wide={wide} here={drawn.mine} line={line} basis={drawn.basis} rent={money.rent} onPlace={(name) => moveTo(byName.get(name)!)} onRent={(rent) => write({ rent: String(rent) })} source={askedFor} />
+      <Building words={ROOM_WORDS} dongs={drawn.rows} wide={wide} here={drawn.mine} line={line} basis={drawn.basis} rent={money.rent} onPlace={(name) => moveTo(byName.get(name)!)} onRent={(rent) => write({ rent: String(rent) })} source={askedFor} />
 
       <section className="in section tune" id="mine">
         <div className="tune-say" onFocus={() => void load()}>

@@ -8,7 +8,7 @@ import type { Money, SizeRow } from "./size.ts";
 import type { ContractBook } from "./types.ts";
 import { contractsFor, histogram, wolse } from "./verdict.ts";
 import type { Checked } from "./view.ts";
-import { count, percent, pyeong, shortName } from "./words.ts";
+import { count, percent, ROOM_WORDS } from "./words.ts";
 
 export const ogSize = { width: 1200, height: 630 };
 
@@ -71,8 +71,14 @@ export function ogImage({ lines, big, key, hist, hit }: { lines: string[]; big?:
 
 const shapes = (list: Shape[]) => list.map((s) => `<path d="${s.d}" fill="${s.fill ?? "none"}"${s.line ? ` stroke="${s.line}" stroke-width="${s.width}"` : ""}/>`).join("");
 
+/** 방 모형 그림에 나오는 말과 글자 크기. 영어 그림은 같은 꼴의 말을 건넨다. */
+const ROOMS = {
+  site: SITE_NAME, title: ROOM_WORDS.title, name: ROOM_WORDS.name, size: ROOM_WORDS.size,
+  paid: ({ deposit, rent }: Money) => [`보증금 ${deposit}에 월세 ${rent}인 방`],
+  letters: { title: 82, badge: 40, name: 50, size: 95 },
+};
 /** 첫 화면의 방 모형. 같은 돈으로 계약된 다른 동네의 방을 테두리로 겹친다. */
-export async function roomsImage({ deposit, rent }: Money, here: SizeRow, there: SizeRow) {
+export async function roomsImage(money: Money, here: SizeRow, there: SizeRow, words: typeof ROOMS = ROOMS) {
   const high = 545, side = sideOf(here.room!.area), other = sideOf(there.room!.area), most = Math.max(side, other), eye = eyeFrom(START_TURN, most), frame = frameOf(eye, most);
   const drawn = drawRoom(eye, side, other), k = high / frame.h, wide = frame.w * k, left = 1200 - wide - SIDE, top = 52, [cx, cy] = cornerOf(eye, other, frame), stem = [left + cx * wide, top + cy * high] as const;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${wide}" height="${high}" viewBox="${frame.x} ${frame.y} ${frame.w} ${frame.h}" stroke-linejoin="round" stroke-linecap="round"><clipPath id="g"><path d="${drawn.ground}"/></clipPath><clipPath id="b"><path d="${drawn.back}"/></clipPath>${drawn.behind ? `<path d="${drawn.behind.plate}" fill="${INK}" opacity="0.1"/>${shapes(drawn.behind.lines)}` : ""}${shapes(drawn.walls)}${shapes(drawn.planks)}<g opacity="0.17" clip-path="url(#g)">${shapes(drawn.shade.floor)}</g><g opacity="0.17" clip-path="url(#b)">${shapes(drawn.shade.wall)}</g>${shapes([...drawn.window, ...drawn.inside, ...drawn.rim, ...drawn.furniture])}</svg>`;
@@ -85,18 +91,17 @@ export async function roomsImage({ deposit, rent }: Money, here: SizeRow, there:
         {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
         <img width={wide} height={high} src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} style={{ position: "absolute", left, top }} />
         <div style={{ position: "absolute", left: left + (x - frame.x) * k - 200, top: top + (y - frame.y) * k - 80, width: 400, height: 160, display: "flex", justifyContent: "center", transform: lay }}>
-          <div style={{ position: "absolute", top: -4, fontSize: 50, lineHeight: 1 }}>{shortName(here.name)}</div>
-          <div style={{ position: "absolute", top: 46, fontSize: 95, lineHeight: 1 }}>{pyeong(here.room!.area)}</div>
+          <div style={{ position: "absolute", top: 46 - words.letters.name, fontSize: words.letters.name, lineHeight: 1 }}>{words.name(here.name)}</div>
+          <div style={{ position: "absolute", top: 46, fontSize: words.letters.size, lineHeight: 1 }}>{words.size(here.room!.area)}</div>
         </div>
-        <div style={{ position: "absolute", left: stem[0] - 2, top: 88, width: 4, height: stem[1] - 88, background: INK }} />
-        <div style={{ position: "absolute", right: 28, top: 30, padding: "10px 18px", borderRadius: 12, background: INK, color: TAPE, fontSize: 40, lineHeight: 1 }}>{`${shortName(there.name)} ${pyeong(there.room!.area)}`}</div>
-        <div style={{ position: "absolute", left: SIDE, top: 48, display: "flex", flexDirection: "column", fontSize: 82, lineHeight: 1.12 }}>
-          <div>AI가 추천한 동네,</div>
-          <div>방은 이만해요</div>
+        <div style={{ position: "absolute", left: stem[0] - 2, top: 60, width: 4, height: stem[1] - 60, background: INK }} />
+        <div style={{ position: "absolute", right: 28, top: 30, padding: "10px 18px", borderRadius: 12, background: INK, color: TAPE, fontSize: words.letters.badge, lineHeight: 1 }}>{`${words.name(there.name)} ${words.size(there.room!.area)}`}</div>
+        <div style={{ position: "absolute", left: SIDE, top: 48, display: "flex", flexDirection: "column", fontSize: words.letters.title, lineHeight: 1.12 }}>
+          {words.title.map((line) => <div key={line}>{line}</div>)}
         </div>
         <div style={{ position: "absolute", left: SIDE, bottom: 44, display: "flex", flexDirection: "column", fontSize: 38, lineHeight: 1.2, gap: 8 }}>
-          <div>{`보증금 ${deposit}에 월세 ${rent}인 방`}</div>
-          <div style={{ fontSize: 50 }}>{SITE_NAME}</div>
+          {words.paid(money).map((line) => <div key={line}>{line}</div>)}
+          <div style={{ fontSize: 50 }}>{words.site}</div>
         </div>
       </div>
     ),

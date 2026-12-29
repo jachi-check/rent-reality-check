@@ -166,6 +166,25 @@ export function newsLine({ place, before, now }: PlaceNews): string {
 /** "마곡동·내발산동·등촌동"처럼 긴 이름이 가운뎃점 뒤에서 줄을 바꾸게 한다. */
 export const breakable = (name: string) => name.replaceAll("·", "·\u200b");
 
+/** 첫 화면의 방 모형(FirstRoom.tsx)과 건물 그림(Building.tsx)에 나오는 말. 영어 화면은 같은 꼴의 말을 건넨다. */
+export const ROOM_WORDS = {
+  keep, won, name: shortName, size: pyeong,
+  /** 바닥에 눕힌 글자의 크기(cm) */
+  letters: { name: (_name: string) => 29, size: 95 },
+  title: ["AI가 추천한 동네,", "방은 이만해요"],
+  lead: "동네를 누르거나 월세를 밀어 보세요. 서울에 신고된 계약만큼 벽이 움직여요.",
+  picture: (name: string, size: string, other: string | null) => `${name} 방 ${size}${other ? `, 겹쳐 그은 ${other}` : ""}`,
+  unknown: "아직 몰라요", places: "동네", rent: "월세",
+  tick: (rent: number) => String(rent), tickUnit: "만 원",
+  shape: "모양은 계약에 없어서 네모로 그렸어요.",
+  building: {
+    title: ["월세가 같아도", "동네마다 방이 달라요"],
+    lead: (n: number) => `AI가 추천한 서울 동네 ${n}곳을 신고된 계약으로 쟀어요. 옆으로 긴 방이 넓은 방이에요.`,
+    rent: "월세", change: "월세 바꾸기", lower: "월세 내리기", raise: "월세 올리기", few: "계약이 적어요",
+  },
+};
+export type RoomWords = typeof ROOM_WORDS;
+
 /** 주소에 적힌 동네 이름. 깨진 주소면 null */
 export function nameIn(param: string): string | null {
   try {
