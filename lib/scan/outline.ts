@@ -18,7 +18,7 @@ export type Plan = {
   area: number;
   /** 방의 벽이 북쪽에서 돌아간 각도(라디안) */
   tilt: number;
-  /** 휴대폰을 든 높이(m)와, 그것을 잰 바닥 선이 보인 방향의 수 */
+  /** 휴대폰을 든 높이(m)와, 그것을 잰 바닥 선이 보인 방향의 수. 0이면 재지 못해서 보통 높이로 본 것이다. */
   held: number; floors: number;
   openings: Opening[];
   /** 찾은 벽과 맞는 점의 비율(0~1) */
@@ -129,11 +129,13 @@ function offsets(s: Shape, spots: Spot[]): { off: number; wall: number; spot: Sp
   });
 }
 
+/** 점이 찾은 벽에서 이만큼(로그 거리)보다 덜 벗어나면 맞는 것으로 본다. */
+const FITS = 0.15;
 type Fit = { shape: Shape; /** 설명하지 못한 점의 비율에 모양의 값을 더한 것 */ cost: number; /** 벽마다 천장이 낮아서 멀어 보인 비율 */ lower: number[] };
 /** 낮은 구역이 없는 모양에서도 벽 하나의 천장이 통째로 낮은 것은 둘까지 인정한다. */
 function judge(shape: Shape, spots: Spot[]): Fit {
   const list = offsets(shape, spots), n = spots.length, lower = Array<number>(8).fill(1);
-  let cost = 0.5 * Math.log(shape.held / EYE) ** 2 + (shape.dent >= 0 ? BEND : 0) + (shape.low ? ZONE : 0) + (shape.awayA ? SLANT : 0) + (shape.awayB ? SLANT : 0);
+  let cost = (shape.dent >= 0 ? BEND : 0) + (shape.low ? ZONE : 0) + (shape.awayA ? SLANT : 0) + (shape.awayB ? SLANT : 0);
   for (const { off, spot } of list) cost += badness(off, spot.soft) / n;
   if (shape.low) { lower[shape.lowSide] = Math.exp(shape.low); return { shape, cost, lower }; }
   const byWall = lower.map((_, wall) => list.filter((q) => q.wall === wall && q.spot.ceiling));
@@ -149,10 +151,10 @@ function judge(shape: Shape, spots: Spot[]): Fit {
 }
 
 const resized = (s: Shape, by: number, more: Partial<Shape>): Shape => ({ ...s, ...Object.fromEntries(LENGTHS.map((k) => [k, s[k] * by])), ...more });
-/** 값을 하나씩 조금 늘리고 줄여 보면서 더 잘 맞는 쪽으로 옮긴다. */
+/** 값을 하나씩 조금 늘리고 줄여 보면서 더 잘 맞는 쪽으로 옮긴다. 천장 선만으로는 높이 들고 작은 방에 선 것과 낮게 들고 큰 방에 선 것을 가를 수 없으므로, 든 높이는 바닥 선이 있을 때만 움직인다. */
 function settle(shape: Shape, spots: Spot[], sizes: number[]): Fit {
   let best = judge(shape, spots);
-  const keys = [...SIDES, "tilt", "held", ...(shape.dent < 0 ? [] : ["dentX", "dentY"] as const), ...(shape.low ? ["low", "lowDeep"] as const : []), ...CUTS.flatMap(([turn, away]) => (shape[away] ? [away, turn] : []))] as const;
+  const keys = [...SIDES, "tilt", ...(spots.every(({ ceiling }) => ceiling) ? [] : ["held"] as const), ...(shape.dent < 0 ? [] : ["dentX", "dentY"] as const), ...(shape.low ? ["low", "lowDeep"] as const : []), ...CUTS.flatMap(([turn, away]) => (shape[away] ? [away, turn] : []))] as const;
   const moved = (s: Shape, key: (typeof keys)[number], by: number): Shape => {
     if (key === "tilt" || key === "turnA" || key === "turnB") return { ...s, [key]: s[key] + by * 0.35 };
     if (key !== "held") return { ...s, [key]: s[key] * Math.exp(by) };
@@ -174,14 +176,14 @@ function settle(shape: Shape, spots: Spot[], sizes: number[]): Fit {
 
 const ROUGH = [0.16, 0.07], FINE = [0.03, 0.012];
 const cheapest = (fits: Fit[]) => fits.toSorted((a, b) => a.cost - b.cost);
-/** 네모에서 시작해, 뚜렷하게 더 잘 맞을 때만 한 모서리가 들어온 방이나 비스듬한 벽이 있는 방으로 본다. 천장만 한쪽이 낮은 네모 방이 꺾인 방처럼 보이므로 그쪽이 더 잘 맞는지도 견준다. */
+/** 천장 선만으로 찾는다. 네모에서 시작해, 뚜렷하게 더 잘 맞을 때만 한 모서리가 들어온 방이나 비스듬한 벽이 있는 방으로 본다. 천장만 한쪽이 낮은 네모 방이 꺾인 방처럼 보이므로 그쪽이 더 잘 맞는지도 견준다. */
 function search(spots: Spot[], high: number, as?: Choice): Fit {
   /** (sx, sy) 쪽 벽까지의 거리를 어림한다. */
   const guess = (tilt: number, sx: number, sy: number) => {
     const cos = Math.cos(tilt), sin = Math.sin(tilt);
     const far = spots.flatMap((p) => {
       const facing = (p.x * cos - p.y * sin) * sx + (p.y * cos + p.x * sin) * sy;
-      return facing > 0.93 ? [(p.fromX * cos - p.fromY * sin) * sx + (p.fromY * cos + p.fromX * sin) * sy + facing * (Math.exp(p.far) * (p.ceiling ? high - EYE : EYE))] : [];
+      return facing > 0.93 ? [(p.fromX * cos - p.fromY * sin) * sx + (p.fromY * cos + p.fromX * sin) * sy + facing * Math.exp(p.far) * (high - EYE)] : [];
     }).sort((a, b) => a - b);
     return far.length ? Math.min(6, Math.max(0.4, far[Math.floor(far.length * 0.4)]!)) : 1.8;
   };
@@ -283,15 +285,27 @@ function openingsIn(frames: Frame[], tilt: number): Opening[] {
   });
 }
 
+/** 맞춘 방에서 점마다 벽과 맞는지 */
+const fitting = ({ shape, lower }: Fit, spots: Spot[]) => offsets(shape, spots).map(({ off, wall, spot }) => ({ spot, fits: Math.abs(spot.ceiling && !shape.low ? off - Math.log(lower[wall]!) : off) < FITS }));
+/** 천장 선으로 찾은 방에 바닥 선을 대어 든 높이를 잰다. 움푹 들어간 현관처럼 찾은 벽 너머에서 보인 바닥은 휴대폰을 낮게 든 것처럼 보이게 하므로, 같은 쪽의 천장 선이 찾은 벽과 맞는 것만 쓴다. 그런 점이 네 칸(12도)이 안 되거나 사람이 들 수 없는 높이가 나오면 재지 않는다. */
+function measured(plain: Fit, spots: Spot[]): { fit: Fit; floors: number } {
+  const side = ({ x, y }: Spot) => binOf(Math.atan2(x, y)), found = new Set(fitting(plain, spots).filter(({ spot, fits }) => spot.ceiling && fits).map(({ spot }) => side(spot)));
+  const floors = spots.filter((spot) => !spot.ceiling && found.has(side(spot))), { shape } = plain, { high } = shape;
+  if (floors.length < 4) return { fit: plain, floors: 0 };
+  // 바닥 점의 가운데가 벽에 닿는 높이에서 시작한다. 점이 적으면 멀리서는 거기까지 옮겨 가지 못한다
+  const held = high / (1 + (Math.exp(median(offsets(shape, floors).map(({ off }) => off))) * (high - shape.held)) / shape.held), start = resized(shape, (high - held) / (high - shape.held), { held });
+  return possible(start) ? { fit: settle(start, spots.filter((spot) => spot.ceiling || floors.includes(spot)), [0.07, ...FINE]), floors: floors.length } : { fit: plain, floors: 0 };
+}
+
 /** 사진들로 방의 평면도를 낸다. 천장이 충분히 안 보였으면 null이다. near를 주면 그 모양 근처에서만 찾고, as를 주면 그 모양 가운데서만 고른다. */
 export function planFrom(frames: Frame[], high = CEILING, { near, as }: { near?: Shape; as?: Choice } = {}): Plan | null {
-  const spots = spotsOf(frames.flatMap(edgesIn)), ceilings = spots.filter((p) => p.ceiling).length;
-  if (ceilings / BINS < 0.45) return null;
-  const { shape, lower } = near ? settle(resized(near, (high - near.held) / (near.high - near.held), { high }), spots, [0.07, ...FINE]) : search(spots, high, as);
-  const built = build(shape), known = offsets(shape, spots).filter(({ off, wall, spot }) => Math.abs(spot.ceiling && !shape.low ? off - Math.log(lower[wall]!) : off) < 0.15).length / spots.length;
+  const spots = spotsOf(frames.flatMap(edgesIn)), ceilings = spots.filter((p) => p.ceiling);
+  if (ceilings.length / BINS < 0.45) return null;
+  const plain = near ? settle(resized(near, (high - EYE) / (near.high - near.held), { high, held: EYE }), ceilings, [0.07, ...FINE]) : search(ceilings, high, as);
+  const { fit, floors } = measured(plain, spots), { shape, lower } = fit, built = build(shape), known = fitting(fit, spots).filter(({ fits }) => fits).length / spots.length;
   return {
     corners: built.corners, walls: numbersOf(built).map((wall) => ({ ...built.walls[wall]!, lower: lower[wall]! })),
-    area: Math.abs(cross(built.corners)) / 2, tilt: shape.tilt, held: shape.held, floors: spots.length - ceilings, openings: openingsIn(frames, shape.tilt), known, shape,
+    area: Math.abs(cross(built.corners)) / 2, tilt: shape.tilt, held: shape.held, floors, openings: openingsIn(frames, shape.tilt), known, shape,
   };
 }
 

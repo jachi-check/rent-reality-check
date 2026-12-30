@@ -17,9 +17,11 @@ type Room = {
   lamp?: [number, number, number, number, number];
   /** 창이 있는 벽의 번호와 벽 위의 구간(m) */
   window?: { wall: number; from: number; to: number };
+  /** 바닥이 보이는 자리 [x0, x1, y0, y1]. 주면 나머지 바닥과 벽 아래 0.8m는 가구가 가린다. */
+  bare?: [number, number, number, number];
 };
 /** 선 자리 (0, 0)에서 한 바퀴 돌며 찍은 사진. 실제 휴대폰처럼 센서가 1도쯤 틀리고, 휴대폰은 몸에서 REACH만큼 앞에 있다. */
-function shoot({ corners, lamp, window }: Room, { lens = 0.65, tilt = 25, pitch = 20, seed = 1, light = false } = {}): Frame[] {
+function shoot({ corners, lamp, window, bare }: Room, { lens = 0.65, tilt = 25, pitch = 20, seed = 1, light = false, held = HELD } = {}): Frame[] {
   let s = seed * 7919;
   const random = () => ((s = (s * 16807) % 2147483647) / 2147483647), shake = () => Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
   const width = 294, height = 392, cols = 21, rows = 28, focal = lens * height, cos = Math.cos(tilt * RAD), sin = Math.sin(tilt * RAD);
@@ -31,22 +33,24 @@ function shoot({ corners, lamp, window }: Room, { lens = 0.65, tilt = 25, pitch 
     /** 사진의 점 (px, py)에 비친 것과 그 자리 */
     const hit = (px: number, py: number) => {
       const a = (px - width / 2) / focal, b = (height / 2 - py) / focal, [dx, dy, dz] = [0, 1, 2].map((k) => axes.right[k]! * a + axes.up[k]! * b + axes.ahead[k]!) as [number, number, number];
-      let far = dz > 0 ? (HIGH - HELD) / dz : -HELD / dz, kind = dz > 0 ? CEILING : FLOOR, wall = -1, along = 0;
+      let far = dz > 0 ? (HIGH - held) / dz : -held / dz, kind = dz > 0 ? CEILING : FLOOR, wall = -1, along = 0;
       P.forEach(([x, y], k) => {
         const [u, v] = P[(k + 1) % P.length]!, [ex, ey] = [u - x, v - y], down = dx * ey - dy * ex, t = ((x - from[0]) * ey - (y - from[1]) * ex) / down, on = ((x - from[0]) * dy - (y - from[1]) * dx) / down;
         if (t <= 1e-6 || on < 0 || on > 1 || t >= far) return;
         [far, wall, along] = [t, k, on * Math.hypot(ex, ey)];
-        const z = HELD + dz * t;
+        const z = held + dz * t;
         kind = window?.wall === k && along > window.from && along < window.to && z > 0.7 && z < 2 ? WINDOW : WALL;
       });
       if (lamp && dz > 0) {
         // 방의 벽과 나란한 상자에 광선을 넣어 본다
         const [x, y, ax, ay] = [from[0] * cos - from[1] * sin, from[0] * sin + from[1] * cos, dx * cos - dy * sin, dx * sin + dy * cos];
-        const spans = ([[x, ax, lamp[0], lamp[1]], [y, ay, lamp[2], lamp[3]], [HELD, dz, lamp[4], HIGH]] as const).map(([o, d, low, top]) => [(low - o) / d, (top - o) / d].sort((m, n) => m - n));
+        const spans = ([[x, ax, lamp[0], lamp[1]], [y, ay, lamp[2], lamp[3]], [held, dz, lamp[4], HIGH]] as const).map(([o, d, low, top]) => [(low - o) / d, (top - o) / d].sort((m, n) => m - n));
         const near = Math.max(...spans.map(([m]) => m!)), end = Math.min(...spans.map(([, n]) => n!));
         if (near > 0 && near < end && near < far) [far, kind, wall] = [near, 0, -2];
       }
-      return { kind, wall, x: from[0] + dx * far, y: from[1] + dy * far, z: HELD + dz * far, along };
+      const x = from[0] + dx * far, y = from[1] + dy * far, z = held + dz * far, [u, v] = [x * cos - y * sin, x * sin + y * cos];
+      if (bare && z < 0.8 && !(u > bare[0] && u < bare[1] && v > bare[2] && v < bare[3])) kind = 0;
+      return { kind, wall, x, y, z, along };
     };
     const chances = new Float32Array(6 * cols * rows);
     for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) for (let k = 0; k < 9; k++) {
@@ -94,6 +98,25 @@ for (const seed of [1, 2]) {
   test(`천장에 달린 등을 벽으로 읽지 않는다 (${seed})`, () => {
     const plan = planFrom(shoot({ corners: SQUARE, lamp: [0.5, 0.8, -1.6, 2, 2.1] }, { seed }))!;
     assert.equal(plan.corners.length, 4);
+    near(plan.area, areaOf(SQUARE), 12);
+  });
+}
+
+/** 현관이 1m 움푹 들어가 있고, 방 안은 가구가 둘러싸서 바닥과 벽이 만나는 선이 현관에서만 보이는 방 */
+const ENTRY: Room = { corners: [[-1.8, -1.5], [1.7, -1.5], [1.7, 1.6], [0.1, 1.6], [0.1, 2.6], [-0.9, 2.6], [-0.9, 1.6], [-1.8, 1.6]], bare: [-0.9, 0.1, 1.6, 2.6] };
+/** 한 바퀴를 찍고, 방의 위쪽 벽을 보며 숙여서 두 장을 더 찍은 사진 */
+const withFloor = (room: Room, how: { seed: number; held?: number }) => [...shoot(room, how), ...shoot(room, { ...how, pitch: -20 }).slice(0, 2)];
+for (const seed of [1, 2]) {
+  test(`찾은 벽 너머의 현관에서만 보인 바닥 선은 든 높이를 바꾸지 않는다 (${seed})`, () => {
+    near(planFrom(withFloor(ENTRY, { seed }))!.area, areaOf(ENTRY.corners), 12);
+  });
+  test(`바닥 선이 안 보이면 든 높이를 지어내지 않는다 (${seed})`, () => {
+    const { held, floors } = planFrom(shoot({ corners: SQUARE }, { seed, held: 1.6 }))!;
+    assert.deepEqual({ held, floors }, { held: 1.45, floors: 0 });
+  });
+  for (const held of [1.3, 1.6]) test(`찾은 벽과 만나는 바닥 선이 보이면 ${held}m에 든 것을 안다 (${seed})`, () => {
+    const plan = planFrom(withFloor({ corners: SQUARE }, { seed, held }))!;
+    assert.ok(Math.abs(plan.held - held) < 0.05, `${plan.held.toFixed(2)}m`);
     near(plan.area, areaOf(SQUARE), 12);
   });
 }
