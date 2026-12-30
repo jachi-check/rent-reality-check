@@ -138,9 +138,8 @@ function Live({ stream, reader, part, onDone, onTrouble, onQuit }: { stream: Med
       const turned = (((pose.yaw - first) % 360) + 360) % 360, fast = speed(now);
       hurry = fast > 55 ? hurry + 1 : 0;
       if (!guide?.over) {
-        guide = guideFor({ shots, turned, pitch: pose.pitch, speed: fast, hurried: hurry > 6, lens, floors: plan?.floors ?? 0, aim, floorWait: floorSince === null ? null : now - floorSince, sinceShot: now - (shots.at(-1)?.time ?? -Infinity) });
-        aim = guide.aim;
-        if (guide.round) floorSince ??= now;
+        guide = guideFor({ shots, turned, pitch: pose.pitch, speed: fast, hurried: hurry > 6, lens, door: plan?.door ?? false, aim, floorSince, now, sinceShot: now - (shots.at(-1)?.time ?? -Infinity) });
+        ({ aim, floorSince } = guide);
         if (guide.take !== null) {
           const then = now - LATE, { axes } = poses.reduce((a, b) => (Math.abs(b.time - then) < Math.abs(a.time - then) ? b : a));
           shots.push({ at: guide.take, time: now, weak: false, axes, photo: photograph(view) });
@@ -311,12 +310,13 @@ function Measured({ result: { plan, high }, money, dongs, picked, title, onPick,
   const kind = shape.awayA ? "비스듬한 벽이 있는 방" : corners.length > 4 ? "한쪽이 꺾인 방" : "", as: Choice = corners.length > 4 ? "네모" : "꺾임";
   const parts = (["창", "문"] as const).flatMap((name) => { const n = holes.filter((h) => h.name === name).length; return n ? [`${name}\u00a0${n}개`] : []; });
   const size = pyeong(area), summary = [`${area.toFixed(1)}㎡`, `${wide(0)}\u00a0×\u00a0${wide(1)}`, ...(kind ? [kind] : []), ...parts].join(", ");
+  const doubt = known < 0.6 ? "벽이 잘 안 보인 곳이 많아서 크게 틀릴 수 있어요." : plan.door ? "" : "문 앞 바닥을 못 봐서 크게 틀릴 수 있어요.";
   return (
     <section className="first scan">
       <div className="in">
         <div className="first-say">
           <h1 ref={title} tabIndex={-1}>약 {size}</h1>
-          <p>{keep(summary)}{known < 0.6 && <> <b>벽이 잘 안 보인 곳이 많아서 크게 틀릴 수 있어요.</b></>}</p>
+          <p>{keep(summary)}{doubt && <><br /><b>{keep(doubt)}</b></>}</p>
         </div>
         <PlanModel corners={corners} high={high} holes={holes} area={area} written={size} other={picked && { label: `${shortName(picked.name)} ${pyeong(picked.room!.area)}`, area: picked.room!.area }}
           label={`위에서 비스듬히 내려다본 내 방. 벽 ${corners.length}개, 약 ${size}${picked ? `, 겹쳐 그은 ${picked.name} 방 ${pyeong(picked.room!.area)}` : ""}`}>

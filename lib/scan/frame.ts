@@ -28,6 +28,8 @@ export type Edge = {
   reach: number;
   /** 얼마나 뚜렷한 선인지(0~1) */
   sure: number;
+  /** 문 아래에서 찾은 바닥 선인지 */
+  door: boolean;
   /** 찍을 때 휴대폰이 향한 방향 */
   front: number;
 };
@@ -87,6 +89,6 @@ export function edgesIn(frame: Frame): Edge[] {
   return Array.from({ length: cols }, (_, col) => col).flatMap((col) => ([["ceiling", sharp(CEILING, 1, col) ?? faint(col)], ["floor", sharp(FLOOR, -1, col)]] as const).flatMap(([kind, line]) => {
     if (!line) return [];
     const { turn, slope } = rayAt(frame, (col + 0.5) * (width / cols), (line.row + 0.5) * (height / rows));
-    return (kind === "ceiling" ? slope > 0.08 : slope < -0.12) ? [{ kind, turn, reach: 1 / Math.abs(slope), sure: line.sure, front }] : [];
+    return (kind === "ceiling" ? slope > 0.08 : slope < -0.12) ? [{ kind, turn, reach: 1 / Math.abs(slope), sure: line.sure, door: kind === "floor" && at(DOOR, Math.floor(line.row), col) > at(WALL, Math.floor(line.row), col), front }] : [];
   }));
 }

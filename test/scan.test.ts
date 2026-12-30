@@ -7,7 +7,7 @@ import { DIM_COLS, DIM_ROWS, lensFrom } from "../lib/scan/lens.ts";
 import { holesOf, planFrom, type Point } from "../lib/scan/outline.ts";
 
 const RAD = Math.PI / 180, HIGH = 2.3, HELD = 1.45;
-const [WALL, FLOOR, CEILING, WINDOW] = [1, 2, 3, 4];
+const [WALL, FLOOR, CEILING, WINDOW, DOOR] = [1, 2, 3, 4, 5];
 const areaOf = (P: Point[]) => Math.abs(P.reduce((sum, [x, y], i) => { const [u, v] = P[(i + 1) % P.length]!; return sum + x * v - u * y; }, 0)) / 2;
 const box = (left: number, right: number, bottom: number, top: number): Point[] => [[left, bottom], [right, bottom], [right, top], [left, top]];
 
@@ -19,9 +19,13 @@ type Room = {
   window?: { wall: number; from: number; to: number };
   /** 바닥이 보이는 자리 [x0, x1, y0, y1]. 주면 나머지 바닥과 벽 아래 0.8m는 가구가 가린다. */
   bare?: [number, number, number, number];
+  /** 0.7m 높이의 가구 윗면을 AI가 바닥으로 잘못 보는지 */
+  tops?: boolean;
+  /** 높이 2.05m인 문이 있는 벽의 번호와 벽 위의 구간(m) */
+  door?: { wall: number; from: number; to: number };
 };
 /** 선 자리 (0, 0)에서 한 바퀴 돌며 찍은 사진. 실제 휴대폰처럼 센서가 1도쯤 틀리고, 휴대폰은 몸에서 REACH만큼 앞에 있다. */
-function shoot({ corners, lamp, window, bare }: Room, { lens = 0.65, tilt = 25, pitch = 20, seed = 1, light = false, held = HELD } = {}): Frame[] {
+function shoot({ corners, lamp, window, bare, tops, door }: Room, { lens = 0.65, tilt = 25, pitch = 20, seed = 1, light = false, held = HELD } = {}): Frame[] {
   let s = seed * 7919;
   const random = () => ((s = (s * 16807) % 2147483647) / 2147483647), shake = () => Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
   const width = 294, height = 392, cols = 21, rows = 28, focal = lens * height, cos = Math.cos(tilt * RAD), sin = Math.sin(tilt * RAD);
@@ -39,7 +43,7 @@ function shoot({ corners, lamp, window, bare }: Room, { lens = 0.65, tilt = 25, 
         if (t <= 1e-6 || on < 0 || on > 1 || t >= far) return;
         [far, wall, along] = [t, k, on * Math.hypot(ex, ey)];
         const z = held + dz * t;
-        kind = window?.wall === k && along > window.from && along < window.to && z > 0.7 && z < 2 ? WINDOW : WALL;
+        kind = window?.wall === k && along > window.from && along < window.to && z > 0.7 && z < 2 ? WINDOW : door?.wall === k && along > door.from && along < door.to && z < 2.05 ? DOOR : WALL;
       });
       if (lamp && dz > 0) {
         // 방의 벽과 나란한 상자에 광선을 넣어 본다
@@ -49,7 +53,7 @@ function shoot({ corners, lamp, window, bare }: Room, { lens = 0.65, tilt = 25, 
         if (near > 0 && near < end && near < far) [far, kind, wall] = [near, 0, -2];
       }
       const x = from[0] + dx * far, y = from[1] + dy * far, z = held + dz * far, [u, v] = [x * cos - y * sin, x * sin + y * cos];
-      if (bare && z < 0.8 && !(u > bare[0] && u < bare[1] && v > bare[2] && v < bare[3])) kind = 0;
+      if (bare && z < 0.8 && !(u > bare[0] && u < bare[1] && v > bare[2] && v < bare[3])) kind = tops && z < 0.7 ? FLOOR : 0;
       return { kind, wall, x, y, z, along };
     };
     const chances = new Float32Array(6 * cols * rows);
@@ -121,6 +125,20 @@ for (const seed of [1, 2]) {
   });
 }
 
+/** 문 앞만 비어 있고 나머지 벽 아래에는 가구가 있는데, AI가 가구 윗면을 바닥으로 잘못 보는 방 */
+const FULL: Room = { corners: SQUARE, bare: [-0.6, 0.6, 0.5, 2.5], tops: true, door: { wall: 2, from: 1.3, to: 2.1 } };
+for (const seed of [1, 2]) for (const held of [1.3, 1.6]) {
+  test(`가구 윗면을 바닥으로 읽어도 문 아래의 바닥 선으로 ${held}m에 든 것을 안다 (${seed})`, () => {
+    const plan = planFrom([...withFloor(FULL, { seed, held }), ...shoot(FULL, { seed, held, pitch: -20 }).slice(6, 12)])!;
+    assert.ok(plan.door && Math.abs(plan.held - held) < 0.06, `${plan.held.toFixed(2)}m`);
+    near(plan.area, areaOf(SQUARE), 15);
+  });
+  test(`움푹 들어간 현관의 문 아래에서도 ${held}m에 든 것을 안다 (${seed})`, () => {
+    const plan = planFrom(withFloor({ ...ENTRY, door: { wall: 4, from: 0.05, to: 0.95 } }, { seed, held }))!;
+    assert.ok(plan.door && Math.abs(plan.held - held) < 0.06, `${plan.held.toFixed(2)}m`);
+  });
+}
+
 test("천장이 높다고 하면 방도 넓어진다", () => {
   const frames = shoot({ corners: SQUARE }), plan = planFrom(frames)!;
   assert.ok(planFrom(frames, 2.6, { near: plan.shape })!.area > plan.area * 1.05);
@@ -138,32 +156,42 @@ test("이웃한 사진을 겹쳐서 넓은 렌즈와 보통 렌즈를 가려낸�
   }
 });
 
-/** 안내대로 움직이는 사람. 1초에 30도씩 돌고, 숙이라면 숙인다. skip에 든 쪽은 처음 한 바퀴 동안 건너뛴다. */
-function follow(skip: number[] = []) {
+/** 안내대로 움직이는 사람. 1초에 30도씩 돌고, 숙이라면 숙인다. skip에 든 쪽은 처음 한 바퀴 동안 건너뛰고, 문 아래의 바닥은 door번째로 숙인 사진에서 보인다. late에 든 쪽은 천장이 안 보였다는 것을 문 앞을 비추기 시작한 지 1.5초 뒤에야 안다. */
+function follow({ skip = [], door = Infinity, late = [] }: { skip?: number[]; door?: number; late?: number[] } = {}) {
   const shots: Shot[] = [], said: string[] = [];
-  let pitch = 5, aim: number | null = null, floorSince: number | null = null;
+  let pitch = 5, aim: number | null = null, floorSince: number | null = null, told = Infinity;
   for (let time = 0; time < 40_000; time += 50) {
     const turned = (time * 0.03) % 360, jumped = time < 12_000 && skip.includes(Math.round(turned / 20) % 18);
-    const guide = guideFor({ shots, turned, pitch, speed: jumped ? 90 : 30, hurried: false, lens: 0.65, floors: 0, aim, floorWait: floorSince === null ? null : time - floorSince, sinceShot: time - (shots.at(-1)?.time ?? -1000) });
+    const guide = guideFor({ shots, turned, pitch, speed: jumped ? 90 : 30, hurried: false, lens: 0.65, door: shots.filter(({ at }) => at === "floor").length >= door, aim, floorSince, now: time, sinceShot: time - (shots.at(-1)?.time ?? -1000) });
     if (guide.say !== said.at(-1)) said.push(guide.say);
     if (guide.take !== null) shots.push({ at: guide.take, time, weak: false });
     if (guide.over) return { shots, said };
     aim = guide.aim;
-    if (guide.round) floorSince ??= time;
-    pitch = guide.say.includes("바닥") ? -28 : 5;
+    floorSince = guide.floorSince;
+    if (guide.round) told = Math.min(told, time);
+    if (time === told + 1500) for (const shot of shots) if (late.includes(shot.at as number)) shot.weak = true;
+    pitch = guide.say.includes("바닥") ? -28 : guide.say.includes("위로") || guide.say.includes("좋아요") ? 15 : 5;
   }
   throw new Error(`끝나지 않았다: ${said.join(", ")}`);
 }
-test("20도마다 한 장씩 찍고, 한 바퀴 돌면 바닥을 두 번 보고 끝낸다", () => {
-  const { shots, said } = follow();
+test("20도마다 한 장씩 찍고, 한 바퀴 돌면 문 앞 바닥을 볼 때까지 숙이게 한다", () => {
+  const { shots, said } = follow({ door: 2 });
   assert.deepEqual(shots.slice(0, -2).map(({ at }) => at), Array.from({ length: shots.length - 2 }, (_, i) => i));
   assert.ok(shots.length - 2 >= 16);
   assert.deepEqual(shots.slice(-2).map(({ at }) => at), ["floor", "floor"]);
   assert.equal(said[0], "제자리에서 천천히 도세요");
-  assert.deepEqual(said.slice(-2), ["바닥이 보이게 숙여 주세요", "다 봤어요, 멈춰도 돼요"]);
+  assert.deepEqual(said.slice(-2), ["문 앞 바닥을 비춰 주세요", "다 봤어요, 멈춰도 돼요"]);
+});
+test("사진을 늦게 읽어서 다른 쪽을 다시 찍고 와도 문 앞을 볼 시간을 새로 준다", () => {
+  const { shots, said } = follow({ door: 5, late: [9, 10, 11] });
+  assert.ok(said.lastIndexOf("문 앞 바닥을 비춰 주세요") > said.indexOf("문 앞 바닥을 비춰 주세요"), said.join(", "));
+  assert.equal(shots.filter(({ at }) => at === "floor").length, 5);
+});
+test("문 앞 바닥이 끝내 안 보이면 여섯 장까지만 찍고 끝낸다", () => {
+  assert.equal(follow().shots.filter(({ at }) => at === "floor").length, 6);
 });
 test("이어서 못 본 쪽이 있으면 그쪽을 더 비춰 달라고 한다", () => {
-  const { shots, said } = follow([6, 7, 8]);
+  const { shots, said } = follow({ skip: [6, 7, 8] });
   assert.ok(said.some((s) => s === "오른쪽을 더 비춰 주세요" || s === "왼쪽을 더 비춰 주세요"), said.join(", "));
   assert.ok(shots.some(({ at }) => at === 7));
 });
