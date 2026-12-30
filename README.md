@@ -1,6 +1,7 @@
 # 자취 검산표
 
 - 사이트: https://rent-reality-check-rosy.vercel.app
+- English page with the AI helper: https://rent-reality-check-en.vercel.app/en
 
 AI가 추천한 서울 자취 동네에서 같은 돈으로 계약된 방이 얼마나 넓은지, 그 넓이만큼 벽이 움직이는 방으로 보여 주는 웹사이트입니다. 동네를 누르거나 월세를 밀면 됩니다. 휴대폰으로 지금 있는 방을 재면 그 방의 테두리를 겹쳐 볼 수 있습니다. 첫 자취방을 보러 가기 전에 여는 용도로 만들었습니다.
 
