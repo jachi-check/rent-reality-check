@@ -43,8 +43,8 @@ export function linesIn({ p, gw, gh, w, h, axes, f }) {
   return out.map((q) => { const t = q.kind === "floor" && tops.length ? tops.reduce((a, b) => (apart(b, q) < apart(a, q) ? b : a)) : null; return t && apart(t, q) < 0.05 ? { ...q, across: 1 / (1 / q.reach + 1 / t.reach) } : q; });
 }
 
-/** 사진들의 선. 한 바퀴를 돈 뒤 문을 보려고 더 찍은 사진(extra)은 그동안 휴대폰을 내렸거나 올렸을 수 있어서 천장 선을 쓰지 않는다. */
-export const linesOf = (frames) => frames.flatMap((q) => linesIn(q).filter((l) => !q.extra || l.kind === "floor"));
+/** 사진들의 선. 한 바퀴를 돈 뒤 문을 보려고 더 찍은 사진(extra)은 그동안 휴대폰을 내렸거나 올렸을 수 있어서 천장 선도, 바닥만 보인 선도 쓰지 않는다. */
+export const linesOf = (frames) => frames.flatMap((q) => linesIn(q).filter((l) => !q.extra || (l.kind === "floor" && l.across > 0)));
 /** 방향마다 하나씩, 천장 선과 바닥 선을 따로 모은 점. 휴대폰은 몸보다 REACH만큼 앞(ox, oy)에 있고, far는 천장이나 바닥까지의 높이를 1로 본 거리의 로그다.
  *  AI 선은 각도로 1.5도쯤 흔들리므로, 눈높이에 가까운 선일수록 거리의 오차(soft)가 크다. */
 const point = ({ kind, door, across, turn, reach, front }) => ({ ceil: kind === "ceil", door, across, x: Math.sin(turn), y: Math.cos(turn), ox: REACH * Math.sin(front), oy: REACH * Math.cos(front), far: Math.log(reach), soft: 0.05 + 0.026 * (reach + 1 / reach) });
@@ -114,13 +114,15 @@ function shapeOf(pts, H, from, as) {
 const RAD = Math.PI / 180;
 /** 점마다 고른 모양에서 벗어난 정도(로그 거리, 부호 있음). 낮은 천장으로 설명되는 만큼은 뺀다. */
 const leans = ({ s, ks }, pts) => gaps(s, pts).map(([e, w, p]) => (p.ceil && !s.low ? e - Math.log(ks[w]) : e)), misses = (found, pts) => leans(found, pts).map(Math.abs);
-/** 천장 선으로 찾은 방에 바닥 선을 대어 든 높이를 잰다. 바닥 선이 같은 쪽의 천장 선보다 가까우면 높이 든 것이고 멀면 낮게 든 것이다. AI는 가구 윗면을 바닥으로 잘못 볼 때가 있어서, 가구가 못 가리는 문 아래의 선이 세 칸(9도) 있으면 그것만 쓴다. 문 위의 천장 선까지 한 사진에 보인 것이 세 칸이면 든 높이가 그사이 달라졌어도 맞는다. 없으면 천장 선이 찾은 벽과 맞는 쪽의 바닥 선이 네 칸 이상일 때만 쓴다. 사람이 들 수 없는 높이가 나오면 재지 않는다. */
+/** 천장 선으로 찾은 방에 바닥 선을 대어 든 높이를 잰다. 바닥 선이 같은 쪽의 천장 선보다 가까우면 높이 든 것이고 멀면 낮게 든 것이다. AI는 가구 윗면을 바닥으로 잘못 볼 때가 있어서, 가구가 못 가리는 문 아래의 선이 세 칸(9도) 있으면 그것만 쓴다. 문과, 값이 문과 맞는 옆 벽에서 천장 선까지 한 사진에 보인 것이 세 칸이면 든 높이가 그사이 달라졌어도 맞는다. 없으면 천장 선이 찾은 벽과 맞는 쪽의 바닥 선이 네 칸 이상일 때만 쓴다. 사람이 들 수 없는 높이가 나오면 재지 않는다. */
 function measured(plain, pts) {
   const side = ({ x, y }) => Math.floor(wrap(Math.atan2(x, y)) / TAU * BINS) % BINS, by = leans(plain, pts), over = new Map(pts.flatMap((p, i) => (p.ceil ? [[side(p), by[i]]] : []))), { s } = plain;
-  const floors = pts.flatMap((p, i) => { const c = p.ceil ? undefined : over.get(side(p)); return c === undefined ? [] : [{ p, by: by[i] - c, ok: Math.abs(c) < 0.15 }]; }), under = floors.filter(({ p }) => p.door), whole = under.filter(({ p }) => p.across), door = whole.length >= 3, doors = door ? whole : under.length >= 3 ? under : null, used = doors ?? floors.filter(({ ok }) => ok);
+  const floors = pts.flatMap((p, i) => { const c = p.ceil ? undefined : over.get(side(p)); return c === undefined ? [] : [{ p, by: by[i] - c, ok: Math.abs(c) < 0.15 }]; }), above = s.H - s.h,
+    // 방을 몇 배로 늘려야 바닥 선과 맞는지. 천장 선까지 한 사진에 보였으면 그 거리로, 아니면 한 바퀴 돌 때와 같은 높이에서 찍은 것으로 보고 잰다
+    growth = ({ p, by }) => (p.across ? s.H * p.across * Math.exp(by - p.far) / s.h : (s.H - s.H / (1 + Math.exp(by) * above / s.h)) / above), under = floors.filter(({ p }) => p.door), sure = under.filter(({ p }) => p.across), middle = sure.length ? median(sure.map(growth)) : 0,
+    whole = middle ? floors.filter((q) => q.p.across && Math.abs(Math.log(growth(q) / middle)) < 0.08) : [], door = whole.length >= 3, doors = door ? whole : under.length >= 3 ? under : null, used = doors ?? floors.filter(({ ok }) => ok);
   if (!doors && used.length < 4) return { found: plain, by: 0, door };
-  // 방을 몇 배로 늘려야 바닥 선과 맞는지. 천장 선까지 한 사진에 보였으면 그 거리로, 아니면 한 바퀴 돌 때와 같은 높이에서 찍은 것으로 보고 잰다
-  const above = s.H - s.h, grown = median(used.map(({ p, by }) => (p.across ? s.H * p.across * Math.exp(by - p.far) / s.h : (s.H - s.H / (1 + Math.exp(by) * above / s.h)) / above))), start = sized(s, grown, { h: s.H - grown * above });
+  const grown = median(used.map(growth)), start = sized(s, grown, { h: s.H - grown * above });
   if (!fits(start)) return { found: plain, by: 0, door: false };
   // 문은 찾은 벽 너머의 현관에 있을 수 있으므로, 문에서 잰 높이는 벽에 맞춰 고치지 않는다
   const kept = new Set(doors ? [] : used.map(({ p }) => p).filter((p) => !p.across)); return { found: settle(start, pts.filter((p) => p.ceil || kept.has(p)), [0.07, 0.03, 0.012]), by: used.length, door };

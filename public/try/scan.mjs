@@ -117,7 +117,7 @@ function show() {
   const long = `${(Math.max(...xs) - Math.min(...xs)).toFixed(1)}m × ${(Math.max(...ys) - Math.min(...ys)).toFixed(1)}m`, holes = room.openings.flatMap(({ name, from, to }) => { const i = Math.floor(((((from + to) / 2 + room.tilt) / (Math.PI * 2)) % 1 + 1) % 1 * BINS), w = room.walls.find((q) => q.bins.includes(i)); if (!w) return []; const [a, b] = [put(from, w), put(to, w)], ok = Math.hypot(a[0] - b[0], a[1] - b[1]); return ok > 0.3 && ok < 4 ? [{ name, a, b }] : []; });
   Object.assign(room, view3.build({ corners: room.corners, high, openings: holes, person: null, least: 5, label: `${(room.area / PY).toFixed(1)}평` })); room.high = high;
   $("size").textContent = `약 ${(room.area / PY).toFixed(1)}평`; const n = (name) => holes.filter((h) => h.name === name).length;
-  $("shape").textContent = `${room.area.toFixed(1)}㎡, ${room.shape.g1 ? `${long}, 비스듬한 벽이 있는 방` : room.corners.length > 4 ? `${long}에서 한쪽이 꺾인 방` : long}${n("창") ? `, 창 ${n("창")}` : ""}${n("문") ? `, 문 ${n("문")}` : ""}${room.known < 0.6 ? ". 벽이 잘 안 보인 곳이 많아 크게 틀릴 수 있어요" : ""}`;
+  $("shape").textContent = `${room.area.toFixed(1)}㎡, ${room.shape.g1 ? `${long}, 비스듬한 벽이 있는 방` : room.corners.length > 4 ? `${long}에서 한쪽이 꺾인 방` : long}${n("창") ? `, 창 ${n("창")}` : ""}${n("문") ? `, 문 ${n("문")}` : ""}${room.known < 0.6 ? ". 벽이 잘 안 보인 곳이 많아 크게 틀릴 수 있어요" : room.door ? "" : ". 문을 위아래로 다 못 봐서 크게 틀릴 수 있어요"}`;
   $("facts").textContent = `든 높이 ${held.toFixed(2)}m(${by}곳), 화각값 ${lens.toFixed(3)}, 벽에서 벗어난 정도 ${(room.off * 100).toFixed(0)}%, 맞은 점 ${(room.known * 100).toFixed(0)}%, 낮은 천장 ${room.walls.map((q) => q.k.toFixed(2)).join("/")}, 한 장 ${Math.round(spent.reduce((a, b) => a + b, 0) / spent.length)}ms, 찍은 장수 ${shots.length}`; near();
 }
 function near() {

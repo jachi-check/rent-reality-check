@@ -135,11 +135,18 @@ for (const seed of [1, 2]) for (const held of [1.3, 1.6]) {
     assert.ok(Math.abs(plan.held - held) < 0.06, `${plan.held.toFixed(2)}m`);
     near(plan.area, areaOf(SQUARE), 15);
   });
-  test(`바닥만 보여 준 문은 높이가 달라졌는지 알 수 없어서 믿을 만하다고 하지 않는다 (${held}m, ${seed})`, () => {
-    assert.equal(planFrom(withDoor(FULL, { seed, held, pitch: -30 }))!.door, false);
+  test(`바닥만 보여 준 문은 높이가 달라졌는지 알 수 없어서 넓이를 바꾸지 않고 믿을 만하다고도 하지 않는다 (${held}m, ${seed})`, () => {
+    const plan = planFrom(withDoor(FULL, { seed, held, drop: 0.3, pitch: -30 }))!;
+    assert.equal(plan.door, false);
+    assert.equal(plan.area, planFrom(shoot(FULL, { seed, held }))!.area);
   });
   for (const drop of [0, 0.3]) test(`문을 볼 때 휴대폰을 ${drop}m 내려도 천장과 바닥이 한 사진에 보이면 넓이가 맞는다 (${held}m, ${seed})`, () => {
     const plan = planFrom(withDoor(FULL, { seed, held, drop }))!;
+    assert.ok(plan.door);
+    near(plan.area, areaOf(SQUARE), 15);
+  });
+  test(`AI가 문을 일부만 알아봐도, 값이 문과 맞는 옆 벽으로 넓이를 맞춘다 (${held}m, ${seed})`, () => {
+    const plan = planFrom(withDoor({ ...FULL, door: { wall: 2, from: 1.6, to: 1.75 } }, { seed, held, drop: 0.3 }))!;
     assert.ok(plan.door);
     near(plan.area, areaOf(SQUARE), 15);
   });
