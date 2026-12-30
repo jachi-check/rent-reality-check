@@ -108,7 +108,27 @@ npm test
 - **10주 답을 모아 본 그림.** AI가 동네마다 구간으로 말한 월세를 모아 그 동네 가운데 값과 나란히 놓았습니다. 결론은 `/gap`에서 자료가 바뀔 때마다 다시 셉니다(`lib/gap.ts`).
 - **내 돈으로 다시 재기.** 보증금과 한 달에 낼 돈을 넣으면 동네마다 조건에 드는 계약이 몇 %인지 나옵니다. 청년전용 버팀목 대출을 켜면 이자까지 더해서 셉니다.
 
-넣은 숫자는 어느 것도 서버로 보내지 않습니다. 친구에게 보내는 주소에는 보증금과 월세가 들어가는데, `#` 뒤에 적혀서 서버까지 가지 않습니다.
+한국어 화면에서 넣은 숫자는 어느 것도 서버로 보내지 않습니다. 영어 화면의 도우미만 동네와 금액을 이 사이트의 `/api`로 보냅니다. 친구에게 보내는 주소에는 보증금과 월세가 들어가는데, `#` 뒤에 적혀서 서버까지 가지 않습니다.
+
+## 영어 화면과 도우미 (Open Agentic Web)
+
+`/en`은 같은 계산을 영어로 보여 주는 화면입니다. 첫 화면에서 보증금과 월세를 원 단위로 바꾸면 두 동네의 방 크기가 m²와 sq ft로 나오고, 그 아래에서 월세를 신고된 계약에 대 봅니다. 지금 있는 방을 휴대폰으로 재고 다른 동네 방을 겹쳐 보는 것도 영어로 됩니다. 움직임과 셈은 `components/LayRoom.tsx`를 같이 쓰고 말만 `components/LayRoomEn.tsx`에서 건넵니다. 카메라는 방문자가 단추를 눌러야 켜지고, 도우미는 켤 수 없습니다. 방 적어 두기와 두 방 그림 보내기는 한국어 화면에만 있습니다. 검산은 키 없이 되고, 도우미는 방문자가 자기 AI 키를 연결해야 움직입니다. 키는 브라우저에서 고른 AI 회사로만 가고, 이 서버에는 키를 받는 주소가 없습니다.
+
+| 도우미가 부르는 주소 (모두 GET, 읽기만) | 답하는 것 | 계산 |
+| --- | --- | --- |
+| `/api/check-room` | 그 방보다 싼 신고 계약의 비율 | `lib/room.ts` |
+| `/api/compare-size` | 같은 돈으로 계약된 두 동네의 방 크기와 지은 해 | `lib/size.ts` |
+| `/api/compare-ai` | AI가 말한 월세와 신고 계약 | `lib/verdict.ts` |
+| `/api/deposit-tradeoff` | 보증금을 올렸을 때 월세와 버팀목 이자 | `lib/tradeoff.ts` |
+
+도우미 지시문은 `public/rent_reality_check.hocon`에 있습니다. 고친 뒤에는 `public/`에서 [agentic-web](https://github.com/cognizant-ai-labs/agentic-web) 저장소의 스크립트로 다시 만듭니다.
+
+```bash
+node <agentic-web>/skills/agentify-website/scripts/build_network.mjs rent_reality_check.hocon --manifest agent-manifest.json
+node <agentic-web>/conformance/check_site.mjs http://localhost:3000/en --local-site
+```
+
+`public/runtime/`은 그 저장소의 커밋 `594055a`에서 고치지 않고 복사했습니다(Apache-2.0).
 
 ## 자료가 없거나 늦을 때
 

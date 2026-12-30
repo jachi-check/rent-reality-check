@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "rent_reality_check"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}

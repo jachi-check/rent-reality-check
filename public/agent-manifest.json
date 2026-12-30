@@ -1,0 +1,80 @@
+{
+  "brand": "Rent Reality Check",
+  "networks": [
+    {
+      "name": "rent_reality_check",
+      "front_man": "rent_checker",
+      "hocon": "./rent_reality_check.network.json",
+      "description": "See how big a room the same rent got in two Seoul neighborhoods, and check a rent from an AI or a room you saw, in new rental contracts reported to the city.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "With a ₩10,000,000 deposit and ₩500,000 a month for a multi-family house, how big were the rooms in Bongcheon-dong and Hwagok-dong?",
+        "I saw a room in Bongcheon-dong: ₩20,000,000 deposit, ₩680,000 a month, multi-family house. How many reported contracts are cheaper?",
+        "What rents have AIs named for Nowon-gu, and what do reported contracts there show?",
+        "ChatGPT told me rent in Mangwon-dong is about ₩500,000. How does that compare?",
+        "My rent is ₩700,000 with a ₩10,000,000 deposit in a multi-family house. What if I raise the deposit to ₩50,000,000 with the youth loan? I earn ₩35,000,000 a year.",
+        "Can you book a viewing for me this Saturday?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agent and this page's read-only actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "rent_reality_check",
+    "front_man": "rent_checker",
+    "available": false,
+    "reason": "The assistant runs in the visitor's browser; there is no public MCP facade."
+  },
+  "theme": {
+    "primary": "#17191a"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "rent_reality_check",
+        "front_man": "rent_checker",
+        "aliases": [
+          "rent_reality_check",
+          "rent_checker"
+        ],
+        "url": "rent_reality_check"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "check_room",
+      "compare_room_size",
+      "compare_ai_rent",
+      "deposit_tradeoff"
+    ]
+  }
+}

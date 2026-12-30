@@ -1,0 +1,7 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "rent_reality_check",
+  "front_man": "rent_checker",
+  "available": false,
+  "reason": "The assistant runs in the visitor's browser; there is no public MCP facade."
+}

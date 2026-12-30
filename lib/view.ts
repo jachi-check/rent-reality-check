@@ -49,7 +49,7 @@ export type Site = {
   stale: NewWeeks["stale"];
 };
 
-const keyOf = (place: Place) => (place.scope === "dongs" ? `${place.gu} ${place.dongs.toSorted().join()}` : place.scope === "gu" ? place.gu : place.scope);
+export const keyOf = (place: Place) => (place.scope === "dongs" ? `${place.gu} ${place.dongs.toSorted().join()}` : place.scope === "gu" ? place.gu : place.scope);
 
 /** 이름만 보고 같은 곳을 찾을 수 있는 화면 이름. 신사동처럼 여러 구에 있으면 구를 붙인다. */
 function pageName(name: string, place: PlacePage["place"]): string {

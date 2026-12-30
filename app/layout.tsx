@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import Link from "next/link";
+import { ByLanguage } from "../components/ByLanguage.tsx";
+import { EnglishFooter, EnglishHeader } from "../components/EnglishFrame.tsx";
 import { SITE_NAME, SITE_URL } from "../lib/site-info.ts";
 import "./site.css";
 
@@ -18,6 +20,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ko" className={font.variable}>
       <body>
+        <ByLanguage en={<EnglishHeader />}>
         <header className="top">
           <div className="in">
             <Link href="/" className="name">{SITE_NAME}</Link>
@@ -25,10 +28,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Link href="/q/realestate-best-general">AI가 말한 월세</Link>
               <Link href="/n">동네</Link>
               <Link href="/how">계산 방법</Link>
+              <a href="/en" lang="en">English</a>
             </nav>
           </div>
         </header>
+        </ByLanguage>
         <main>{children}</main>
+        <ByLanguage en={<EnglishFooter />}>
         <footer className="foot">
           <div className="in">
             <p>AI 답의 출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a>. 순위가 아니라 AI가 쓴 문장을 옮겼고, 많이 나온 동네가 좋은 동네라는 뜻은 아니에요.</p>
@@ -37,6 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <p>이 사이트의 코드: <a href="https://github.com/jachi-check/rent-reality-check">GitHub 저장소</a>. 누구나 가져다 고쳐 쓸 수 있어요.</p>
           </div>
         </footer>
+        </ByLanguage>
       </body>
     </html>
   );

@@ -8,7 +8,7 @@ const pct = (v: number) => `${(100 * Math.max(0, Math.min(v, TAPE_MAX))) / TAPE_
 const peakOf = (hist: number[]) => Math.max(0, ...hist);
 
 /** hist[v] = 월세 v만 원인 계약 수. 막대는 v 눈금에 가운데를 맞추고, 구간 상자는 그 막대들을 감싸게 반 칸 왼쪽에서 시작한다. 마지막 칸은 120만 원 이상을 모두 담는다. */
-export function Tape({ hist, mark, summary }: { hist: number[]; mark: Mark | null; summary: string }) {
+export function Tape({ hist, mark, summary, caption }: { hist: number[]; mark: Mark | null; summary: string; /** 막대 색 풀이. 없으면 한국어로 적는다 */ caption?: string }) {
   const peak = peakOf(hist) || 1;
   const tone = (v: number) => {
     if (!mark) return "bar";
@@ -35,7 +35,7 @@ export function Tape({ hist, mark, summary }: { hist: number[]; mark: Mark | nul
         </div>
       </div>
       <TapeBand />
-      {mark && peakOf(hist) > 0 && <p className="in note tape-key">{!("at" in mark) ? "빨간 막대가 AI가 말한 금액에 드는 계약이에요." : mark.below ? "검은 막대가 이 월세보다 싼 계약이고 회색은 나머지예요. 눈금은 월세(만 원)이고, 맨 오른쪽 막대는 120만 원 이상을 모은 것이에요." : "빨간 막대가 AI가 말한 금액 이하인 계약이에요."}</p>}
+      {mark && peakOf(hist) > 0 && <p className="in note tape-key">{caption ?? (!("at" in mark) ? "빨간 막대가 AI가 말한 금액에 드는 계약이에요." : mark.below ? "검은 막대가 이 월세보다 싼 계약이고 회색은 나머지예요. 눈금은 월세(만 원)이고, 맨 오른쪽 막대는 120만 원 이상을 모은 것이에요." : "빨간 막대가 AI가 말한 금액 이하인 계약이에요.")}</p>}
     </figure>
   );
 }
