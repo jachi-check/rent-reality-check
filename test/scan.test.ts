@@ -125,17 +125,27 @@ for (const seed of [1, 2]) {
   });
 }
 
+/** 한 바퀴를 돈 뒤 drop만큼 내려서 문 쪽을 pitch로 세 장 더 찍은 것 */
+const withDoor = (room: Room, { seed, held, drop = 0, pitch = 0 }: { seed: number; held: number; drop?: number; pitch?: number }) => [...shoot(room, { seed, held }), ...[0, 1, 17].map((i): Frame => ({ ...shoot(room, { seed: seed + 9, held: held - drop, pitch })[i]!, extra: true }))];
 /** 문 앞만 비어 있고 나머지 벽 아래에는 가구가 있는데, AI가 가구 윗면을 바닥으로 잘못 보는 방 */
 const FULL: Room = { corners: SQUARE, bare: [-0.6, 0.6, 0.5, 2.5], tops: true, door: { wall: 2, from: 1.3, to: 2.1 } };
 for (const seed of [1, 2]) for (const held of [1.3, 1.6]) {
   test(`가구 윗면을 바닥으로 읽어도 문 아래의 바닥 선으로 ${held}m에 든 것을 안다 (${seed})`, () => {
     const plan = planFrom([...withFloor(FULL, { seed, held }), ...shoot(FULL, { seed, held, pitch: -20 }).slice(6, 12)])!;
-    assert.ok(plan.door && Math.abs(plan.held - held) < 0.06, `${plan.held.toFixed(2)}m`);
+    assert.ok(Math.abs(plan.held - held) < 0.06, `${plan.held.toFixed(2)}m`);
+    near(plan.area, areaOf(SQUARE), 15);
+  });
+  test(`바닥만 보여 준 문은 높이가 달라졌는지 알 수 없어서 믿을 만하다고 하지 않는다 (${held}m, ${seed})`, () => {
+    assert.equal(planFrom(withDoor(FULL, { seed, held, pitch: -30 }))!.door, false);
+  });
+  for (const drop of [0, 0.3]) test(`문을 볼 때 휴대폰을 ${drop}m 내려도 천장과 바닥이 한 사진에 보이면 넓이가 맞는다 (${held}m, ${seed})`, () => {
+    const plan = planFrom(withDoor(FULL, { seed, held, drop }))!;
+    assert.ok(plan.door);
     near(plan.area, areaOf(SQUARE), 15);
   });
   test(`움푹 들어간 현관의 문 아래에서도 ${held}m에 든 것을 안다 (${seed})`, () => {
     const plan = planFrom(withFloor({ ...ENTRY, door: { wall: 4, from: 0.05, to: 0.95 } }, { seed, held }))!;
-    assert.ok(plan.door && Math.abs(plan.held - held) < 0.06, `${plan.held.toFixed(2)}m`);
+    assert.ok(Math.abs(plan.held - held) < 0.06, `${plan.held.toFixed(2)}m`);
   });
 }
 
@@ -156,39 +166,40 @@ test("이웃한 사진을 겹쳐서 넓은 렌즈와 보통 렌즈를 가려낸�
   }
 });
 
-/** 안내대로 움직이는 사람. 1초에 30도씩 돌고, 숙이라면 숙인다. skip에 든 쪽은 처음 한 바퀴 동안 건너뛰고, 문 아래의 바닥은 door번째로 숙인 사진에서 보인다. late에 든 쪽은 천장이 안 보였다는 것을 문 앞을 비추기 시작한 지 1.5초 뒤에야 안다. */
+/** 안내대로 움직이는 사람. 1초에 30도씩 돌고, 숙이라면 숙인다. skip에 든 쪽은 처음 한 바퀴 동안 건너뛰고, 문의 천장과 바닥은 door번째로 문을 찍은 사진에서 보인다. late에 든 쪽은 천장이 안 보였다는 것을 문 앞을 비추기 시작한 지 1.5초 뒤에야 안다. */
 function follow({ skip = [], door = Infinity, late = [] }: { skip?: number[]; door?: number; late?: number[] } = {}) {
   const shots: Shot[] = [], said: string[] = [];
-  let pitch = 5, aim: number | null = null, floorSince: number | null = null, told = Infinity;
+  let pitch = 5, aim: number | null = null, doorSince: number | null = null, told = Infinity, still = false;
   for (let time = 0; time < 40_000; time += 50) {
     const turned = (time * 0.03) % 360, jumped = time < 12_000 && skip.includes(Math.round(turned / 20) % 18);
-    const guide = guideFor({ shots, turned, pitch, speed: jumped ? 90 : 30, hurried: false, lens: 0.65, door: shots.filter(({ at }) => at === "floor").length >= door, aim, floorSince, now: time, sinceShot: time - (shots.at(-1)?.time ?? -1000) });
+    const guide = guideFor({ shots, turned, pitch, speed: jumped ? 90 : still ? 5 : 30, hurried: false, lens: 0.65, door: shots.filter(({ at }) => at === "door").length >= door, aim, doorSince, now: time, sinceShot: time - (shots.at(-1)?.time ?? -1000) });
     if (guide.say !== said.at(-1)) said.push(guide.say);
     if (guide.take !== null) shots.push({ at: guide.take, time, weak: false });
     if (guide.over) return { shots, said };
     aim = guide.aim;
-    floorSince = guide.floorSince;
+    doorSince = guide.doorSince;
+    still = guide.say.includes("바닥까지");
     if (guide.round) told = Math.min(told, time);
     if (time === told + 1500) for (const shot of shots) if (late.includes(shot.at as number)) shot.weak = true;
-    pitch = guide.say.includes("바닥") ? -28 : guide.say.includes("위로") || guide.say.includes("좋아요") ? 15 : 5;
+    pitch = guide.say.includes("바닥까지") ? 0 : guide.say.includes("위로") || guide.say.includes("좋아요") ? 15 : 5;
   }
   throw new Error(`끝나지 않았다: ${said.join(", ")}`);
 }
-test("20도마다 한 장씩 찍고, 한 바퀴 돌면 문 앞 바닥을 볼 때까지 숙이게 한다", () => {
+test("20도마다 한 장씩 찍고, 한 바퀴 돌면 문을 천장부터 바닥까지 비추게 한다", () => {
   const { shots, said } = follow({ door: 2 });
   assert.deepEqual(shots.slice(0, -2).map(({ at }) => at), Array.from({ length: shots.length - 2 }, (_, i) => i));
   assert.ok(shots.length - 2 >= 16);
-  assert.deepEqual(shots.slice(-2).map(({ at }) => at), ["floor", "floor"]);
+  assert.deepEqual(shots.slice(-2).map(({ at }) => at), ["door", "door"]);
   assert.equal(said[0], "제자리에서 천천히 도세요");
-  assert.deepEqual(said.slice(-2), ["문 앞 바닥을 비춰 주세요", "다 봤어요, 멈춰도 돼요"]);
+  assert.deepEqual(said.slice(-2), ["문을 천장부터 바닥까지 비춰 주세요", "다 봤어요, 멈춰도 돼요"]);
 });
-test("사진을 늦게 읽어서 다른 쪽을 다시 찍고 와도 문 앞을 볼 시간을 새로 준다", () => {
+test("사진을 늦게 읽어서 다른 쪽을 다시 찍고 와도 문을 볼 시간을 새로 준다", () => {
   const { shots, said } = follow({ door: 5, late: [9, 10, 11] });
-  assert.ok(said.lastIndexOf("문 앞 바닥을 비춰 주세요") > said.indexOf("문 앞 바닥을 비춰 주세요"), said.join(", "));
-  assert.equal(shots.filter(({ at }) => at === "floor").length, 5);
+  assert.ok(said.lastIndexOf("문을 천장부터 바닥까지 비춰 주세요") > said.indexOf("문을 천장부터 바닥까지 비춰 주세요"), said.join(", "));
+  assert.equal(shots.filter(({ at }) => at === "door").length, 5);
 });
-test("문 앞 바닥이 끝내 안 보이면 여섯 장까지만 찍고 끝낸다", () => {
-  assert.equal(follow().shots.filter(({ at }) => at === "floor").length, 6);
+test("문이 끝내 안 보이면 여섯 장까지만 찍고 끝낸다", () => {
+  assert.equal(follow().shots.filter(({ at }) => at === "door").length, 6);
 });
 test("이어서 못 본 쪽이 있으면 그쪽을 더 비춰 달라고 한다", () => {
   const { shots, said } = follow({ skip: [6, 7, 8] });

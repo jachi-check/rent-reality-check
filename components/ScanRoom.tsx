@@ -60,8 +60,8 @@ async function openCamera(): Promise<MediaStream | Trouble> {
 type Pose = { axes: Axes; /** 북쪽에서 오른쪽으로 돈 각도와 위로 든 각도(도) */ yaw: number; pitch: number; time: number };
 type Shot = Taken & { axes: Axes; photo: ImageData };
 /** 화면에 적는 말 */
-type Talk = { say: string; doing: string; part: number; found: string; isFound: boolean };
-const QUIET: Talk = { say: "", doing: "", part: 0, found: "", isFound: false };
+type Talk = { say: string; doing: string; part: number; found: string; isFound: boolean; /** 문을 바닥까지 봐야 해서 아래쪽 상자를 치울 때인지 */ isClear: boolean };
+const QUIET: Talk = { say: "", doing: "", part: 0, found: "", isFound: false, isClear: false };
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** 지금 화면을 AI에 넣을 크기로 줄여 찍는다. 옆으로 긴 화면은 가운데의 3:4만 쓴다. */
@@ -89,7 +89,7 @@ function Live({ stream, reader, part, onDone, onTrouble, onQuit }: { stream: Med
     let gone = false, loop = 0, lock: WakeLockSentinel | null = null;
     /** 조금 전까지 휴대폰이 향한 쪽 */
     let poses: Pose[] = [];
-    let first: number | null = null, aim: number | null = null, floorSince: number | null = null, hurry = 0, guide: Guide | null = null;
+    let first: number | null = null, aim: number | null = null, doorSince: number | null = null, hurry = 0, guide: Guide | null = null;
     let lens = USUAL_LENS, edges: Edge[] = [], plan: Plan | null = null, next = 0;
     const shots: Shot[] = [], frames: Frame[] = [];
 
@@ -113,7 +113,7 @@ function Live({ stream, reader, part, onDone, onTrouble, onQuit }: { stream: Med
         if (!shot) { await wait(30); continue; }
         const { scores, cols, rows } = await reader.read(shot.photo), { width, height } = shot.photo;
         if (gone) return;
-        frames.push({ chances: chancesOf(scores, cols, rows), cols, rows, width, height, focal: lens * LONG, axes: shot.axes, dim: dimmed(shot.photo.data, width, height) });
+        frames.push({ chances: chancesOf(scores, cols, rows), cols, rows, width, height, focal: lens * LONG, axes: shot.axes, dim: dimmed(shot.photo.data, width, height), extra: shot.at === "door" });
         next++;
         // 화각은 사진이 여섯 장 더 모일 때마다 전체에서 찾고, 그 사이에는 언저리만 본다
         if (frames.length > 5 && frames.length % 3 === 0) refocus(lensFrom(frames, frames.length % 6 ? lens : undefined));
@@ -138,8 +138,8 @@ function Live({ stream, reader, part, onDone, onTrouble, onQuit }: { stream: Med
       const turned = (((pose.yaw - first) % 360) + 360) % 360, fast = speed(now);
       hurry = fast > 55 ? hurry + 1 : 0;
       if (!guide?.over) {
-        guide = guideFor({ shots, turned, pitch: pose.pitch, speed: fast, hurried: hurry > 6, lens, door: plan?.door ?? false, aim, floorSince, now, sinceShot: now - (shots.at(-1)?.time ?? -Infinity) });
-        ({ aim, floorSince } = guide);
+        guide = guideFor({ shots, turned, pitch: pose.pitch, speed: fast, hurried: hurry > 6, lens, door: plan?.door ?? false, aim, doorSince, now, sinceShot: now - (shots.at(-1)?.time ?? -Infinity) });
+        ({ aim, doorSince } = guide);
         if (guide.take !== null) {
           const then = now - LATE, { axes } = poses.reduce((a, b) => (Math.abs(b.time - then) < Math.abs(a.time - then) ? b : a));
           shots.push({ at: guide.take, time: now, weak: false, axes, photo: photograph(view) });
@@ -152,7 +152,7 @@ function Live({ stream, reader, part, onDone, onTrouble, onQuit }: { stream: Med
       drawMap(board(small), small.clientWidth, { seen: guide.round ? guide.seen.map(() => true) : guide.seen, plan, first, turned });
       // 도는 동안의 숫자는 고리와 같은 것(둘러본 쪽)을 세고, 다 돌면 남은 사진을 읽은 만큼을 센다
       const [doing, share] = part.current !== null ? ["AI 받는 중", part.current] : guide.over ? ["평면도 그리는 중", frames.length / shots.length] : ["둘러본 곳", guide.round ? 1 : guide.seen.filter(Boolean).length / SECTORS];
-      const said: Talk = { say: guide.say, doing, part: Math.round(share * 100), found: part.current !== null ? "먼저 돌아도 괜찮아요" : plan ? `찾은 벽 ${plan.walls.length}개` : "벽 찾는 중", isFound: part.current === null && plan !== null };
+      const said: Talk = { say: guide.say, doing, part: Math.round(share * 100), found: part.current !== null ? "먼저 돌아도 괜찮아요" : plan ? `찾은 벽 ${plan.walls.length}개` : "벽 찾는 중", isFound: part.current === null && plan !== null, isClear: guide.round && !guide.over };
       setTalk((old) => ((Object.keys(said) as (keyof Talk)[]).every((k) => old[k] === said[k]) ? old : said));
     };
 
@@ -189,7 +189,7 @@ function Live({ stream, reader, part, onDone, onTrouble, onQuit }: { stream: Med
       <canvas ref={marks} aria-hidden="true" />
       <button type="button" className="scan-quit" aria-label="그만 찍기" onClick={onQuit}>×</button>
       <p className="scan-say" role="status">{talk.say}</p>
-      <div className="scan-tray">
+      <div className="scan-tray" hidden={talk.isClear}>
         <canvas ref={map} aria-hidden="true" />
         <p><span>{talk.doing}</span><b>{talk.part}%</b><span className={talk.isFound ? "found" : undefined}>{talk.found}</span></p>
       </div>
@@ -310,13 +310,13 @@ function Measured({ result: { plan, high }, money, dongs, picked, title, onPick,
   const kind = shape.awayA ? "비스듬한 벽이 있는 방" : corners.length > 4 ? "한쪽이 꺾인 방" : "", as: Choice = corners.length > 4 ? "네모" : "꺾임";
   const parts = (["창", "문"] as const).flatMap((name) => { const n = holes.filter((h) => h.name === name).length; return n ? [`${name}\u00a0${n}개`] : []; });
   const size = pyeong(area), summary = [`${area.toFixed(1)}㎡`, `${wide(0)}\u00a0×\u00a0${wide(1)}`, ...(kind ? [kind] : []), ...parts].join(", ");
-  const doubt = known < 0.6 ? "벽이 잘 안 보인 곳이 많아서 크게 틀릴 수 있어요." : plan.door ? "" : "문 앞 바닥을 못 봐서 크게 틀릴 수 있어요.";
+  const doubt = known < 0.6 ? "벽이 잘 안 보인 곳이 많아서 크게\u00a0틀릴\u00a0수\u00a0있어요." : plan.door ? "" : "문을 위아래로 다 못 봐서 크게\u00a0틀릴\u00a0수\u00a0있어요.";
   return (
     <section className="first scan">
       <div className="in">
         <div className="first-say">
           <h1 ref={title} tabIndex={-1}>약 {size}</h1>
-          <p>{keep(summary)}{doubt && <><br /><b>{keep(doubt)}</b></>}</p>
+          <p>{keep(summary)}{doubt && <b className="scan-doubt">{doubt}</b>}</p>
         </div>
         <PlanModel corners={corners} high={high} holes={holes} area={area} written={size} other={picked && { label: `${shortName(picked.name)} ${pyeong(picked.room!.area)}`, area: picked.room!.area }}
           label={`위에서 비스듬히 내려다본 내 방. 벽 ${corners.length}개, 약 ${size}${picked ? `, 겹쳐 그은 ${picked.name} 방 ${pyeong(picked.room!.area)}` : ""}`}>

@@ -18,7 +18,7 @@ export type Plan = {
   area: number;
   /** 방의 벽이 북쪽에서 돌아간 각도(라디안) */
   tilt: number;
-  /** 휴대폰을 든 높이(m)와, 그것을 잰 바닥 선이 보인 방향의 수. 0이면 재지 못해서 보통 높이로 본 것이다. door면 문 아래에서 쟀다. */
+  /** 휴대폰을 든 높이(m)와, 그것을 잰 바닥 선이 보인 방향의 수. 0이면 재지 못해서 보통 높이로 본 것이다. door면 문의 천장 선과 바닥 선을 한 사진에서 보고 재서 믿을 만하다. */
   held: number; floors: number; door: boolean;
   openings: Opening[];
   /** 찾은 벽과 맞는 점의 비율(0~1) */
@@ -61,7 +61,7 @@ const cross = (corners: Point[]) => corners.reduce((sum, [x, y], i) => { const [
 
 /** 방향마다 하나씩, 천장 선과 바닥 선을 따로 모은 점 */
 type Spot = {
-  ceiling: boolean; door: boolean; x: number; y: number;
+  ceiling: boolean; door: boolean; across: number; x: number; y: number;
   /** 휴대폰이 있는 자리 */
   fromX: number; fromY: number;
   /** 천장이나 바닥까지의 높이를 1로 본 거리의 로그 */
@@ -69,13 +69,13 @@ type Spot = {
   /** AI 선은 각도로 1.5도쯤 흔들리므로, 눈높이에 가까운 선일수록 거리의 오차가 크다. */
   soft: number;
 };
-const spotOf = ({ kind, door, turn, reach, front }: Edge): Spot => ({ ceiling: kind === "ceiling", door, x: Math.sin(turn), y: Math.cos(turn), fromX: REACH * Math.sin(front), fromY: REACH * Math.cos(front), far: Math.log(reach), soft: 0.05 + 0.026 * (reach + 1 / reach) });
+const spotOf = ({ kind, door, across, turn, reach, front }: Edge): Spot => ({ ceiling: kind === "ceiling", door, across, x: Math.sin(turn), y: Math.cos(turn), fromX: REACH * Math.sin(front), fromY: REACH * Math.cos(front), far: Math.log(reach), soft: 0.05 + 0.026 * (reach + 1 / reach) });
 function spotsOf(edges: Edge[]): Spot[] {
   const bins = Array.from({ length: BINS * 2 }, (): Edge[] => []);
   for (const edge of edges) bins[(edge.kind === "ceiling" ? 0 : BINS) + binOf(edge.turn)]!.push(edge);
   return bins.filter((bin) => bin.length).map((bin) => {
-    // 문 아래의 선이 있으면 그것만 본다. 뚜렷한 만큼 무게를 둔 가운데 값이다
-    const doors = bin.filter(({ door }) => door), sorted = (doors.length ? doors : bin).toSorted((a, b) => a.reach - b.reach), half = sorted.reduce((sum, e) => sum + e.sure, 0) / 2;
+    // 문의 천장 선까지 한 사진에 보인 것, 문 아래의 선, 나머지 순서로 있는 것만 본다. 뚜렷한 만큼 무게를 둔 가운데 값이다
+    const doors = bin.filter(({ door }) => door), whole = doors.filter(({ across }) => across), sorted = (whole.length ? whole : doors.length ? doors : bin).toSorted((a, b) => a.reach - b.reach), half = sorted.reduce((sum, e) => sum + e.sure, 0) / 2;
     let sum = 0;
     return spotOf(sorted.find((e) => (sum += e.sure) >= half) ?? sorted.at(-1)!);
   });
@@ -291,22 +291,24 @@ const fitting = ({ shape, lower }: Fit, spots: Spot[]) => offsets(shape, spots).
   return { spot, by, fits: Math.abs(by) < FITS };
 });
 /** 천장 선으로 찾은 방에 바닥 선을 대어 든 높이를 잰다. 바닥 선이 같은 쪽의 천장 선보다 가까우면 높이 든 것이고 멀면 낮게 든 것이다.
- * AI는 가구 윗면을 바닥으로 잘못 볼 때가 있어서, 가구가 못 가리는 문 아래의 선이 세 칸(9도) 있으면 그것만 쓴다. 없으면 천장 선이 찾은 벽과 맞는 쪽의 바닥 선이 네 칸 이상일 때만 쓴다. 사람이 들 수 없는 높이가 나오면 재지 않는다. */
+ * AI는 가구 윗면을 바닥으로 잘못 볼 때가 있어서, 가구가 못 가리는 문 아래의 선이 세 칸(9도) 있으면 그것만 쓴다. 문 위의 천장 선까지 한 사진에 보인 것이 세 칸이면 든 높이가 그사이 달라졌어도 맞는다. 없으면 천장 선이 찾은 벽과 맞는 쪽의 바닥 선이 네 칸 이상일 때만 쓴다. 사람이 들 수 없는 높이가 나오면 재지 않는다. */
 function measured(plain: Fit, spots: Spot[]): { fit: Fit; floors: number; door: boolean } {
   const side = ({ x, y }: Spot) => binOf(Math.atan2(x, y)), all = fitting(plain, spots), over = new Map(all.filter(({ spot }) => spot.ceiling).map((c) => [side(c.spot), c]));
   const floors = all.flatMap(({ spot, by }) => { const c = spot.ceiling ? undefined : over.get(side(spot)); return c ? [{ spot, by: by - c.by, fits: c.fits }] : []; });
-  const under = floors.filter(({ spot }) => spot.door), door = under.length >= 3, used = door ? under : floors.filter(({ fits }) => fits), { shape } = plain, { high } = shape;
-  if (!door && used.length < 4) return { fit: plain, floors: 0, door };
-  const held = high / (1 + (Math.exp(median(used.map(({ by }) => by))) * (high - shape.held)) / shape.held), start = resized(shape, (high - held) / (high - shape.held), { held });
+  const under = floors.filter(({ spot }) => spot.door), whole = under.filter(({ spot }) => spot.across), door = whole.length >= 3, doors = door ? whole : under.length >= 3 ? under : null, used = doors ?? floors.filter(({ fits }) => fits), { shape } = plain, { high } = shape;
+  if (!doors && used.length < 4) return { fit: plain, floors: 0, door };
+  // 방을 몇 배로 늘려야 바닥 선과 맞는지. 천장 선까지 한 사진에 보였으면 그 거리로, 아니면 한 바퀴 돌 때와 같은 높이에서 찍은 것으로 보고 잰다
+  const above = high - shape.held, grown = median(used.map(({ spot, by }) => (spot.across ? (high * spot.across * Math.exp(by - spot.far)) / shape.held : (high - high / (1 + (Math.exp(by) * above) / shape.held)) / above)));
+  const start = resized(shape, grown, { held: high - grown * above });
   if (!possible(start)) return { fit: plain, floors: 0, door: false };
   // 문은 찾은 벽 너머의 현관에 있을 수 있으므로, 문에서 잰 높이는 벽에 맞춰 고치지 않는다
-  const kept = new Set(door ? [] : used.map(({ spot }) => spot));
+  const kept = new Set(doors ? [] : used.map(({ spot }) => spot).filter(({ across }) => !across));
   return { fit: settle(start, spots.filter((spot) => spot.ceiling || kept.has(spot)), [0.07, ...FINE]), floors: used.length, door };
 }
 
 /** 사진들로 방의 평면도를 낸다. 천장이 충분히 안 보였으면 null이다. near를 주면 그 모양 근처에서만 찾고, as를 주면 그 모양 가운데서만 고른다. */
 export function planFrom(frames: Frame[], high = CEILING, { near, as }: { near?: Shape; as?: Choice } = {}): Plan | null {
-  const spots = spotsOf(frames.flatMap(edgesIn)), ceilings = spots.filter((p) => p.ceiling);
+  const spots = spotsOf(frames.flatMap((frame) => edgesIn(frame).filter(({ kind }) => !frame.extra || kind === "floor"))), ceilings = spots.filter((p) => p.ceiling);
   if (ceilings.length / BINS < 0.45) return null;
   const plain = near ? settle(resized(near, (high - EYE) / (near.high - near.held), { high, held: EYE }), ceilings, [0.07, ...FINE]) : search(ceilings, high, as);
   const { fit, floors, door } = measured(plain, spots), { shape, lower } = fit, built = build(shape), known = fitting(fit, spots).filter(({ fits }) => fits).length / spots.length;

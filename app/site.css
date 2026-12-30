@@ -593,6 +593,8 @@ html:has(.scan-live[open]) { overflow: hidden; }
 .scan-say { position: absolute; top: 14px; left: 74px; right: 14px; min-height: 48px; display: grid; place-items: center; padding: 9px 16px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 19px; font-weight: 700; line-height: 1.35; text-align: center; text-wrap: balance; }
 .scan-say:empty { display: none; }
 .scan-tray { position: absolute; inset: auto 14px 14px; display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: 16px; align-items: center; max-width: 440px; margin-inline: auto; padding: 12px; border-radius: 14px; background: var(--wall); }
+.scan-tray[hidden] { visibility: hidden; }
+.scan-doubt { display: block; margin-top: 10px; }
 .scan-tray canvas { width: 176px; height: 176px; border-radius: 10px; background: var(--pale); }
 .scan-tray span, .scan-tray b { display: block; }
 .scan-tray span { font-weight: 600; line-height: 1.4; }
