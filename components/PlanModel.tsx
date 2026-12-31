@@ -24,7 +24,7 @@ export function PlanModel({ corners, high, holes, bed, most, other, label, name,
   const plan = useMemo(() => layPlan(corners, high, holes), [corners, high, holes]);
   const [spin, setSpin] = useState(0), clip = useId();
   const grip = useRef<{ x: number; spin: number } | null>(null);
-  const drawn = drawPlan(plan, plan.turn + spin, other, written, name && letters ? { name, cm: letters.mine } : null, { bed, most }), { frame, behind, slab, planks, ground, walls, inside, onWalls, text, corner, lengths } = drawn;
+  const drawn = drawPlan(plan, plan.turn + spin, other, written, name && letters ? { name, cm: letters.mine } : null, { bed, most }), { frame, behind, slab, planks, ground, apart, walls, inside, onWalls, text, corner, lengths } = drawn;
   const [left, top] = corner ?? [0, 0];
   const badge = `max(-34px, min(${badgeTops(drawn, other?.label ?? "").map((spots) => `max(${spots.map(({ share, px }) => `${(share * 100).toFixed(2)}% - ${px.toFixed(1)}px`).join(", ")})`).join(", ")}))`;
   return (
@@ -37,7 +37,7 @@ export function PlanModel({ corners, high, holes, bed, most, other, label, name,
           <clipPath id={clip}><path d={ground} /></clipPath>
           {behind && <g strokeLinecap="round"><path className="plate" d={behind.plate} /><Shapes of={behind.lines} /></g>}
           <Shapes of={slab} />
-          <g clipPath={`url(#${clip})`} strokeLinecap="round"><Shapes of={planks} /><Shapes of={inside} /></g>
+          <g clipPath={`url(#${clip})`} strokeLinecap="round"><Shapes of={planks} />{apart && <path className="plate" d={apart} fillRule="evenodd" />}<Shapes of={inside} /></g>
           <g className="written" transform={text}>
             {name && letters ? <><text y={-36} fontSize={drawn.name} fontWeight={700} letterSpacing="-0.05em">{name}</text><text y={49} fontSize={letters.size} fontWeight={800} letterSpacing={-4.4}>{written}</text></> : children}
           </g>

@@ -185,6 +185,8 @@ export type DrawnPlan = {
   behind: { plate: string; lines: Shape[] } | null;
   /** 바닥의 옆면, 마룻널과 그것을 가둘 자리 */
   slab: Shape[]; planks: Shape[]; ground: string;
+  /** 이 방의 바닥에서 견줄 방과 겹치지 않는 자리. ground 안에서 evenodd로 칠한다. */
+  apart: string | null;
   /** 벽과, 그 사이에 놓인 침대 */
   walls: Shape[];
   /** 이 방의 바닥을 지나 밖으로 나가는 견줄 방의 테두리. 바닥 밖은 잘라 낸다. */
@@ -322,6 +324,7 @@ export function drawPlan({ corners, high, holes, middle: [cx, cy] }: Plan, turn:
     behind: other && { plate: path(eye, ghost.map(({ a }) => up(a, -DOWN))), lines: [...low, ...edges, ...posts] },
     slab: sides.filter(({ shown }) => !shown).map(({ a, b, inner }) => face(inner, up(a, 0), up(b, 0), up(b, -DOWN), up(a, -DOWN))),
     planks: planks(eye, [x0, z0], Math.max(...xs) - x0, Math.max(...zs) - z0), ground: path(eye, corners.map((p) => up(p, 0))),
+    apart: other && path(eye, corners.map((p) => up(p, 0))) + path(eye, ghost.map(({ a }) => up(a, 0))),
     // 벽을 늘인 줄이 보는 눈과 침대를 가르면 그 벽은 침대를 가리므로 침대보다 나중에 그린다. 보이는 벽은 모두 안쪽 면이 눈을 향한다
     walls: laid ? [...order.filter((side) => !hides(side)).flatMap(built), ...underBed, ...laid.shapes, ...order.filter(hides).flatMap(built)] : order.flatMap(built),
     inside, onWalls,
