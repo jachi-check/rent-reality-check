@@ -1,5 +1,5 @@
 import { stage } from "./room3d.mjs";
-import { BINS, REACH, chances, dim, lensOf, linesIn, openings, outline, plan } from "./outline.mjs";
+import { BINS, REACH, chances, dim, lensOf, linesIn, linesOf, openings, outline, plan } from "./outline.mjs";
 
 const $ = (id) => document.getElementById(id), at = (name) => { document.body.dataset.at = name; }, RAD = Math.PI / 180, SECTORS = 18, LONG = 392;
 const MODEL = window.MODEL_URL ?? "https://huggingface.co/ColorKeyLab/depth-anything-v2-small-room-structure/resolve/main/onnx/model_quantized.onnx";
@@ -54,14 +54,14 @@ const turnTo = (sector) => ((sector * (360 / SECTORS) - turned() + 540) % 360) -
 function watch() {
   loop = requestAnimationFrame(watch); const v = $("video"); if (!v.videoWidth || !pose) return;
   if (first === null) first = pose.yaw; const sector = Math.floor(((turned() + 10) % 360) / (360 / SECTORS)), fast = speed(), tip = pose.pitch, here = state(sector), all = Array.from({ length: SECTORS }, (_, i) => state(i)); let say = "그대로 천천히 도세요";
-  // 한 장이 양옆 26도(넓은 렌즈는 38도)까지 보므로, 못 본 쪽이 하나(넓으면 둘)씩 떨어져 있으면 이웃 사진으로 충분하다. 다 돌면 바닥 선을 한 번 봐서 휴대폰을 든 높이를 잰다
+  // 한 장이 양옆 26도(넓은 렌즈는 38도)까지 보므로, 못 본 쪽이 하나(넓으면 둘)씩 떨어져 있으면 이웃 사진으로 충분하다. 다 돌면 문을 천장부터 바닥까지 한 사진에 담아서 벽까지의 거리를 잰다
   const left = all.flatMap((q, i) => (q === "됨" ? [] : [i])), round = ending > 0 || shots.length > 9 && left.length < 6 && left.every((i) => !left.includes((i + 1) % SECTORS) || lens < 0.58 && !left.includes((i + 2) % SECTORS)), up = here === "다시"; tooLong = fast > 55 ? tooLong + 1 : 0;
-  floorFrom = round ? floorFrom || performance.now() : 0; const down = shots.filter((q) => q.sector === "바닥").length, over = ending > 0 || round && (live?.room?.door || down > 5 || performance.now() - floorFrom > 12000);
+  floorFrom = round ? floorFrom || performance.now() : 0; const down = shots.filter((q) => q.sector === "문").length, over = ending > 0 || round && (live?.room?.door || down > 5 || performance.now() - floorFrom > 12000);
   // 한번 가리킨 쪽은 찍힐 때까지 바꾸지 않는다
   if (left.length > 5) aim = -1; else if (!left.includes(aim)) aim = left.reduce((a, i) => (a < 0 || Math.abs(turnTo(i)) < Math.abs(turnTo(a)) ? i : a), -1); const gap = aim < 0 ? 0 : turnTo(aim);
-  if (over) say = "다 봤어요, 멈춰도 돼요"; else if (round) say = "문 앞 바닥을 비춰 주세요"; else if (tooLong > 6) say = "조금만 천천히 도세요"; else if (up) say = tip < 12 ? "조금 위로 들어 주세요" : "좋아요, 그대로 도세요"; else if (tip > 38) say = "조금 아래로 숙여 주세요"; else if (tip < -16) say = "조금 세워 주세요"; else if (!shots.length) say = "제자리에서 천천히 도세요"; else if (Math.abs(gap) > 14) say = gap > 0 ? "오른쪽을 더 비춰 주세요" : "왼쪽을 더 비춰 주세요";
+  if (over) say = "다 봤어요, 멈춰도 돼요"; else if (round) say = "문을 천장부터 바닥까지 비춰 주세요"; else if (tooLong > 6) say = "조금만 천천히 도세요"; else if (up) say = tip < 12 ? "조금 위로 들어 주세요" : "좋아요, 그대로 도세요"; else if (tip > 38) say = "조금 아래로 숙여 주세요"; else if (tip < -16) say = "조금 세워 주세요"; else if (!shots.length) say = "제자리에서 천천히 도세요"; else if (Math.abs(gap) > 14) say = gap > 0 ? "오른쪽을 더 비춰 주세요" : "왼쪽을 더 비춰 주세요";
   $("say").textContent = say;
-  if (!over && fast < 50 && (up ? tip >= 12 && tip <= 40 : here === "없음" && tip >= -16 && tip <= 40)) take(sector); if (round && !over && fast < 40 && tip < -14 && tip > -48 && performance.now() - (shots.at(-1)?.t ?? 0) > 1000) take("바닥"); paint(over, round);
+  if (!over && fast < 50 && (up ? tip >= 12 && tip <= 40 : here === "없음" && tip >= -16 && tip <= 40)) take(sector); if (round && !over && fast < 20 && tip > -24 && tip < 12 && performance.now() - (shots.at(-1)?.t ?? 0) > 1000) take("문"); paint(over, round);
   if (over && !ending) ending = 1; if (ending === 1 && frames.length === shots.length) { ending = 2; setTimeout(finish, 500); }
 }
 function take(sector) {
@@ -70,14 +70,15 @@ function take(sector) {
 }
 function feed() { if (!ready || busy) return; const id = shots.findIndex((s) => !s.sent); if (id < 0) return; busy = true; const s = shots[id]; s.sent = true; worker.postMessage({ id, px: s.px, w: s.w, h: s.h }); }
 function read({ id, logits, gw, gh, ms }) {
-  busy = false; const s = shots[id]; if (!s) return; spent.push(Math.round(ms)); frames.push({ p: chances(logits, gw, gh), gw, gh, w: s.w, h: s.h, axes: s.axes, f: lens * LONG, pic: dim(s.px, s.w, s.h) }); s.px = null;
+  busy = false; const s = shots[id]; if (!s) return; spent.push(Math.round(ms)); frames.push({ p: chances(logits, gw, gh), gw, gh, w: s.w, h: s.h, axes: s.axes, f: lens * LONG, pic: dim(s.px, s.w, s.h), extra: s.sector === "문" }); s.px = null;
   // 화각은 사진이 여섯 장, 열두 장 모였을 때 전체에서 찾고, 그 사이에는 언저리만 본다
   if (frames.length > 5 && frames.length % 3 === 0) { lens = window.LENS ?? lensOf(frames, frames.length % 6 ? lens : undefined).lens; frames.forEach((f) => { f.f = lens * LONG; }); }
-  s.weak = linesIn(frames.at(-1)).filter((l) => l.kind === "ceil").length < gw * 0.28; const lines = frames.flatMap(linesIn), n = frames.length, room = n > 7 ? outline(lines, 2.3, live?.room && ![12, 18].includes(n) ? live.room.shape : undefined) : null; if (room) room.openings = openings(frames, room); live = { lines, room }; feed();
+  s.weak = linesIn(frames.at(-1)).filter((l) => l.kind === "ceil").length < gw * 0.28; const lines = linesOf(frames), n = frames.length, room = n > 7 ? outline(lines, 2.3, live?.room && ![12, 18].includes(n) ? live.room.shape : undefined) : null; if (room) room.openings = openings(frames, room); live = { lines, room }; feed();
 }
 
 /** AI가 찾은 선을 지금 카메라 화면의 제자리에 점으로 찍고, 아래에는 평면도를 키운다. */
 function paint(over, round) {
+  document.querySelector(".tray").style.visibility = round && !over ? "hidden" : ""; // 문을 바닥까지 볼 수 있게 치운다
   const c = $("marks"), g = c.getContext("2d"), d = Math.min(2, devicePixelRatio), w = c.clientWidth, h = c.clientHeight, v = $("video"); if (c.width !== Math.round(w * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
   const f = lens * Math.max(v.videoWidth, v.videoHeight) * Math.max(w / v.videoWidth, h / v.videoHeight), { right, up, ahead } = pose.axes, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   if (live?.room) wire(g, w, h, f, live); else for (const { kind, turn, reach, sure } of live?.lines ?? []) { const q = [Math.sin(turn), Math.cos(turn), (kind === "ceil" ? 1 : -1) / reach], z = dot(ahead, q); if (z <= 0.05) continue; const x = w / 2 + f * dot(right, q) / z, y = h / 2 - f * dot(up, q) / z; if (x < -9 || x > w + 9 || y < -9 || y > h + 9) continue; g.globalAlpha = Math.min(1, sure); g.fillStyle = kind === "ceil" ? "#ffd21f" : "#4ade80"; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill(); } g.globalAlpha = 1;
@@ -116,7 +117,7 @@ function show() {
   const long = `${(Math.max(...xs) - Math.min(...xs)).toFixed(1)}m × ${(Math.max(...ys) - Math.min(...ys)).toFixed(1)}m`, holes = room.openings.flatMap(({ name, from, to }) => { const i = Math.floor(((((from + to) / 2 + room.tilt) / (Math.PI * 2)) % 1 + 1) % 1 * BINS), w = room.walls.find((q) => q.bins.includes(i)); if (!w) return []; const [a, b] = [put(from, w), put(to, w)], ok = Math.hypot(a[0] - b[0], a[1] - b[1]); return ok > 0.3 && ok < 4 ? [{ name, a, b }] : []; });
   Object.assign(room, view3.build({ corners: room.corners, high, openings: holes, person: null, least: 5, label: `${(room.area / PY).toFixed(1)}평` })); room.high = high;
   $("size").textContent = `약 ${(room.area / PY).toFixed(1)}평`; const n = (name) => holes.filter((h) => h.name === name).length;
-  $("shape").textContent = `${room.area.toFixed(1)}㎡, ${room.shape.g1 ? `${long}, 비스듬한 벽이 있는 방` : room.corners.length > 4 ? `${long}에서 한쪽이 꺾인 방` : long}${n("창") ? `, 창 ${n("창")}` : ""}${n("문") ? `, 문 ${n("문")}` : ""}${room.known < 0.6 ? ". 벽이 잘 안 보인 곳이 많아 크게 틀릴 수 있어요" : ""}`;
+  $("shape").textContent = `${room.area.toFixed(1)}㎡, ${room.shape.g1 ? `${long}, 비스듬한 벽이 있는 방` : room.corners.length > 4 ? `${long}에서 한쪽이 꺾인 방` : long}${n("창") ? `, 창 ${n("창")}` : ""}${n("문") ? `, 문 ${n("문")}` : ""}${room.known < 0.6 ? ". 벽이 잘 안 보인 곳이 많아 크게 틀릴 수 있어요" : room.door ? "" : ". 문을 위아래로 다 못 봐서 크게 틀릴 수 있어요"}`;
   $("facts").textContent = `든 높이 ${held.toFixed(2)}m(${by}곳), 화각값 ${lens.toFixed(3)}, 벽에서 벗어난 정도 ${(room.off * 100).toFixed(0)}%, 맞은 점 ${(room.known * 100).toFixed(0)}%, 낮은 천장 ${room.walls.map((q) => q.k.toFixed(2)).join("/")}, 한 장 ${Math.round(spent.reduce((a, b) => a + b, 0) / spent.length)}ms, 찍은 장수 ${shots.length}`; near();
 }
 function near() {

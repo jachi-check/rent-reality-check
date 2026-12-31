@@ -1,5 +1,6 @@
 import type { PlaceNews, RoomCheck } from "./room.ts";
-import { ENOUGH, type Money, type Rank, type SizeRow } from "./size.ts";
+import type { Choice, Opening } from "./scan/outline.ts";
+import { ENOUGH, type Money, type Rank, shareHash, type Shared, type SizeRow } from "./size.ts";
 import type { Claim, House, Said, Verdict } from "./types.ts";
 import { MIN_CONTRACTS } from "./verdict.ts";
 
@@ -17,7 +18,7 @@ export const keep = (line: string) => line
   .replace(/([만천]) 원/g, "$1\u00a0원").replace(/([억만]) (?=\d)/g, "$1\u00a0").replace(/%(?=[가-힣])/g, "%\u2060").replace(/(?<=\d)㎡/g, "\u2060㎡").replace(/㎡(?=[가-힣])/g, "㎡\u2060").replace(/(?<=단독|연립)·(?=다)/g, "\u2060·\u2060")
   .replace(/(?<![가-힣])(월|약|연|답|월세|보증금|순자산) (?=\d)/g, "$1\u00a0")
   .replace(/(?<![가-힣])(가운데|새|한|넣어|몇|혼자|보여) (?=값|월세|달|%|사는|줘요)/g, "$1\u00a0")
-  .replace(/더 (?=넓|좁|오래|새)/g, "더\u00a0").replace(/(\d[건개]) 중 (?=\d)/g, "$1\u00a0중\u00a0").replace(/원\(연 (?=\d)/g, "원\u2060(연\u00a0").replace(/구 (?=\d+개)/g, "구\u00a0").replace(/못 (?=미)/g, "못\u00a0").replace(/AI (?=답은)/g, "AI\u00a0").replace(/일 (?=주[에)])/g, "일\u00a0");
+  .replace(/더 (?=넓|좁|오래|새)/g, "더\u00a0").replace(/(\d평) (?=넓)/g, "$1\u00a0").replace(/(\d[건개]) 중 (?=\d)/g, "$1\u00a0중\u00a0").replace(/원\(연 (?=\d)/g, "원\u2060(연\u00a0").replace(/구 (?=\d+개)/g, "구\u00a0").replace(/못 (?=미)/g, "못\u00a0").replace(/AI (?=답은)/g, "AI\u00a0").replace(/일 (?=주[에)])/g, "일\u00a0");
 
 /** 모두가 아니면 100.0%로, 하나라도 있으면 0.0%로 쓰지 않는다. */
 export const percent = (share: number) => `${(share === 0 || share === 1 ? share * 100 : Math.min(99.9, Math.max(0.1, share * 100))).toFixed(1)}%`;
@@ -72,7 +73,7 @@ export function widerLine(here: SizeRow, other: Other | null): string {
   if (!here.room || !other) return `${josa(shortName(here.name), "은", "는")} 이 월세로 신고된 계약이 적어요`;
   const name = `${shortName(here.name)} 방`, label = other.mine ? other.label : `${other.label} 방`, wider = widerBy(here.room.area, other.area), start = other.mine ? "" : "같은 돈이면 ", who = other.mine ? `${josa(name, "이", "가")} ` : "";
   if (wider === 0) return `${josa(name, "과", "와")} ${josa(label, "은", "는")} 크기가 같아요`;
-  return wider > 0 ? `${start}${josa(label, "이", "가")} ${wider}평 넓어요` : `${start}${who}${label}보다 ${-wider}평 넓어요`;
+  return wider > 0 ? `${start}${josa(label, "이", "가")} ${other.mine ? `${name}보다 ` : ""}${wider}평 넓어요` : `${start}${who}${label}보다 ${-wider}평 넓어요`;
 }
 /** 평수 옆에 두는 조건. 무엇을 몇 건 세었고 어디까지 들어간 넓이인지 */
 export function basisLine({ house, deposit, rent }: Money, { name, n, room }: SizeRow): string {
@@ -94,12 +95,6 @@ export function sizeLine(here: SizeRow, there: SizeRow, than = false): string {
 }
 
 export const metres = (v: number) => `${v.toFixed(1)}m`;
-/** 그린 방의 한 변이 다른 방보다 얼마나 긴지 */
-export function depthLine(name: string, side: number, than: string, thanSide: number): string {
-  const more = side - thanSide;
-  if (Math.abs(more) < 0.15) return `${name} 방은 ${than}이랑 한 변이 비슷해요`;
-  return `${name} 방은 ${than}보다 한 변이 ${metres(Math.abs(more))} ${more > 0 ? "길어요" : "짧아요"}`;
-}
 
 /** AI가 "가장 높다"고 했으면 높은 순서로, "가장 낮다"고 했으면 낮은 순서로 센다. */
 export function rankLabel(said: Said, { rank, of }: { rank: number; of: number }): string {
@@ -173,7 +168,8 @@ export const ROOM_WORDS = {
   letters: { name: (_name: string) => 29, size: 95 },
   title: ["AI가 추천한 동네,", "방은 이만해요"],
   lead: "동네를 누르거나 월세를 밀어 보세요. 서울에 신고된 계약만큼 벽이 움직여요.",
-  picture: (name: string, size: string, other: string | null) => `${name} 방 ${size}${other ? `, 겹쳐 그은 ${other}` : ""}`,
+  /** inside면 other가 이 방 안에 칠해진다 */
+  picture: (name: string, size: string, other: string | null, inside: boolean) => `${name} 방 ${size}${other ? `, ${inside ? "그 안에 칠한" : "겹쳐 그은"} ${other}` : ""}`,
   unknown: "아직 몰라요", places: "동네", rent: "월세",
   tick: (rent: number) => String(rent), tickUnit: "만 원",
   shape: "모양은 계약에 없어서 네모로 그렸어요.",
@@ -184,6 +180,74 @@ export const ROOM_WORDS = {
   },
 };
 export type RoomWords = typeof ROOM_WORDS;
+
+/** 방 찍기(ScanRoom.tsx)에 나오는 말과 돌아갈 주소. 영어 화면은 같은 꼴의 말을 건넨다. */
+export const SCAN_WORDS = {
+  keep, name: shortName, size: pyeong, metres, basis: basisLine,
+  /** 고른 동네와 내 방(㎡)을 견준 한 줄 */
+  wider: (at: SizeRow, area: number | null) => widerLine(at, area === null ? null : { label: "내\u00a0방", area, mine: true }),
+  /** 첫 화면의 주소. link는 거기에 동네와 돈을 실은 것이고, linkName은 그 주소에 적히는 동네 이름이다. */
+  home: "/", linkName: (name: string) => name, link: (shared: Shared) => `/${shareHash(shared)}`,
+
+  title: ["한 바퀴 돌면", "내 방 평면도"],
+  lead: "방 가운데 서서 휴대폰을 세워 들고 천천히 도세요. AI가 벽과 천장, 창과 문을 찾아 평면도를 그려요.",
+  sample: "한쪽이 꺾인 방 가운데에서 오른쪽으로 한 바퀴 도는 그림",
+  open: "방 찍기", opening: "카메라를 켜고 있어요", again: "다시 찍기", quit: "재지 않고 돌아가기", typeIn: "방 넓이를 알면 직접 넣기",
+  privacy: "카메라 화면은 휴대폰 안에서만 읽고 밖으로 보내지 않아요. 처음 한 번 AI 모델 35MB를 받으니 와이파이에서 해 주세요.",
+  see: "예시 방으로 보기",
+  seeing: "컴퓨터로 그린 방을 AI가 보고 평면도를 그려요. 처음 한 번 AI\u00a0모델\u00a035MB를 받아요.",
+  qr: { src: "/qr.svg", alt: "이 화면을 휴대폰으로 여는 QR 코드", say: "내 방은 휴대폰으로 찍어요. 카메라로 비추면 이 화면이 휴대폰에서 열려요." },
+
+  lost: ["벽을 충분히 찾지 못했어요", "천장과 벽이 만나는 선이 화면 위쪽에 보이게 휴대폰을 세워 들고, 불을 켠 채 한 바퀴 다시 돌아 주세요."],
+  notYet: "아직 찍을 수 없어요", never: "이 기기에서는 찍을 수 없어요",
+  /** 찍지 못한 까닭 */
+  troubles: {
+    denied: "카메라를 허용하지 않아서 찍을 수 없어요. 브라우저 설정에서 허용해 주세요.",
+    noCamera: "카메라를 켜지 못했어요. 컴퓨터라면 휴대폰으로, 카카오톡 안이라면 크롬이나 삼성 인터넷으로 열어 주세요.",
+    tiltDenied: "움직임 센서를 허용해야 도는 방향을 알 수 있어요. 브라우저를 완전히 닫았다가 열어서 허용해 주세요.",
+    download: "AI 모델을 받지 못했어요. 인터넷 연결을 확인하고 다시 찍어 주세요.",
+    sample: "예시 방 영상을 틀지 못했어요. 인터넷 연결을 확인하고, 절전 모드면 끄고 다시 눌러 주세요.",
+    noTilt: "이 기기는 움직임 센서를 알려 주지 않아서 찍을 수 없어요. 휴대폰으로 열어 주세요.",
+    run: "이 브라우저에서는 AI 모델을 돌리지 못해요. 크롬이나 사파리 새 버전으로 열어 주세요.",
+  },
+
+  live: "방 찍는 중", stop: "그만 찍기", drawn: "컴퓨터로 그린 예시 방이에요. 따라 돌지 않아도 돼요.",
+  loading: "AI 받는 중", early: "먼저 돌아도 괜찮아요", drawing: "평면도 그리는 중", seen: "둘러본 곳", walls: (n: number) => `찾은 벽 ${n}개`, looking: "벽 찾는 중",
+  /** 카메라 화면 위에 그리는 이름표 */
+  wall: (long: number) => `벽 ${metres(long)}`, hole: (name: Opening["name"]): string => name,
+  /** 도는 동안의 안내. 언제 무엇을 말할지는 scan/guide.ts가 고른다. */
+  guide: {
+    start: "제자리에서 천천히 도세요", keep: "그대로 천천히 도세요", slower: "조금만 천천히 도세요",
+    lift: "조금 위로 들어 주세요", good: "좋아요, 그대로 도세요", lower: "조금 아래로 숙여 주세요", upright: "조금 세워 주세요",
+    right: "오른쪽을 더 비춰 주세요", left: "왼쪽을 더 비춰 주세요", door: "문을 천장부터 바닥까지 비춰 주세요", over: "다 봤어요, 멈춰도 돼요",
+  },
+
+  about: (size: string) => `약 ${size}`, mine: "내 방",
+  /** 바닥에 눕힌 글자의 크기(cm) */
+  letters: { mine: 29, size: 95 },
+  /** 큰 글씨의 크기를 다른 단위로 적은 것 */
+  exact: (area: number) => `${area.toFixed(1)}㎡`,
+  slanted: "비스듬한 벽이 있는 방", bent: "한쪽이 꺾인 방", nook: "통로나 움푹한 곳이 있는 방", holes: (name: Opening["name"], n: number) => `${name}\u00a0${n}개`,
+  unseen: "벽이 잘 안 보인 곳이 많아서 크게\u00a0틀릴\u00a0수\u00a0있어요.", noDoor: "문을 위아래로 다 못 봐서 크게\u00a0틀릴\u00a0수\u00a0있어요.",
+  picture: (walls: number, size: string, other: { name: string; size: string } | null) => `위에서 비스듬히 내려다본 내 방. 벽 ${walls}개, 약 ${size}${other ? `, 겹쳐 그은 ${other.name} 방 ${other.size}` : ""}`,
+  pick: "동네를 누르면 그 동네 방과 견줘 줘요", failed: "신고된 계약을 받지 못했어요", waiting: "신고된 계약을 찾고 있어요",
+  places: "겹쳐 볼 동네", ceiling: "천장 높이", high: (metres: string) => `${metres}m`,
+  shapes: { 네모: "모양이 달라요? 네모난 방으로 보기", 꺾임: "모양이 달라요? 꺾인 방으로 보기" } satisfies Record<Choice, string>,
+  /** high는 어림에 쓴 천장 높이(m) */
+  rough: (_high: string) => "화장실처럼 따로 막힌 곳은 빼고 어림한 크기라, 같은 방도 다시 재면 한두 평 달라져요. 천장이 이 높이라고 봤으니, 다르면 밀어서 맞춰 주세요.",
+  compare: "월세 바꿔 가며 비교하기",
+
+  /** 예시 방을 찍을 때 위의 말 대신 쓰는 말 */
+  example: {
+    opening: "예시 방을 여는 중이에요", early: "다 받으면 영상이 시작돼요", again: "다시 보기", notYet: "예시 방을 열지 못했어요", never: "여기서는 볼 수 없어요",
+    lost: ["벽을 충분히 찾지 못했어요", "다시 보기를 누르면 AI가 예시 방을 처음부터 다시 찾아요."],
+    about: (size: string) => `예시 방은 약\u00a0${size}`, mine: "예시 방", letters: { mine: 29, size: 95 },
+    wider: (at: SizeRow, area: number | null) => widerLine(at, area === null ? null : { label: "예시\u00a0방", area, mine: true }),
+    picture: (walls: number, size: string, other: { name: string; size: string } | null) => `위에서 비스듬히 내려다본 예시 방. 벽 ${walls}개, 약 ${size}${other ? `, 겹쳐 그은 ${other.name} 방 ${other.size}` : ""}`,
+    rough: (_high: string) => "컴퓨터로 12.8㎡가 되게 그린 방이에요. AI는 그 숫자를 모르고 영상만 보고 쟀어요. 천장이 이 높이라고 보고 어림한 넓이예요.",
+  },
+};
+export type ScanWords = typeof SCAN_WORDS;
 
 /** 주소에 적힌 동네 이름. 깨진 주소면 null */
 export function nameIn(param: string): string | null {

@@ -1,18 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { basisLineEn, contractCount, HOUSE_EN, keepEn, leadEn, linkName, money as wonEn, rankLineEn, ROOM_WORDS_EN, roomSentence, share, shortEn, sizeLineEn, weekEn, widerLineEn } from "../lib/en.ts";
+import { basisLineEn, contractCount, HOUSE_EN, keepEn, leadEn, linkEn, linkName, money as wonEn, rankLineEn, ROOM_WORDS_EN, roomSentence, share, shortEn, sizeLineEn, weekEn, widerLineEn } from "../lib/en.ts";
+import { recall, remember } from "../lib/last.ts";
 import { SMALL_COMPANY_CUT, YOUTH_LOAN_2027, YOUTH_LOAN_SOURCE, YOUTH_RATES } from "../lib/loan-facts.ts";
 import { LONGEST } from "../lib/model-room.ts";
 import { checkRoom, type RoomCheck } from "../lib/room.ts";
-import { ENOUGH, isDong, rankOf, readShared, RENTS, rivalOf, sizeOf, START_MONEY, type Money, type Sized, type SizeRow } from "../lib/size.ts";
+import { ENOUGH, isDong, rankOf, readShared, RENTS, rivalOf, sizeOf, START_MONEY, type Mine, type Money, type Sized, type SizeRow } from "../lib/size.ts";
 import { tradeoff, tradeoffLines } from "../lib/tradeoff.ts";
 import type { House, Place } from "../lib/types.ts";
 import { contractsFor, convertedRent, histogram, wolse } from "../lib/verdict.ts";
 import type { Other } from "../lib/words.ts";
 import { Building } from "./Building.tsx";
 import { FirstRoom } from "./FirstRoom.tsx";
-import { LayRoomEn } from "./LayRoomEn.tsx";
 import { digitsOf, RoomSentenceEn, WonInput, type Paid } from "./RoomSizeEn.tsx";
 import { Tape, type Mark } from "./Tape.tsx";
 import { useBook } from "./useBook.ts";
@@ -33,6 +33,7 @@ const textOf = (man: number) => String(Math.round(man * 10_000));
 const textsOf = ({ deposit, rent }: Money): Record<Paid, string> => ({ deposit: textOf(deposit), rent: textOf(rent) });
 const same = (a: Money, b: Money) => a.house === b.house && a.deposit === b.deposit && a.rent === b.rent;
 const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+const LAST = "jachi-last-en";
 const TAPE_NOTE = "70 on the tape is ₩700,000 a month, and the last bar holds everything from ₩1,200,000 up.";
 
 /** 영어 첫 화면. 순서와 셈은 한국어 첫 화면(RoomCheck.tsx)과 같다. children은 월세 줄자와 보증금 셈 사이에 들어간다. */
@@ -68,43 +69,66 @@ export function RoomCheckEn({ places, shown, picks, week, weeks, answers, collec
   const [{ money, own }, setPaid] = useState<{ money: Money; own: Money | null }>({ money: start.money, own: null });
   const [text, setText] = useState<Record<Paid, string>>(textsOf(start.money));
   const [area, setArea] = useState("");
-  /** 휴대폰으로 잰 넓이. 칸의 숫자가 이것이면 본 방이 아니라 내 방이다. */
-  const [myRoom, setMyRoom] = useState<number | null>(null);
+  /** /en/scan에서 잰 방. 칸의 숫자가 이 넓이면 본 방이 아니라 내 방이다. */
+  const [myRoom, setMyRoom] = useState<Mine | null>(null);
   const { file, load } = useBook();
+  /** 주소로 받은 방을 다 읽었는지, 읽은 주소의 # 뒤 */
+  const [ready, setReady] = useState(false);
+  const opened = useRef("");
 
   // 들어올 때 한 번만 본다
   useEffect(() => {
     // 열려 있는 탭에 받은 주소를 붙여 넣으면 화면을 새로 열지 않고 # 뒤만 바뀐다
-    const opened = location.hash;
-    const follow = () => { if (location.hash !== opened && readShared(location.hash)) location.reload(); };
+    opened.current = location.hash;
+    const follow = () => { if (location.hash !== opened.current && readShared(location.hash)) location.reload(); };
     addEventListener("hashchange", follow);
-    const shared = readShared(opened);
-    const [asked, other] = [shared?.here, shared?.there].map((name) => places.find((p) => linkName(p.name) === name));
+    const placeOf = (name?: string) => places.find((p) => linkName(p.name) === name);
+    const sent = readShared(opened.current), last = recall(LAST), typed = restored();
+    // 주소에 적힌 방, 이 화면에서 바꾼 값, 이 탭에서 재던 방의 차례로 본다
+    const shared = placeOf(sent?.here) ? sent : typed.changed ? null : last, [asked, other] = [placeOf(shared?.here), placeOf(shared?.there)];
     if (shared && asked) {
       setHere(asked);
       pay({ house: shared.house, deposit: shared.deposit, rent: shared.rent });
       setText(textsOf(shared));
       setPicked(other && other !== asked && dongs.includes(other.name) ? other.name : null);
-    } else restore();
+    } else restore(typed);
+    const mine = (shared ?? last)?.mine;
+    setMyRoom(mine ?? null);
+    setArea((shared !== sent && typed.area) || String(mine?.area ?? ""));
+    setReady(true);
     return () => removeEventListener("hashchange", follow);
   }, []);
   /** 화면이 준비되기 전에 바꾼 값과, 뒤로 가기로 브라우저가 되살린 값을 이어받는다. */
-  function restore() {
+  function restored() {
     const typed = (id: string) => (document.getElementById(id) as HTMLInputElement | HTMLSelectElement).value;
-    const next = { deposit: digitsOf(typed("room-deposit")), rent: digitsOf(typed("room-rent")) };
-    if (typed("room-place") !== start.here) moveTo(byName.get(typed("room-place"))!);
-    if (typed("room-house") !== start.money.house || next.deposit !== text.deposit || next.rent !== text.rent) {
-      pay({ house: typed("room-house") as House });
-      write("deposit", next.deposit);
-      write("rent", next.rent);
+    const at = typed("room-place"), house = typed("room-house") as House, deposit = digitsOf(typed("room-deposit")), rent = digitsOf(typed("room-rent"));
+    const paid = house !== start.money.house || deposit !== text.deposit || rent !== text.rent;
+    return { at, there: typed("room-there"), house, deposit, rent, area: typed("room-area"), paid, changed: paid || at !== start.here };
+  }
+  function restore(typed: ReturnType<typeof restored>) {
+    if (typed.at !== start.here) moveTo(byName.get(typed.at)!);
+    if (typed.paid) {
+      pay({ house: typed.house });
+      write("deposit", typed.deposit);
+      write("rent", typed.rent);
     }
-    if (![there.name, typed("room-place")].includes(typed("room-there"))) compare(typed("room-there"));
-    setArea(typed("room-area"));
+    if (![there.name, typed.at].includes(typed.there)) compare(typed.there);
   }
 
   const atStart = same(money, start.money);
   const heard = Number(area) > 0 ? Number(area) : null;
-  const isMine = heard !== null && heard === myRoom;
+  const scanned = heard !== null && heard === myRoom?.area ? myRoom : null;
+  const doubt = scanned?.doubt ? "Some walls or the door weren’t in full view, so your room’s size could be far off." : "";
+  // AI가 말한 월세로 재는 동안에도 직접 넣은 돈을 들고 간다. 견줄 동네를 고르지 않았으면 동네 이름 자리에 "-"를 적는다
+  const paid = own ?? money, carried = linkEn({ ...paid, here: here.name, there: picked ?? "-", ...(scanned && { mine: scanned }) }, ""), toScan = `/en/scan${carried}`;
+  useEffect(() => {
+    if (!ready) return;
+    remember(LAST, same(paid, start.money) && here.name === start.here && picked === start.there && !scanned ? "" : carried);
+    // 주소에 방이 적혀 있으면 지금 재는 방으로 고쳐 둔다. 두면 새로 고칠 때 앞의 방으로 돌아간다
+    if (!readShared(location.hash)) return;
+    history.replaceState(null, "", carried);
+    opened.current = location.hash;
+  }, [ready, carried]);
   const needsBook = !atStart || here.name !== start.here || heard !== null;
   useEffect(() => {
     if (needsBook) void load();
@@ -126,7 +150,7 @@ export function RoomCheckEn({ places, shown, picks, week, weeks, answers, collec
   const waiting = !rowOf(here.name) || !found;
   const spot = (name: string) => ({ n: 0, room: null, ...rowOf(name), name, said: byName.get(name)!.said });
   const mine = spot(here.name), there = spot(found?.name ?? picked ?? cast.find((name) => name !== here.name)!);
-  const other: Other | null = heard !== null ? { label: isMine ? "Your room" : "The room you saw", area: heard, mine: true } : there.room && { label: shortEn(there.name), area: there.room.area, mine: false };
+  const other: Other | null = heard !== null ? { label: scanned ? "Your room" : "The room you saw", area: heard, mine: true } : there.room && { label: shortEn(there.name), area: there.room.area, mine: false };
 
   // 재는 동안에는 앞서 잰 그림을 남긴다
   const now = { rows, mine, other, basis: basisLineEn(money, mine) }, drawing = useRef(now);
@@ -202,16 +226,10 @@ export function RoomCheckEn({ places, shown, picks, week, weeks, answers, collec
   ].filter(Boolean).join(" ");
   const heading = claim ? `An AI named ${claim.said} for ${shortEn(claim.place)}` : check?.kind === "share" ? `${share(check.share)} of contracts in ${a} are cheaper than this rent` : check ? `Too few contracts in ${a} to give a share` : "Is this rent high?";
 
-  /** 잰 넓이를 칸에 넣고, 내 방이 든 그림으로 간다. */
-  function hear(mine: number) {
-    setArea(String(mine));
-    setMyRoom(mine);
-    document.getElementById("room")!.scrollIntoView();
-  }
   const wider = check?.kind === "share" ? check.size : null;
   const areaLine = heard === null ? null
     : heard > areaMax ? keepEn(`The contracts only cover rooms up to ${areaMax} m², so this one was not compared.${heard > LONGEST ** 2 ? ` The drawing also stops at ${LONGEST} m a side.` : ""}`)
-    : wider ? keepEn(`${wider.wider === 0 ? "None" : wider.wider === wider.n ? "All" : wider.wider.toLocaleString("en-US")} of the ${wider.n.toLocaleString("en-US")} rooms rented in ${a} for the same money are larger than ${isMine ? "yours" : "the one you saw"}.`)
+    : wider ? keepEn(`${wider.wider === 0 ? "None" : wider.wider === wider.n ? "All" : wider.wider.toLocaleString("en-US")} of the ${wider.n.toLocaleString("en-US")} rooms rented in ${a} for the same money are larger than ${scanned ? "yours" : "the one you saw"}.`)
     : !contracts ? "The count appears once the contracts load."
     : keepEn(`${a} has too few reported contracts for this money, so this was not compared.`);
 
@@ -222,10 +240,11 @@ export function RoomCheckEn({ places, shown, picks, week, weeks, answers, collec
 
   return (
     <>
-      <FirstRoom words={ROOM_WORDS_EN} dongs={drawn.rows} here={drawn.mine} other={drawn.other} rent={money.rent} basis={drawn.basis} line={line} most={Math.max(...shown.flatMap(({ by }) => by.map(({ room }) => room?.area ?? 0)))}
+      <FirstRoom words={ROOM_WORDS_EN} dongs={drawn.rows} here={drawn.mine} other={drawn.other} rent={money.rent} basis={`${drawn.basis}${scanned ? " Your room’s size is an estimate without closed-off spaces like the bathroom." : ""}`} line={line} doubt={doubt && <>{doubt} <a href={toScan}>Measure again</a></>} most={Math.max(...shown.flatMap(({ by }) => by.map(({ room }) => room?.area ?? 0)))}
         onPlace={(name) => moveTo(byName.get(name)!)} onRent={slide}
         source={<><p><a href="#mine">Change the deposit or house type</a></p><p>{`These ${shown.length} neighborhoods come from ${answers} AI answers. Each has enough reported contracts to measure.`}</p>{askedFor}</>}>
-        <LayRoomEn again={isMine} money={money} here={mine} there={there} onArea={hear} />
+        {/* /en/scan에만 붙는 헤더가 있어서 Link가 아니라 문서를 새로 받는다 */}
+        <a className="pick main" href={toScan}>{scanned ? "Measure my room again" : "Compare with the room I’m in"}</a>
         <p>{areaLine ?? "Measure it with your phone’s camera."}</p>
       </FirstRoom>
       <Building words={ROOM_WORDS_EN} dongs={drawn.rows} wide={wide} here={drawn.mine} line={line} basis={drawn.basis} rent={money.rent} onPlace={(name) => moveTo(byName.get(name)!)} onRent={slide} source={askedFor} />
@@ -240,7 +259,7 @@ export function RoomCheckEn({ places, shown, picks, week, weeks, answers, collec
           <div className="field heard">
             <label htmlFor="room-area">Size of a room you saw (m²)</label>
             <input id="room-area" type="number" placeholder="e.g. 20" inputMode="decimal" min={1} max={areaMax} step="any" value={area} onChange={(e) => setArea(e.target.value)} />
-            <p role="status">{areaLine ?? "Type a size and its outline goes over the room at the top."}</p>
+            <p role="status">{areaLine ?? "Type a size and its outline goes over the room at the top."}{doubt && ` ${doubt}`}</p>
           </div>
         </div>
         <div className="tune-result">

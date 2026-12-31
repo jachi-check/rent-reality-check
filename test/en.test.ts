@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { areaLineEn, basisLineEn, depthLineEn, feetEn, keepEn, linkEn, linkName, overMineEn, rankLineEn, ROOM_WORDS_EN, widerLineEn } from "../lib/en.ts";
+import { areaLineEn, basisLineEn, keepEn, linkEn, linkName, rankLineEn, ROOM_WORDS_EN, SCAN_WORDS_EN, widerLineEn } from "../lib/en.ts";
 import { readShared, RENTS, type SizeRow } from "../lib/size.ts";
 
 test("순위는 가까운 쪽 끝에서 세고, 1등이면 숫자를 쓰지 않는다", () => {
@@ -11,24 +11,8 @@ test("순위는 가까운 쪽 끝에서 세고, 1등이면 숫자를 쓰지 않�
     assert.match(rankLineEn("A-dong", { narrow: n, wide: 40, of: 50 }, false), new RegExp(` ${nth} smallest `));
 });
 
-test("한 변의 차이는 0.1m까지 말하고, 0.15m보다 덜 다르면 비슷하다고 한다", () => {
-  assert.equal(depthLineEn("Bongcheon-dong", 4.36, "yours", 3.6), "The Bongcheon-dong room is 0.8 m longer than yours");
-  assert.equal(depthLineEn("Bongcheon-dong", 4.36, "the Myeonmok-dong room", 5.2), "The Bongcheon-dong room is 0.8 m shorter than the Myeonmok-dong room");
-  for (const mine of [4.3, 4.5]) assert.equal(depthLineEn("Bongcheon-dong", 4.36, "yours", mine), "The Bongcheon-dong room is about as long as yours");
-});
-
-test("겹쳐 본 방의 차이는 화면에 적힌 두 크기의 차와 같고, 1 m²도 안 다르면 비슷하다고 한다", () => {
-  assert.equal(overMineEn("Bongcheon-dong", 19, 11), "The Bongcheon-dong room is 8 m² (87 sq ft) larger");
-  assert.equal(overMineEn("Bongcheon-dong", 18.4, 21), "The Bongcheon-dong room is 2.6 m² (28 sq ft) smaller");
-  for (const mine of [18.1, 19.9]) assert.equal(overMineEn("Bongcheon-dong", 19, mine), "The Bongcheon-dong room is about the same size as yours");
-});
-
-test("미터 옆의 피트는 12인치가 되면 1피트로 올린다", () => {
-  assert.deepEqual([2.3, 3.6, 1.82, 1.83].map(feetEn), ["7 ft 7 in", "11 ft 10 in", "6 ft 0 in", "6 ft 0 in"]);
-});
-
-test("숫자와 단위는 줄 끝에서 갈라지지 않고, 문장의 in은 묶지 않는다", () => {
-  assert.equal(keepEn("10 m² (108 sq ft), 3.6 m or 11 ft 10 in, 117 in Nowon-gu"), "10\u00a0m²\u00a0(108\u00a0sq\u00a0ft), 3.6\u00a0m or 11\u00a0ft\u00a010\u00a0in, 117 in Nowon-\u2060gu");
+test("숫자와 단위는 줄 끝에서 갈라지지 않는다", () => {
+  assert.equal(keepEn("10 m² (108 sq ft), 3.6 m, 117 in Nowon-gu"), "10\u00a0m²\u00a0(108\u00a0sq\u00a0ft), 3.6\u00a0m, 117 in Nowon-\u2060gu");
 });
 
 test("월세를 말한 답은 구나 동의 금액을 적은 답만, 같은 답은 한 번만 센다", () => {
@@ -43,6 +27,17 @@ test("영어 화면에서 보낸 주소를 열면 같은 돈과 같은 두 동�
   const link = new URL(linkEn(sent), "https://example.com");
   assert.equal(link.pathname, "/en");
   assert.deepEqual(readShared(link.hash), { ...sent, here: linkName(sent.here), there: linkName(sent.there) });
+});
+test("잰 넓이는 /en/scan에 들고 갔다 와도 그대로다", () => {
+  const sent = { house: "단독다가구", deposit: 1000, rent: 50, here: "Bongcheon-dong, Gwanak-gu", there: "-", mine: { area: 15.8, doubt: true } } as const;
+  const went = new URL(linkEn(sent, "/en/scan"), "https://example.com"), back = new URL(SCAN_WORDS_EN.link(readShared(went.hash)!), went);
+  assert.deepEqual([went.pathname, back.pathname], ["/en/scan", "/en"]);
+  assert.deepEqual(readShared(back.hash), { ...sent, here: linkName(sent.here) });
+});
+test("찍은 방의 창과 문은 수에 맞게 적고, 어림한 천장 높이를 늘 말한다", () => {
+  assert.deepEqual([SCAN_WORDS_EN.holes("창", 2), SCAN_WORDS_EN.holes("문", 1), SCAN_WORDS_EN.hole("문")], ["2\u00a0windows", "1\u00a0door", "door"]);
+  assert.match(SCAN_WORDS_EN.rough("2.3"), /takes the ceiling as 2\.3 m high/);
+  assert.match(SCAN_WORDS_EN.example.rough("2.3"), /drawn on a computer to be 12\.8 m² \(138 sq ft\)\..* takes the ceiling as 2\.3 m high/);
 });
 
 const row = (name: string, area: number | null, n = 81): SizeRow => ({ name, n, room: area === null ? null : { area, built: 2001 } });

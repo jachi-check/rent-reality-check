@@ -33,10 +33,10 @@ export function RoomSentence({ text, onText, money, onHouse, names, others, here
   );
 }
 
-export type Sent = { src: string; text: string; copied: boolean };
+type Sent = { src: string; text: string; copied: boolean };
 
 /** 그림을 기기의 공유 창으로 보낸다. 공유 창이 없으면 글을 복사하고, 화면에 보여 줄 그림을 돌려준다. */
-export async function sendPicture(blob: Blob, name: string, text: string): Promise<Sent | null> {
+async function sendPicture(blob: Blob, name: string, text: string): Promise<Sent | null> {
   const file = new File([blob], name, { type: "image/png" });
   if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
     try {
@@ -51,7 +51,7 @@ export async function sendPicture(blob: Blob, name: string, text: string): Promi
   const copied = await (navigator.clipboard?.writeText(text).then(() => true, () => false) ?? false);
   return { src: URL.createObjectURL(blob), text, copied };
 }
-export const SentPicture = ({ sent, alt, height }: { sent: Sent; alt: string; height?: number }) => <>
+const SentPicture = ({ sent, alt, height }: { sent: Sent; alt: string; height?: number }) => <>
   <p>{sent.copied ? "글과 주소를 복사했어요." : "아래 글을 길게 눌러 복사하세요."} 그림은 길게 누르거나 마우스 오른쪽 단추로 저장하세요. 주소에는 보증금과 월세가 들어 있어요.</p>
   {!sent.copied && <textarea className="message" readOnly aria-label="보낼 글" rows={4} value={sent.text} onFocus={(e) => e.target.select()} />}
   <img src={sent.src} alt={alt} width={240} height={height} />

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { DONGS } from "../data/places.ts";
 import { checkRoomFor, compareAiRent, compareRoomSize, depositTradeoff } from "../lib/agent.ts";
 import { leadEn, metresEn, openingEn, sizeLineEn } from "../lib/en.ts";
-import { CEILING } from "../lib/lay.ts";
+import { CEILING } from "../lib/scan/pose.ts";
 import { resolvePlace } from "../lib/places.ts";
 import { englishPlace, englishWord, placeFrom } from "../lib/romanize.ts";
 import { newestTold, opening, startSizes, type SizeRow } from "../lib/size.ts";
@@ -95,8 +95,8 @@ test("영어로 적은 동 이름을 다시 읽으면 같은 곳이다", () => {
 });
 
 test("도우미 지시문이 말하는 단추 이름과 천장 높이는 화면과 같다", () => {
-  const [hocon, network, words] = ["public/rent_reality_check.hocon", "public/rent_reality_check.network.json", "components/LayRoomEn.tsx"].map((f) => readFileSync(f, "utf8"));
-  const button = /open: "([^"]+)"/.exec(words!)![1]!;
+  const [hocon, network, screen] = ["public/rent_reality_check.hocon", "public/rent_reality_check.network.json", "components/RoomCheckEn.tsx"].map((f) => readFileSync(f, "utf8"));
+  const button = /"(Compare with [^"]+)"/.exec(screen!)![1]!;
   for (const text of [hocon!, network!]) {
     assert.ok(text.includes(button), button);
     assert.ok(text.includes(`counts the ceiling as ${metresEn(CEILING)} high`));

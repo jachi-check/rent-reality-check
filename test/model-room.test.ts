@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cornerOf, drawRoom, eyeFrom, frameOf, LONGEST, sideOf, START_TURN } from "../lib/model-room.ts";
+import { cornerOf, drawRoom, eyeFrom, floorText, frameOf, LONGEST, sideOf, START_TURN } from "../lib/model-room.ts";
 
 const spots = (d: string) => d.slice(1, -1).split("L").map((p) => p.split(" ").map(Number) as [number, number]);
 
@@ -37,6 +37,15 @@ test("넓은 견줄 방은 이 방의 뒤에, 좁은 견줄 방은 이 방 안�
   assert.equal(drawRoom(eye, 5, 4).behind, null);
   assert.ok(drawRoom(eye, 5, 4).inside.length > 0);
   assert.equal(drawRoom(eye, 5, null).inside.length, 0);
+});
+
+test("겹친 바닥은 작은 쪽 방의 바닥이고, 아주 작은 방에서도 글자가 뒤집히지 않는다", () => {
+  const eye = eyeFrom(START_TURN, 5.5);
+  assert.equal(drawRoom(eye, 5, 4).shared, drawRoom(eye, 4, null).ground);
+  assert.equal(drawRoom(eye, 4, 5).shared, drawRoom(eye, 4, null).ground);
+  const wide = (other: number) => Number(floorText(eye, 5, other).match(/-?[\d.]+/)![0]);
+  for (const other of [1, 1.4, 2.2]) assert.ok(wide(other) > 0.3, `${other}m`);
+  assert.ok(wide(4) > wide(2.2));
 });
 
 test("가장 넓은 방의 모든 점이 그림 틀 안에 들어온다", () => {

@@ -1,5 +1,6 @@
 /* 영어 화면. 색과 글꼴은 site.css의 것을 쓴다. */
 .en { overflow-wrap: break-word; }
+.top[lang="en"] nav a { min-width: 44px; text-align: right; }
 /* 첫 화면. 영어 제목과 결과 문장이 길어 글자와 방을 조금 줄여 월세 막대까지 한 화면에 들어오게 한다. */
 .en .first h1 { font-size: clamp(30px, 10vw, 48px); }
 .en .stage { height: clamp(240px, 100svh - 480px, min(440px, 88vw)); margin-top: 30px; }
@@ -48,6 +49,10 @@
   .en .first-say p { max-width: min(23em, 34vw); margin-top: 16px; }
   .en .stage { height: auto; margin-top: 0; }
   .en .line { font-size: 24px; }
+  /* 문장이 길어도 월세 눈금까지 900px 높이에 들어오게 사이를 줄인다 */
+  .en .first-act, .en .first .line { margin-top: 16px; }
+  .en .dongs { margin-top: 4px; }
+  .en .first .basis { margin-top: 10px; }
   .en .dongs { width: min(500px, 36vw); gap: 0 20px; }
   .en .dongs button { min-height: 44px; font-size: 20px; }
   .en .first .basis { max-width: min(500px, 36vw); }
@@ -63,13 +68,20 @@
   .en .say .kind { height: 44px; font-size: 22px; }
 }
 
-/* 방 재기. 로마자 이름이 길어 휴대폰에서는 글자를 줄이고, 동네 단추는 닫기 단추와 겹치지 않게 줄어들 수 있게 한다. */
-.en .lay-pad .rest::before { content: "3-5."; }
-@media (max-width: 700px) {
-  .en .lay-pad h2, .en .lay-say { font-size: 24px; }
-  .en .lay-top > div .pick { min-width: 0; font-size: 16px; }
-  .en .lay-row .pick { padding-inline: 8px; }
+/* 방 찍기(/en/scan). site.css는 main 바로 아래의 .scan을 보므로 .en으로 감싼 칸에도 같은 규칙을 준다. */
+main:has(> .en > .scan), .en:has(> .scan) { display: grid; }
+main:has(> .en > .scan) + .foot { margin-top: 0; }
+/* 위의 .en이 첫 화면에 맞춰 옮긴 그림과 이름표를 site.css의 .scan 자리로 돌린다 */
+.en .scan .badge { margin-top: 0; }
+.en .scan .stage { margin-top: 44px; }
+@media (max-width: 999px) {
+  .en .scan.start .stage { margin-top: 14px; }
+  /* 옆으로 밀면 동네가 더 있다는 것이 보이게 셋째 이름을 화면 끝에 걸친다 */
+  .en .scan .dongs button { font-size: 22px; }
 }
+@media (max-width: 359px) { .en .scan.start .stage { margin-top: 28px; } }
+/* 긴 이름표의 모서리가 견줄 방의 윗선에 걸리지 않게 오른쪽으로 민다 */
+@media (min-width: 1200px) { .en .scan .badge { margin-right: -30px; } }
 
 .en .field input[type="text"] { width: 100%; height: 56px; padding-left: 12px; border: 0; border-bottom: 3px solid var(--ink); border-radius: 0; background: #fff; font: 400 30px/1 var(--title); }
 .en .field input[type="text"]:focus-visible { outline-offset: 0; }
@@ -155,10 +167,6 @@
 /* 가장 좁은 화면에서도 사이트 이름과 메뉴를 한 줄에 둔다. */
 @media (max-width: 360px) {
   .top[lang="en"] .name { font-size: 18px; }
+  .top[lang="en"] nav { gap: 4px; }
   .en .told span { display: inline-block; }
-  .en .lay-say { font-size: 22px; }
-  /* 영어 문장이 길어 568px 높이에서 단추가 밀리지 않게 카메라 칸을 조금 줄인다 */
-  .en .lay-stage { flex-basis: 216px; }
-  /* 단추에는 이름만 둔다. 크기는 아래 글에 있다 */
-  .en .lay-size { display: none; }
 }

@@ -29,7 +29,7 @@ export function lensFrom(frames: Frame[], near?: number): number {
   // 길이는 휴대폰에서 천장까지가 1이고, 벽은 몸을 둘러싼 둥근 벽으로 어림한다
   const away = 1.9, reach = REACH / 0.87;
   const lenses = near ? LENSES.filter((lens) => Math.abs(lens - near) < 0.06) : LENSES;
-  const shots = frames.filter(({ axes }) => axes.ahead[2] > -0.05).map(({ axes, dim }) => {
+  const shots = frames.filter(({ axes, extra }) => !extra && axes.ahead[2] > -0.2).map(({ axes, dim }) => {
     const flat = Math.hypot(axes.ahead[0], axes.ahead[1]);
     return { ...axes, dim, x: (reach * axes.ahead[0]) / flat, y: (reach * axes.ahead[1]) / flat };
   });

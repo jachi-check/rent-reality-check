@@ -5,7 +5,7 @@ import { ENOUGH, type Money, opening, type Opening, type Rank, shareHash, type S
 import type { House, Verdict } from "./types.ts";
 import { MIN_CONTRACTS } from "./verdict.ts";
 import type { Checked, PlacePage, Site } from "./view.ts";
-import type { Other, RoomWords } from "./words.ts";
+import type { Other, RoomWords, ScanWords } from "./words.ts";
 
 /** 영어 화면과 에이전트 답에 쓰는 말. 안에서 쓰는 단위는 만 원이고, 밖으로는 원으로 적는다. */
 export const wonOf = (man: number) => Math.round(man * 10) * 1000;
@@ -85,10 +85,10 @@ export function basisLineEn({ house, deposit, rent }: Money, { name, n, room }: 
 export const ROOM_WORDS_EN: RoomWords = {
   keep: (line) => keepEn(line), won: money, name: shortEn, size: (area) => `${area} m²`,
   // 로마자 이름은 한글 이름의 세 배쯤 길다. 가장 좁은 방의 바닥에도 들어가는 크기다
-  letters: { name: (name) => Math.min(29, 400 / name.length), size: 72 },
+  letters: { name: (name) => Math.min(29, 400 / name.length), size: 64 },
   title: ["AI picked the spot.", "Here’s the room."],
   lead: "Tap a neighborhood or slide the rent. The walls move to match contracts reported in Seoul.",
-  picture: (name, size, other) => `A room in ${name}, ${size}${other ? `, with an outline of ${other}` : ""}`,
+  picture: (name, size, other, inside) => `A room in ${name}, ${size}${other ? `, with ${inside ? `${other} painted inside it` : `an outline of ${other}`}` : ""}`,
   unknown: "Size unknown", places: "Neighborhood", rent: "Monthly rent",
   tick: short, tickUnit: "",
   shape: "Contracts don’t say what shape a room is, so it’s drawn as a square.",
@@ -108,28 +108,68 @@ export function rankLineEn(name: string, { narrow, wide, of }: Rank, mostSaid: b
 }
 
 export const metresEn = (v: number) => `${v.toFixed(1)} m`;
-/** 깔아 본 방의 한 변이 다른 방(than)보다 얼마나 긴지. words.ts의 depthLine과 같다. */
-export function depthLineEn(name: string, side: number, than: string, thanSide: number): string {
-  const more = side - thanSide;
-  if (Math.abs(more) < 0.15) return `The ${name} room is about as long as ${than}`;
-  return `The ${name} room is ${metresEn(Math.abs(more))} ${more > 0 ? "longer" : "shorter"} than ${than}`;
-}
-/** 겹쳐 본 방이 내 방(mine, m²)보다 얼마나 큰지. 화면에 적힌 두 크기의 차와 같고, 1 m²(0.3평)도 안 다르면 비슷하다고 한다. */
-export function overMineEn(name: string, area: number, mine: number): string {
-  const more = Math.round((area - mine) * 10) / 10;
-  if (Math.abs(more) < 1) return `The ${name} room is about the same size as yours`;
-  return `The ${name} room is ${Math.abs(more)} m² (${Math.abs(sqft(area) - sqft(mine))} sq ft) ${more > 0 ? "larger" : "smaller"}`;
-}
-/** 2.3 → "7 ft 7 in". 피트로 아는 사람이 견주어 보게 m 옆에 적는다. */
-export function feetEn(metres: number): string {
-  const inches = Math.round(metres / 0.0254);
-  return `${Math.floor(inches / 12)} ft ${inches % 12} in`;
-}
 
 /** 주소에서는 쉼표가 칸을 나누므로 이름의 쉼표를 뺀다. "Sillim-dong Gwanak-gu" */
 export const linkName = (name: string) => name.replace(",", "");
-/** 친구에게 보내는 영어 화면 주소. 읽는 쪽은 RoomCheckEn.tsx다. */
-export const linkEn = (shared: Shared) => `/en${shareHash({ ...shared, here: linkName(shared.here), there: linkName(shared.there) })}`;
+/** 동네와 돈을 담은 영어 화면 주소. 읽는 쪽은 RoomCheckEn.tsx와 ScanRoom.tsx다. */
+export const linkEn = (shared: Shared, to = "/en") => `${to}${shareHash({ ...shared, here: linkName(shared.here), there: linkName(shared.there) })}`;
+
+const HOLES = { 창: "window", 문: "door" };
+/** 방 찍기(ScanRoom.tsx)에 나오는 말. 한국어는 words.ts의 SCAN_WORDS다. */
+export const SCAN_WORDS_EN: ScanWords = {
+  keep: (line) => keepEn(line), name: shortEn, size: ROOM_WORDS_EN.size, metres: metresEn, basis: basisLineEn,
+  wider: (at, area) => widerLineEn(at, area === null ? null : { label: "Your room", area, mine: true }),
+  home: "/en", linkName, link: (shared) => linkEn(shared),
+
+  title: ["Turn around once.", "Get a floor plan."],
+  lead: "Stand in the middle of the room, hold your phone upright and turn slowly. AI finds the walls, ceiling, windows and doors, and draws the plan.",
+  sample: "An arrow turning right, all the way around, in the middle of an L-shaped room",
+  open: "Scan my room", opening: "Turning on the camera", again: "Scan again", quit: "Go back without measuring", typeIn: "Type the size if you know it",
+  privacy: "The camera view is read on your phone and isn’t sent anywhere. The first time, a 35 MB AI model is downloaded, so use Wi-Fi.",
+  see: "Try a sample room",
+  seeing: "AI looks around a computer-drawn room and draws its floor plan. The first time, a 35\u00a0MB AI model is downloaded.",
+  qr: { src: "/qr-en.svg", alt: "QR code that opens this page on your phone", say: "Your own room needs a phone. Point its camera here to open this page." },
+
+  lost: ["Not enough walls were found", "Turn the lights on and hold the phone upright, so the line where the walls meet the ceiling shows near the top of the screen. Then go around once more."],
+  notYet: "Can’t scan yet", never: "This device can’t scan a room",
+  troubles: {
+    denied: "The camera isn’t allowed, so your room can’t be scanned. Allow it in your browser settings.",
+    noCamera: "The camera didn’t turn on. If you’re on a computer, open this page on your phone. If you’re inside an app like Instagram or KakaoTalk, open it in Chrome or Safari.",
+    tiltDenied: "The motion sensor has to be allowed to tell which way you turn. Close the browser completely, open it again and allow it.",
+    download: "The AI model didn’t download. Check your connection and scan again.",
+    sample: "The sample video didn’t play. Check your connection, turn off low power mode and try again.",
+    noTilt: "This device doesn’t report how it moves, so it can’t scan a room. Open this page on your phone.",
+    run: "This browser can’t run the AI model. Open this page in a recent Chrome or Safari.",
+  },
+
+  live: "Scanning the room", stop: "Stop scanning", drawn: "A computer-drawn sample. You don’t have to turn.",
+  loading: "Getting the AI", early: "You can start turning", drawing: "Drawing the plan", seen: "Seen so far", walls: (n) => `${n} walls`, looking: "Looking for walls",
+  wall: (long) => `wall ${metresEn(long)}`, hole: (name) => HOLES[name],
+  guide: {
+    start: "Stay on the spot and turn slowly", keep: "Keep turning slowly", slower: "Turn a little slower",
+    lift: "Tilt up a little", good: "Good, keep turning", lower: "Tilt down a little", upright: "Hold it more upright",
+    right: "Show more to the right", left: "Show more to the left", door: "Show a door from ceiling to floor", over: "All done, you can stop",
+  },
+
+  about: (size) => `About ${size}`, mine: "Your room", letters: { mine: 56, size: 95 }, exact: (area) => `${sqft(area)} sq ft`,
+  slanted: "one slanted wall", bent: "L-\u2060shaped", nook: "a hallway or nook", holes: (name, n) => `${n}\u00a0${HOLES[name]}${n === 1 ? "" : "s"}`,
+  unseen: "Many walls were hard to see, so this could be far off.", noDoor: "No door was seen from top to bottom, so this could be far off.",
+  picture: (walls, size, other) => `Your room from above, at an angle. ${walls} walls, about ${size}${other ? `, with an outline of a ${shortEn(other.name)} room, ${other.size}` : ""}`,
+  pick: "Tap a neighborhood to compare its rooms", failed: "The reported contracts did not load.", waiting: "Looking up the reported contracts.",
+  places: "Neighborhood to compare", ceiling: "Ceiling height", high: (metres) => `${metres} m`,
+  shapes: { 네모: "Wrong shape? Make it a rectangle", 꺾임: "Wrong shape? Make it L-shaped" },
+  rough: (high) => `This is an estimate, and scanning the same room again can change it by 35 to 70 sq ft. Closed-off spaces like the bathroom are left out. It takes the ceiling as ${high} m high, so move the slider if yours is different.`,
+  compare: "Compare at other rents",
+
+  example: {
+    opening: "Opening the sample room", early: "The video starts after this", again: "Watch again", notYet: "The sample room didn’t open", never: "It can’t run here",
+    lost: ["Not enough walls were found", "Watch again, and the AI looks for the sample room’s walls from the start."],
+    about: (size) => `Sample: about\u00a0${size}`, mine: "Sample room", letters: { mine: 46, size: 95 },
+    wider: (at, area) => widerLineEn(at, area === null ? null : { label: "The sample room", area, mine: true }),
+    picture: (walls, size, other) => `The sample room from above, at an angle. ${walls} walls, about ${size}${other ? `, with an outline of a ${shortEn(other.name)} room, ${other.size}` : ""}`,
+    rough: (high) => `This room was drawn on a computer to be ${sizeEn(12.8)}. The AI doesn’t know that number and only sees the video. The size is an estimate that takes the ceiling as ${high} m high.`,
+  },
+};
 
 /** AI가 말한 금액. 가장 높음 → "the highest rent in Seoul" */
 export function saidEn({ said, range }: Pick<Checked, "said" | "range">, format = money): string {
@@ -190,6 +230,6 @@ export function verdictLines(place: string, v: Verdict): [string, string] {
 }
 export const verdictSentence = (place: string, v: Verdict) => verdictLines(place, v).join(" ").trim();
 
-/** "Nowon-gu", "108 sq ft", "10 m²", "3.6 m", "11 ft 10 in", "13 years"가 가운데에서 줄을 바꾸지 않게 한다. */
+/** "Nowon-gu", "108 sq ft", "10 m²", "3.6 m", "13 years"가 가운데에서 줄을 바꾸지 않게 한다. */
 export const keepEn = (line: string) => line.replace(/-(?=(?:gu|dong|ga)\b)/g, "-\u2060")
-  .replace(/(\d) ft (\d+) in\b/g, "$1\u00a0ft\u00a0$2\u00a0in").replace(/(\d) (?=sq|m\b|years?\b)/g, "$1\u00a0").replace(/sq ft/g, "sq\u00a0ft").replace(/ × /g, "\u00a0×\u00a0").replace(/m² (?=\(\d)/g, "m²\u00a0");
+  .replace(/(\d) (?=sq|m\b|years?\b)/g, "$1\u00a0").replace(/sq ft/g, "sq\u00a0ft").replace(/ × /g, "\u00a0×\u00a0").replace(/m² (?=\(\d)/g, "m²\u00a0");
