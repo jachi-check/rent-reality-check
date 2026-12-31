@@ -178,18 +178,25 @@ export function newsLine({ place, before, now }: PlaceNews): string {
 /** "마곡동·내발산동·등촌동"처럼 긴 이름이 가운뎃점 뒤에서 줄을 바꾸게 한다. */
 export const breakable = (name: string) => name.replaceAll("·", "·\u200b");
 
-/** 첫 화면의 방 모형(FirstRoom.tsx)과 건물 그림(Building.tsx)에 나오는 말. 영어 화면은 같은 꼴의 말을 건넨다. */
+/** 방 이름과 평수 사이. "본 방 9 9.1평"이 한 숫자로 읽히지 않게 번호 뒤에는 쉼표를 넣는다. */
+const pause = (name: string) => (/\d$/.test(name) ? ", " : " ");
+/** 찍은 방의 그림을 못 보는 사람에게 읽어 줄 말 */
+const planLine = (name: string, walls: number, size: string, other: { name: string; size: string } | null) => `위에서 비스듬히 내려다본 ${name}. 벽 ${walls}개, 약 ${size}${other ? `, 겹쳐 그은 ${other.name}${pause(other.name)}${other.size}` : ""}`;
+
+/** 첫 화면의 방(FirstRoom.tsx)과 건물 그림(Building.tsx)에 나오는 말. 영어 화면은 같은 꼴의 말을 건넨다. */
 export const ROOM_WORDS = {
-  keep, won, name: shortName, size: pyeong,
+  keep, won, name: shortName, size: pyeong, pause,
   /** 바닥에 눕힌 글자의 크기(cm) */
-  letters: { name: (_name: string) => 29, size: 95 },
-  title: ["AI가 추천한 동네,", "방은 이만해요"],
-  lead: "동네를 누르거나 월세를 밀어 보세요. 서울에 신고된 계약만큼 벽이 움직여요.",
-  /** inside면 other가 이 방 안에 칠해진다 */
-  picture: (name: string, size: string, other: string | null, inside: boolean) => `${name} 방 ${size}${other ? `, ${inside ? "그 안에 칠한" : "겹쳐 그은"} ${other}` : ""}`,
-  unknown: "아직 몰라요", places: "동네", rent: "월세",
+  letters: { mine: 29, size: 95 },
+  title: ["내 방 위에", "동네 방 겹치기"],
+  lead: "방에서 휴대폰을 들고 한 바퀴 돌면 AI가 평면도를 그려요. 그 위에 같은 돈의 동네 방을 겹쳐 줘요.",
+  /** other는 겹친 동네다 */
+  picture: (name: string, walls: number, size: string, other: { name: string; size: string } | null) => planLine(name, walls, size, other && { ...other, name: `${other.name} 방` }),
+  /** 동네 이름들 위의 작은 제목 */
+  suggested: "AI가 추천한 동네", places: "동네", rent: "월세",
   tick: (rent: number) => String(rent), tickUnit: "만 원",
-  shape: "모양은 계약에 없어서 네모로 그렸어요.",
+  /** 동네 방을 바탕 방(name)의 모양대로 그린 까닭. 바탕 방도 넓이만 알면 isSquare다. */
+  shape: (name: string, isSquare: boolean) => (isSquare ? "모양은 몰라서 두 방을 다 네모로 그렸어요." : `동네 방의 모양은 계약에 없어서 ${josa(name, "과", "와")} 같은 모양으로 그렸어요.`),
   building: {
     title: ["월세가 같아도", "동네마다 방이 달라요"],
     lead: (n: number) => `AI가 추천한 서울 동네 ${n}곳을 신고된 계약으로 쟀어요. 옆으로 긴 방이 넓은 방이에요.`,
@@ -198,10 +205,6 @@ export const ROOM_WORDS = {
 };
 export type RoomWords = typeof ROOM_WORDS;
 
-/** 방 이름과 평수 사이. "본 방 9 9.1평"이 한 숫자로 읽히지 않게 번호 뒤에는 쉼표를 넣는다. */
-const pause = (name: string) => (/\d$/.test(name) ? ", " : " ");
-/** 찍은 방의 그림을 못 보는 사람에게 읽어 줄 말 */
-const planLine = (name: string, walls: number, size: string, other: { name: string; size: string } | null) => `위에서 비스듬히 내려다본 ${name}. 벽 ${walls}개, 약 ${size}${other ? `, 겹쳐 그은 ${other.name}${pause(other.name)}${other.size}` : ""}`;
 /** 방 찍기(ScanRoom.tsx)에 나오는 말과 돌아갈 주소. 영어 화면은 같은 꼴의 말을 건넨다. */
 export const SCAN_WORDS = {
   keep, name: shortName, size: pyeong, metres, basis: basisLine,

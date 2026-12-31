@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { badgeTops, badgeWide, drawPlan, eyeFrom, layPlan, likeRoom, smallFirst, type DrawnPlan, type PlanHole, type Points } from "../lib/model-room.ts";
+import { baseRoom } from "../lib/room.ts";
 import { layOver } from "../lib/scan/kept.ts";
 
 const BOX: [number, number][] = [[-1.7, 2.4], [1.7, 2.4], [1.7, -2], [-1.7, -2]];
@@ -163,6 +164,53 @@ test("휴대폰에서 이름표가 벽의 윗면에 닿지 않고, 선은 이름
     // 맨 위까지 올라간 이름표는 더 못 올라간다
     if (top > -34) assert.deepEqual(hit.map((p) => p.map(Math.round)), [], says);
   }
+});
+
+/** 예시 방을 돌려 본 그림과, 거기서 침대만 골라낸 것 */
+const sampled = (spin: number, other: ReturnType<typeof over> | null = null) => {
+  const { corners, high, holes, bed } = baseRoom(null, []), plan = layPlan(corners, high, holes), turn = plan.turn + spin, eye = eyeFrom(turn, 0), title = { name: "예시 방", cm: 29 };
+  const drawn = drawPlan(plan, turn, other, "3.9평", title, { bed }), bare = drawPlan(plan, turn, null, "3.9평", title).walls.map(({ d }) => d), parts = drawn.walls.flatMap(({ d, line, fill }, i) => (fill && line && !bare.includes(d) ? [i] : []));
+  return { corners, high, turn, drawn, parts, at: ([x, y]: readonly [number, number], up: number) => eye([x - plan.middle[0], up, plan.middle[1] - y]) };
+};
+
+test("예시 방의 침대는 어느 쪽에서 봐도 뒤에 선 벽보다 나중에, 앞을 가리는 벽보다 먼저 그린다", () => {
+  const grid = (from: number, to: number, n: number) => Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n), seen = { bed: 0, wall: 0 };
+  for (const spin of TURNS) {
+    const { corners, high, turn, drawn: { walls }, parts, at } = sampled(spin), rad = (turn * Math.PI) / 180;
+    // 화면에서 같은 자리에 찍히는 두 점은 보는 사람 쪽으로 더 나온 것이 앞이다
+    const spot = (x: number, y: number, up: number) => ({ on: at([x, y], up), near: x * Math.sin(rad) - y * Math.cos(rad) });
+    // 침대는 1.0m×2.0m고, 창이 난 벽(y=2.4)과 그 옆 벽(x=1.2)의 구석에 있다
+    const bed = grid(-0.86, 1.14, 12).flatMap((x) => grid(1.34, 2.34, 6).flatMap((y) => grid(0.05, 0.55, 3).map((up) => spot(x, y, up))));
+    corners.forEach((p, i) => {
+      const q = corners[(i + 1) % corners.length]!, face = [at(p, 0), at(q, 0), at(q, high), at(p, high)], drawn = walls.findIndex(({ d }) => face.every((a) => spots(d).some((b) => near(a, b))));
+      if (drawn < 0) return;
+      const pairs = grid(0, 1, 24).flatMap((k) => grid(0, high, 14).map((up) => spot(p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, up))).flatMap((a) => bed.filter((b) => Math.hypot(a.on[0] - b.on[0], a.on[1] - b.on[1]) < 4).map((b) => b.near - a.near));
+      if (pairs.some((by) => by > 0.15)) { seen.bed++; assert.ok(drawn < parts[0]!, `${i}번 벽이 침대를 덮는다: ${spin}도`); }
+      if (pairs.some((by) => by < -0.15)) { seen.wall++; assert.ok(drawn > parts.at(-1)!, `${i}번 벽 앞에 침대가 나온다: ${spin}도`); }
+    });
+  }
+  assert.ok(seen.bed > 0 && seen.wall > 0, JSON.stringify(seen));
+});
+
+test("예시 방의 침대는 글자를 가리지 않고, 침대 밑을 지나는 선은 침대에 가린다", () => {
+  let under = 0;
+  for (const by of [0.6, 0.85, 1.3, 2.3]) for (const spin of TURNS) {
+    const { corners } = baseRoom(null, []), { drawn: { walls, onWalls, text, name }, parts } = sampled(spin, over(corners, likeRoom(corners, by))), [a, b, c, d, x, y] = text.match(/[-\d.]+/g)!.map(Number) as [number, number, number, number, number, number];
+    const bed = parts.map((i) => spots(walls[i]!.d)), covered = (p: readonly [number, number]) => bed.some((part) => holds(part, p)), says = `${by}배 ${spin}도`;
+    // 이름이 적힌 칸(세 글자 폭)과 숫자가 적힌 칸
+    const written = [[-name * 1.3, -36 - name * 0.8], [name * 1.3, -36 - name * 0.8], [-100, -10], [100, -10], [-100, 60], [100, 60], [0, 0]].map(([m, n]) => [x + m! * a + n! * c, y + m! * b + n! * d] as const);
+    assert.deepEqual(written.filter(covered), [], says);
+    const along = (d: string) => { const [[p, q], [u, v]] = spots(d) as [[number, number], [number, number]]; return Array.from({ length: 101 }, (_, i) => [p + ((u - p) * i) / 100, q + ((v - q) * i) / 100] as const); };
+    assert.ok(!onWalls.some(({ d }) => along(d).some(covered)), says);
+    under += walls.slice(0, parts[0]).filter(({ fill, d }) => !fill && along(d).some(covered)).length;
+  }
+  assert.ok(under > 0);
+});
+
+test("가장 큰 방에 틀을 맞추면 견줄 방을 바꿔도 이 방의 크기와 자리가 그대로다", () => {
+  const plan = layPlan(BENT, 2.3, []), frame = (by: number, most?: Points) => drawPlan(plan, plan.turn, over(BENT, likeRoom(BENT, by)), "3.9평", null, { most }).frame, most = likeRoom(BENT, 2.3);
+  assert.deepEqual([0.7, 1.4, 2.3].map((by) => frame(by, most)), Array(3).fill(frame(2.3)));
+  assert.notDeepEqual(frame(1.4), frame(2.3));
 });
 
 test("처음에는 꺾인 안쪽 벽이 보이는 쪽에서 본다", () => {
