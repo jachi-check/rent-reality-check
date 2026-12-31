@@ -8,8 +8,8 @@ const font = localFont({ src: "./fonts/JachiSans.woff2", variable: "--font", wei
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: `${SITE_NAME} | AI가 추천한 동네, 내 돈이면 몇 평일까`, template: `%s | ${SITE_NAME}` },
-  description: "내 보증금과 월세를 넣으면 AI가 말한 서울 자취 동네에서 같은 돈으로 계약된 방의 크기를 재 줘요. AI가 말한 월세도 신고된 계약에 대 봐요.",
+  title: { default: `${SITE_NAME} | 한 바퀴 돌면 내 방 평면도, 그 위에 같은 돈의 동네 방`, template: `%s | ${SITE_NAME}` },
+  description: "휴대폰을 들고 한 바퀴 돌면 AI가 내 방 평면도를 그리고, 같은 보증금과 월세로 계약된 서울 동네 방을 그 위에 겹쳐 줘요. AI가 말한 월세도 신고된 계약에 대 봐요.",
   openGraph: { siteName: SITE_NAME, locale: "ko_KR", type: "website" },
 };
 export const viewport: Viewport = { themeColor: "#ffd21f" };
