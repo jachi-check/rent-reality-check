@@ -102,9 +102,14 @@ export function opening(site: Pick<Site, "places" | "book">, claims: Checked[]):
 /** AI가 말한 월세로 잴 때 쓸 금액. 구간이면 가운데, 한 금액이면 그대로. range.to는 "55만 원"까지 세려고 끝값보다 1 크고, "30만 원대"는 40 그대로다. */
 export const rentOf = ({ range, said }: Pick<Checked, "range" | "said">) => Math.round((range!.from + range!.to - (said.endsWith("대") ? 0 : 1)) * 50) / 100;
 
-/** 친구에게 보내는 주소에 담는 것. # 뒤는 서버로 가지 않는다. */
-export type Shared = Money & { here: string; there: string };
-export const shareHash = ({ here, house, deposit, rent, there }: Shared) => `#${encodeURIComponent([here, house, deposit, rent, there].join())}`;
+/** /scan에서 잰 내 방(㎡). doubt면 크게 틀릴 수 있다고 알린 값이다. */
+export type Mine = { area: number; doubt: boolean };
+/** 이 밖의 넓이는 방 하나로 보지 않는다(㎡). 찍어서 나올 수 있는 값은 모두 들어간다. */
+const MINE_FROM = 1, MINE_TO = 200;
+
+/** 친구에게 보내거나 /scan에 다녀오는 주소에 담는 것. # 뒤는 서버로 가지 않는다. */
+export type Shared = Money & { here: string; there: string; mine?: Mine };
+export const shareHash = ({ here, house, deposit, rent, there, mine }: Shared) => `#${encodeURIComponent([here, house, deposit, rent, there, ...(mine ? [mine.area, Number(mine.doubt)] : [])].join())}`;
 
 export function readShared(hash: string): Shared | null {
   let parts: string[];
@@ -116,5 +121,7 @@ export function readShared(hash: string): Shared | null {
   const [here, houseName, deposit, rent, there] = [parts[0], parts[1], Number(parts[2]), Number(parts[3]), parts[4]];
   const house = HOUSES.find((h) => h === houseName);
   if (!here || !there || !house || !(deposit >= 0) || !(rent > 0) || !Number.isFinite(deposit + rent)) return null;
-  return { here, there, house, deposit, rent };
+  const area = Number(parts[5]);
+  // 잰 넓이가 이상하면 넓이만 버린다. 틀릴 수 있다는 표시가 깨졌으면 틀릴 수 있다고 본다
+  return { here, there, house, deposit, rent, ...(area >= MINE_FROM && area <= MINE_TO && { mine: { area, doubt: parts[6] !== "0" } }) };
 }

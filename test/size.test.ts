@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readShared, sameMoney, shareHash, sizeOf, startSizes, widerThan, widest, rankOf, type SizeRow, rentOf, RENTS, rivalOf, shownDongs, opening, fits } from "../lib/size.ts";
 import type { Contract, House, Place } from "../lib/types.ts";
-import { basisLine, rankLine, sizeLine, widerLine } from "../lib/words.ts";
+import { basisLine, keep, rankLine, sizeLine, widerLine } from "../lib/words.ts";
 
 const home = (rent: number, area = 20, more: Partial<Contract> = {}): Contract => ({ deposit: 1000, rent, area, house: "단독다가구", built: 2000, floor: 2, ...more });
 const money = { house: "단독다가구" as House, deposit: 1000, rent: 50 };
@@ -46,6 +46,21 @@ test("보낸 주소를 열면 같은 숫자가 나오고, 모르는 꼴이면 �
   const shared = { here: "봉천동", there: "면목동", house: "단독다가구" as House, deposit: 1000, rent: 47.5 };
   assert.deepEqual(readShared(shareHash(shared)), shared);
   for (const bad of ["", "#paper", "#봉천동", "#%E0%A4%A", "#봉천동,아파트,1000,50,면목동", "#봉천동,오피스텔,-1,50,면목동", "#봉천동,오피스텔,1000,0,면목동", "#봉천동,오피스텔,1000,abc,면목동"]) assert.equal(readShared(bad), null, bad);
+});
+
+test("잰 넓이는 동네와 돈과 함께 주소로 돌아오고, 크게 틀릴 수 있다는 표시도 따라온다", () => {
+  const carried = { here: "봉천동", there: "-", house: "오피스텔" as House, deposit: 2000, rent: 65 };
+  for (const mine of [{ area: 18.4, doubt: false }, { area: 18.4, doubt: true }]) assert.deepEqual(readShared(shareHash({ ...carried, mine })), { ...carried, mine });
+  // 재지 않고 돌아오면 넓이만 없다
+  assert.deepEqual(readShared(shareHash(carried)), carried);
+});
+
+test("주소의 넓이가 방 하나로 볼 수 없는 값이면 넓이만 버리고 동네와 돈은 남긴다", () => {
+  const at = (area: string) => readShared(`#봉천동,오피스텔,2000,65,면목동,${area}`), room = { here: "봉천동", there: "면목동", house: "오피스텔", deposit: 2000, rent: 65 };
+  for (const bad of ["", "0,0", "-18,0", "0.9,0", "200.1,0", "1e9,0", "Infinity,0", "abc,0"]) assert.deepEqual(at(bad), room, bad);
+  for (const area of [1, 200]) assert.deepEqual(at(`${area},0`), { ...room, mine: { area, doubt: false } });
+  // 표시가 잘렸거나 깨졌으면 틀릴 수 있다고 본다
+  for (const cut of ["18.4", "18.4,", "18.4,x"]) assert.deepEqual(at(cut)?.mine, { area: 18.4, doubt: true }, cut);
 });
 
 test("처음 화면은 AI가 가장 많이 말한 동과 같은 돈으로 가장 넓은 동을 견주고, 구는 견줄 동네로 쓰지 않는다", () => {
@@ -121,10 +136,11 @@ test("첫 화면의 한 줄은 넓은 쪽을 말하고, 화면에 적힌 평수�
   const bong = row("봉천동", 81, 19), other = (label: string, area: number, mine = false) => ({ label, area, mine });
   assert.equal(widerLine(bong, other("면목동", 27)), "같은 돈이면 면목동 방이 2.5평 넓어요");
   assert.equal(widerLine(bong, other("화양동", 17)), "같은 돈이면 화양동 방보다 0.6평 넓어요");
-  assert.equal(widerLine(bong, other("내 방", 25, true)), "내 방이 1.9평 넓어요");
+  assert.equal(widerLine(bong, other("내 방", 25, true)), "내 방이 봉천동 방보다 1.9평 넓어요");
   assert.equal(widerLine(bong, other("내 방", 11, true)), "봉천동 방이 내 방보다 2.4평 넓어요");
   assert.equal(widerLine(bong, other("구로동", 19)), "봉천동 방과 구로동 방은 크기가 같아요");
   assert.equal(widerLine(row("봉천동", 3, null), other("면목동", 27)), "봉천동은 이 월세로 신고된 계약이 적어요");
+  assert.equal(keep(widerLine(bong, other("내 방", 11, true))), "봉천동 방이 내 방보다 2.4평\u00a0넓어요");
 });
 
 test("평수 옆의 조건은 보증금, 월세, 집 종류, 건수, 부엌과 화장실이 들어간 넓이인지를 말한다", () => {

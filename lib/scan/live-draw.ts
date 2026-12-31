@@ -1,13 +1,15 @@
-import { type Axes, CEILING, type Vec } from "../lay.ts";
+import { type Axes, CEILING, type Vec } from "./pose.ts";
+import type { ScanWords } from "../words.ts";
 import { type Edge, REACH } from "./frame.ts";
 import type { Plan, Point } from "./outline.ts";
 
 const INK = "#17150f", TAPE = "#ffd21f", WHITE = "#fff", LINE = "#cbc6b9", RED = "#c91d0c";
 const RAD = Math.PI / 180;
 type Spot = [x: number, y: number];
-/** 지금 카메라 화면. 길이는 px이고, focal은 이 화면에서의 초점 거리다. */
-export type View = { axes: Axes; focal: number; width: number; height: number };
+/** 지금 카메라 화면. 길이는 px이고, focal은 이 화면에서의 초점 거리, top은 벽 길이를 적어도 되는 맨 위다. */
+export type View = { axes: Axes; focal: number; width: number; height: number; top: number };
 type Font = (size: number) => string;
+type Words = Pick<ScanWords, "wall" | "hole">;
 
 const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** 휴대폰에서 본 자리가 화면의 어디에 오는지. nearest보다 가깝거나 뒤에 있으면 null이다. */
@@ -19,9 +21,9 @@ function onScreen({ axes: { right, up, ahead }, focal, width, height }: View, at
 const turnBack = (tilt: number, [x, y]: Point): Point => [x * Math.cos(tilt) + y * Math.sin(tilt), y * Math.cos(tilt) - x * Math.sin(tilt)];
 
 /** AI가 찾은 선을 카메라 화면의 제자리에 그린다. 방을 찾기 전에는 점, 찾은 뒤에는 방의 모서리와 벽의 길이다. */
-export function drawFound(g: CanvasRenderingContext2D, view: View, edges: Edge[], plan: Plan | null, font: Font) {
+export function drawFound(g: CanvasRenderingContext2D, view: View, edges: Edge[], plan: Plan | null, font: Font, words: Words) {
   g.clearRect(0, 0, view.width, view.height);
-  if (plan) return drawWalls(g, view, plan, font);
+  if (plan) return drawWalls(g, view, plan, font, words);
   for (const { kind, turn, reach, sure } of edges) {
     const at = onScreen(view, [Math.sin(turn), Math.cos(turn), (kind === "ceiling" ? 1 : -1) / reach], 0.05);
     if (!at) continue;
@@ -34,7 +36,7 @@ export function drawFound(g: CanvasRenderingContext2D, view: View, edges: Edge[]
   g.globalAlpha = 1;
 }
 
-function drawWalls(g: CanvasRenderingContext2D, view: View, { corners, walls, openings, tilt, held }: Plan, font: Font) {
+function drawWalls(g: CanvasRenderingContext2D, view: View, { corners, walls, openings, tilt, held }: Plan, font: Font, words: Words) {
   const [ax, ay] = view.axes.ahead, flat = Math.hypot(ax, ay) || 1;
   const put = ([x, y]: Point, z: number) => { const [u, v] = turnBack(tilt, [x, y]); return onScreen(view, [u - (REACH * ax) / flat, v - (REACH * ay) / flat, z - held], 0.12); };
   /** 화면 뒤로 넘어가는 선이 뒤집히지 않게 스물네 토막으로 나눠 긋는다. */
@@ -74,13 +76,13 @@ function drawWalls(g: CanvasRenderingContext2D, view: View, { corners, walls, op
   for (const { a, b, top } of sides) {
     const long = Math.hypot(a[0] - b[0], a[1] - b[1]);
     // 이름표는 화면 위의 안내와 아래의 평면도에 가리지 않는 곳에 단다
-    const seen = Array.from({ length: 41 }, (_, i) => put(between(a, b, i / 40), top)).filter((at): at is Spot => at !== null && at[0] > 60 && at[0] < view.width - 60 && at[1] > 104 && at[1] < view.height - 250);
+    const seen = Array.from({ length: 41 }, (_, i) => put(between(a, b, i / 40), top)).filter((at): at is Spot => at !== null && at[0] > 60 && at[0] < view.width - 60 && at[1] > view.top && at[1] < view.height - 250);
     if (long < 0.7 || seen.length < 3 || Math.hypot(seen[0]![0] - seen.at(-1)![0], seen[0]![1] - seen.at(-1)![1]) < 130) continue;
-    label(`벽 ${long.toFixed(1)}m`, seen[seen.length >> 1]!, 17, TAPE, INK);
+    label(words.wall(long), seen[seen.length >> 1]!, 17, TAPE, INK);
   }
   for (const { name, from, to } of openings) {
     const turn = (from + to) / 2 + tilt, at = onScreen(view, [Math.sin(turn), Math.cos(turn), 0], 0.2);
-    if (at && at[0] > 20 && at[0] < view.width - 20) label(name, at, 16, INK, WHITE);
+    if (at && at[0] > 20 && at[0] < view.width - 20) label(words.hole(name), at, 16, INK, WHITE);
   }
 }
 

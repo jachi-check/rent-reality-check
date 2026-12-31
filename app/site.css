@@ -52,10 +52,6 @@
     .say { font-size: clamp(27px, 8.4vw, 36px); }
     .tune .keep { align-items: stretch; gap: 8px; }
     .tune .keep > .pick { flex: 1 1 0; padding-inline: 8px; text-align: center; }
-    .lay-pad { padding-block: 18px 32px; }
-    .lay-foot { padding-block: 12px 16px; }
-    .lay-top > div .pick { flex: 1; padding-inline: 4px; }
-    .lay-top > div .back { flex: none; padding-inline: 14px; }
     .gap-legend { font-size: 16px; }
     .picks.told { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
     .picks.told .pick { width: 100%; }
@@ -173,10 +169,14 @@ time { white-space: nowrap; }
 .plate { fill: var(--ink); opacity: 0.1; }
 .shade { opacity: 0.17; }
 .written { fill: var(--ink); text-anchor: middle; }
+/* 동네 방 안에 들어간 내 방의 바닥 */
+.my-floor { fill: var(--tape); opacity: 0.5; }
 /* 이름표에서 견줄 방의 모서리까지 내려오는 선 */
 .stem { position: absolute; width: 3px; height: 46px; margin: -45px 0 0 -3px; background: var(--ink); pointer-events: none; }
 .badge { position: absolute; padding: 5px 10px; border-radius: 6px; background: var(--ink); color: var(--tape); font-size: 15px; font-weight: 700; line-height: 1.3; white-space: nowrap; pointer-events: none; }
 .line { font-size: 21px; font-weight: 700; line-height: 1.4; letter-spacing: -0.02em; }
+.doubt { margin: 4px 0 8px; font-size: 15px; line-height: 1.5; font-weight: 500; }
+.doubt a { display: inline-block; padding: 2px 0; }
 .dongs { position: relative; display: flex; gap: 18px; margin: 4px calc(var(--side) * -1) 0; padding: 0 var(--side); overflow-x: auto; scrollbar-width: none; }
 .dongs button { flex: none; min-height: 48px; padding: 0; border: 0; background: none; font-size: 24px; font-weight: 700; letter-spacing: -0.03em; color: #5c4800; }
 .dongs .few { font-weight: 500; }
@@ -200,7 +200,7 @@ time { white-space: nowrap; }
 .basis .source { font-size: inherit; color: inherit; }
 .basis a { display: inline-block; padding: 2px 0; margin: 0; color: inherit; }
 .first-act { margin-top: 16px; }
-.first-act .pick.main { width: 100%; min-height: 56px; border-radius: 14px; background: var(--ink); color: #fff; font-size: 18px; font-weight: 700; text-align: center; }
+.first-act .pick.main { width: 100%; min-height: 56px; border-radius: 14px; background: var(--ink); color: #fff; font-size: 18px; font-weight: 700; text-align: center; justify-content: center; }
 .first-act p { margin-top: 8px; font-size: 16px; line-height: 1.5; font-weight: 500; }
 
 /* 반으로 자른 다가구. 방의 가로 길이가 넓이다. */
@@ -249,7 +249,7 @@ time { white-space: nowrap; }
 
 @media (min-width: 1000px) {
   .first > .in {
-    display: grid; grid-template: "again again" auto "say stage" auto "act stage" auto ". stage" 1fr "line stage" auto "dongs stage" auto "basis pay" auto / 38% minmax(0, 1fr);
+    display: grid; grid-template: "again again" auto "say stage" auto "act stage" auto ". stage" 1fr "line stage" auto "doubt stage" auto "dongs stage" auto "basis pay" auto / 38% minmax(0, 1fr);
     min-height: max(700px, calc(100svh - var(--top))); padding-bottom: 32px;
   }
   .first .again { grid-area: again; justify-self: start; margin: 12px 0 0; }
@@ -260,6 +260,7 @@ time { white-space: nowrap; }
   /* 방이 월세 막대 위의 빈 자리까지 내려온다. 맨 아래 꼭짓점은 월세 글자보다 오른쪽이라 겹치지 않는다. */
   .stage { grid-area: stage; height: auto; margin: 0 -12px -38px -20px; }
   .first .line { grid-area: line; margin-top: 24px; font-size: 26px; }
+  .doubt { grid-area: doubt; max-width: 440px; }
   .dongs { grid-area: dongs; flex-wrap: wrap; gap: 0 26px; width: 440px; margin: 10px 0 0; padding: 0; overflow: visible; }
   .dongs button { font-size: 28px; min-height: 50px; }
   .pay { grid-area: pay; align-self: end; margin: 0 0 0 20px; }
@@ -525,62 +526,29 @@ a.pick { display: inline-flex; align-items: center; text-decoration: none; }
 .undo :focus-visible { outline-color: #fff; outline-offset: -3px; }
 .message { width: 100%; padding: 12px; border: 2px solid var(--ink); border-radius: 0; font: inherit; field-sizing: content; }
 
-/* 방 재기. 화면을 다 쓰고, 노란 줄은 카메라 화면 한가운데에 온다. */
-html:has(.lay[open]) { overflow: hidden; }
-.lay { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--wall); color: var(--ink); }
-.lay[open] { display: flex; flex-direction: column; }
-.lay .pick { text-align: center; }
-.lay-how { display: block; width: 100%; height: auto; max-height: 27dvh; }
-.lay-pad h2 { margin: 0; padding-right: 84px; }
-.lay > .shut { position: absolute; top: 12px; right: 12px; background: var(--wall); }
-.lay-pad { display: grid; gap: 16px; width: 100%; max-width: 560px; margin: 0 auto; padding: 24px var(--side) 32px; }
-.lay-pad ol { padding: 0; list-style: none; counter-reset: step; }
-.lay-pad li { display: grid; grid-template-columns: 2.4em 1fr; }
-.lay-pad li::before { counter-increment: step; content: counter(step) "."; }
-.lay-pad .rest::before { content: "3~5."; }
-.lay-stage { position: relative; flex: 1 0 240px; overflow: hidden; background: var(--ink); }
-.lay-stage video, .lay-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.lay-stage canvas { touch-action: none; }
-.lay-stage canvas:focus-visible { outline-offset: -3px; }
-.lay-top { position: absolute; inset: 12px max(12px, calc(50% - 560px)) auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; pointer-events: none; }
-.lay-top > div { display: flex; gap: 8px; }
-.lay-top .pick { padding-inline: 10px; line-height: 1.25; pointer-events: auto; }
-.lay-top .pick:not([aria-pressed="true"]) { background: var(--wall); }
-.lay-aim { position: absolute; top: calc(50% + 14px); left: 50%; transform: translateX(-50%); padding: 0 12px; background: var(--ink); color: #fff; font: 800 24px/36px var(--title); text-align: center; white-space: nowrap; }
-.lay-aim small { display: block; padding-bottom: 6px; font: 500 17px/22px var(--body, inherit); }
-.lay-aim::before { content: ""; position: absolute; top: -14px; left: 50%; width: 100vw; height: 6px; transform: translate(-50%, -50%); background: var(--tape); outline: 2px solid var(--ink); }
-.lay-upright { display: none; position: absolute; inset: 0; place-items: center; background: var(--wall); font: 800 28px/1.3 var(--title); }
-@media (orientation: landscape) and (pointer: coarse) { .lay-upright { display: grid; } }
-.lay-foot { padding: 18px max(var(--side), calc(50% - 560px)) 22px; line-height: 1.5; }
-.lay-foot, .lay-foot .sent { display: grid; gap: 10px; }
-.lay-qr { display: flex; align-items: center; gap: 16px; }
-.lay-qr img { display: block; background: #fff; }
-.lay-say { font: 800 27px/1.25 var(--title); text-wrap: balance; }
-.lay-row { display: flex; gap: 8px; }
-.lay-foot .fold .note { margin-top: 10px; }
-.lay-foot .field input[type="number"] { padding-inline: 10px; }
-.lay-foot .field input[type="number"]:focus-visible { outline-offset: -3px; }
-/* 그림을 길게 눌러 저장하라고 하니 그림이 먼저 보이게 한다 */
-.lay-foot .sent img { order: -1; width: auto; max-height: 34dvh; }
-.lay-foot .sent .message { height: 5.6em; min-height: 0; }
-.lay-foot .fold .lay-row { margin-top: 14px; }
-.lay-row .pick { flex: 1; padding-inline: 6px; line-height: 1.25; }
-@media (min-width: 1000px) {
-  .lay-say { font-size: 36px; }
-  .lay-foot { font-size: 18px; }
-}
-
 /* 방 찍기(/scan). 처음과 결과는 첫 화면의 칸을 그대로 쓰고, 찍는 동안에는 카메라가 화면을 다 쓴다. */
 main:has(> .scan) { display: grid; }
 main:has(> .scan) + .foot { margin-top: 0; }
 .scan h1:focus { outline: none; }
 .scan .first-act a { display: inline-flex; align-items: center; min-height: 44px; }
+.scan .text-button { justify-self: start; padding-inline: 0; }
+/* 손가락으로 누르는 기기에서는 카메라로 찍고, 컴퓨터에서는 예시 방과 휴대폰으로 여는 QR을 보여 준다 */
+.by-phone { display: contents; }
+.by-desk { display: none; grid-column: 1 / -1; grid-template-columns: auto minmax(0, 1fr); gap: 12px 16px; align-items: center; }
+@media (hover: hover) and (pointer: fine) { .by-phone { display: none; } .by-desk { display: grid; } }
+.by-desk > button, .by-desk > button + p { grid-column: 1 / -1; justify-self: start; }
+.by-desk p { margin: 0; }
+.by-desk > button + p { margin-bottom: 18px; }
+.by-desk img { border-radius: 10px; }
+/* 글이 옆에 선 방의 벽에 닿지 않게 한다 */
+@media (min-width: 1000px) { .by-desk { max-width: 320px; } }
+@media (min-width: 1200px) { .by-desk { max-width: 400px; } }
 .long { position: absolute; padding: 0 4px; border-radius: 4px; background: var(--tape); font-size: 14px; font-weight: 700; line-height: 1.4; white-space: nowrap; pointer-events: none; }
 /* 벽 위의 이름표가 윗글에 닿지 않고, 앞쪽 모서리가 아랫글에 닿지 않게 띄운다 */
 @media (max-width: 999px) { .scan .stage { margin-block: 46px 14px; } .scan.start .stage { margin-block: 14px 0; } }
 /* 작은 휴대폰에서도 단추가 첫 화면에 들어오게 한다 */
 @media (max-width: 999px) and (max-height: 640px) { .scan.start .stage { height: 232px; } }
-@media (min-width: 1000px) { .scan .stage { margin-top: 44px; } .scan.start .stage { min-height: 560px; margin-bottom: 0; } }
+@media (min-width: 1000px) { .scan .first-act { display: grid; grid-template-columns: auto minmax(0, 1fr); } .scan .first-act > p:last-child { grid-column: 1 / -1; } .scan .stage { margin-top: 44px; } .scan.start .stage { min-height: 560px; margin-bottom: 0; } }
 /* 내 방이 더 넓은 만큼의 바닥. 더 넓은 동네 방의 바닥과 같은 색이다 */
 .spare { fill: color-mix(in srgb, var(--tape) 90%, var(--ink)); }
 .scan-turn { fill: none; stroke: var(--red); stroke-width: 9; }
@@ -590,8 +558,10 @@ html:has(.scan-live[open]) { overflow: hidden; }
 .scan-live > video, .scan-live > canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .scan-quit { position: absolute; top: 14px; left: 14px; width: 48px; height: 48px; padding: 0 0 4px; border: 0; border-radius: 50%; background: var(--ink); color: #fff; font-size: 28px; line-height: 1; }
 .scan-quit:focus-visible { outline-color: #fff; }
-.scan-say { position: absolute; top: 14px; left: 74px; right: 14px; min-height: 48px; display: grid; place-items: center; padding: 9px 16px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 19px; font-weight: 700; line-height: 1.35; text-align: center; text-wrap: balance; }
+.scan-says { position: absolute; top: 14px; left: 74px; right: 14px; }
+.scan-say { min-height: 48px; display: grid; place-items: center; padding: 9px 16px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 19px; font-weight: 700; line-height: 1.35; text-align: center; text-wrap: balance; }
 .scan-say:empty { display: none; }
+.scan-note { width: fit-content; margin: 8px auto 0; padding: 5px 12px; border-radius: 8px; background: var(--wall); font-size: 15px; font-weight: 600; line-height: 1.4; text-align: center; text-wrap: balance; }
 .scan-tray { position: absolute; inset: auto 14px 14px; display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: 16px; align-items: center; max-width: 440px; margin-inline: auto; padding: 12px; border-radius: 14px; background: var(--wall); }
 .scan-tray[hidden] { visibility: hidden; }
 .scan-doubt { display: block; margin-top: 10px; }

@@ -31,6 +31,32 @@ test("벽 길이는 실제 길이로 적고, 마주 보는 같은 길이는 한 
   assert.deepEqual(long(BENT), ["1.9", "2.6", "3.9", "4.0"]);
 });
 
+test("통로와 움푹한 곳이 있어도 넓이 글자는 벽에 걸리지 않는 넓은 자리에 네모 방만큼 크게 적는다", () => {
+  const nooks: [number, number][] = [[1.9, 2.3], [1.9, -1.8], [-3.1, -1.8], [-3.1, -0.5], [-1.5, -0.5], [-1.5, 2.3], [-0.2, 2.3], [-0.2, 3.1], [1.4, 3.1], [1.4, 2.3]];
+  const size = (corners: [number, number][]) => { const plan = layPlan(corners, 2.3, []), [a, b] = drawPlan(plan, plan.turn, null, "4.5평").text.match(/[-\d.]+/g)!.map(Number) as [number, number]; return Math.hypot(a, b); };
+  assert.ok(size(nooks) > size(BOX) * 0.9, `${size(nooks)} ${size(BOX)}`);
+  assert.deepEqual(outside(drawPlan(layPlan(nooks, 2.3, [WINDOW]), 45, 1.6, "4.5평")), []);
+});
+
+test("통로 옆에 혼자 남는 짧은 벽은 세우지 않고, 짧아도 다른 벽과 이어진 벽은 세운다", () => {
+  const hall: [number, number][] = [[2.4, 1.6], [2.4, -2], [2, -2], [2, -2.7], [0.3, -2.7], [0.3, -2], [-1.6, -2], [-1.6, -1.7], [-3.2, -1.7], [-3.2, -0.6], [-1.6, -0.6], [-1.6, 1.6]];
+  // 45도에서는 왼쪽 벽 가운데 통로 앞에 남는 0.3m 토막만 혼자다
+  const standing = (corners: [number, number][]) => corners.length - drawPlan(layPlan(corners, 2.3, []), 45, null, "5.1평").slab.length;
+  assert.equal(standing(hall), standing(hall.with(7, [-1.6, -0.9]).with(8, [-3.2, -0.9])) - 1);
+});
+
+test("휴대폰에서 이름표가 처음 보이는 벽의 윗면에 닿지 않는다", () => {
+  const hall: [number, number][] = [[2.4, 1.6], [2.4, -2], [2, -2], [2, -2.7], [0.3, -2.7], [0.3, -2], [-1.6, -2], [-1.6, -1.7], [-3.2, -1.7], [-3.2, -0.6], [-1.6, -0.6], [-1.6, 1.6]];
+  for (const corners of [BOX, BENT, hall]) for (const other of [1.1, 1.6, 2.5]) {
+    const plan = layPlan(corners, 2.3, []), { frame, walls, corner, above } = drawPlan(plan, plan.turn, other, "5.1평"), k = 335 / frame.w, high = frame.h * k, right = corner![0] * 335;
+    const top = Math.max(-34, Math.min(corner![1] * high - 72, ...above.map(({ top, lean }) => top * high - lean * 72 - 40)));
+    // 벽의 윗면은 마지막에 그리는 검은 면이다. 둘레를 촘촘히 짚어 이름표(왼쪽 72px, 높이 29px) 안에 드는 점이 없는지 본다
+    const rims = walls.filter(({ fill }) => fill === walls.at(-1)!.fill).map(({ d }) => spots(d).map(([x, y]) => [(x - frame.x) * k, (y - frame.y) * k] as const));
+    const hit = rims.flatMap((rim) => rim.flatMap(([x, y], i) => { const [m, n] = rim[(i + 1) % rim.length]!; return Array.from({ length: 50 }, (_, j) => [x + ((m - x) * j) / 50, y + ((n - y) * j) / 50] as const); })).filter(([x, y]) => x > right - 72 && y > top && y < top + 33);
+    assert.deepEqual(hit.map((p) => p.map(Math.round)), [], `${corners.length}모서리 ${other}배`);
+  }
+});
+
 test("처음에는 꺾인 안쪽 벽이 보이는 쪽에서 본다", () => {
   // 방을 어느 쪽으로 돌려 찍어도 보이는 벽이 넷이다
   const shown = (corners: [number, number][]) => { const plan = layPlan(corners, 2.3, []); return drawPlan(plan, plan.turn, null, "3.9평").slab.length; };

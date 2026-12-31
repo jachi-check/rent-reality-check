@@ -1,3 +1,5 @@
+import type { ScanWords } from "../words.ts";
+
 /** 한 바퀴를 나눈 쪽. 20도마다 한 장씩 찍는다. */
 export const SECTORS = 18;
 const EACH = 360 / SECTORS;
@@ -26,7 +28,7 @@ export type Now = {
   doorSince: number | null; now: number; sinceShot: number;
 };
 export type Guide = {
-  say: string;
+  say: keyof ScanWords["guide"];
   /** 지금 찍을 쪽 */
   take: Shot["at"] | null;
   /** 쪽마다 다 봤는지 */
@@ -57,15 +59,15 @@ export function guideFor({ shots, turned, pitch, speed, hurried, lens, door, aim
   const aim = left.length > 5 || !left.length ? null : before !== null && left.includes(before) ? before : left.reduce((a, i) => (Math.abs(turnTo(i)) < Math.abs(turnTo(a)) ? i : a));
   const gap = aim === null ? 0 : turnTo(aim);
 
-  const say = over ? "다 봤어요, 멈춰도 돼요"
-    : round ? "문을 천장부터 바닥까지 비춰 주세요"
-    : hurried ? "조금만 천천히 도세요"
-    : again ? (pitch < 12 ? "조금 위로 들어 주세요" : "좋아요, 그대로 도세요")
-    : pitch > 38 ? "조금 아래로 숙여 주세요"
-    : pitch < -16 ? "조금 세워 주세요"
-    : !shots.length ? "제자리에서 천천히 도세요"
-    : Math.abs(gap) > 14 ? (gap > 0 ? "오른쪽을 더 비춰 주세요" : "왼쪽을 더 비춰 주세요")
-    : "그대로 천천히 도세요";
+  const say = over ? "over"
+    : round ? "door"
+    : hurried ? "slower"
+    : again ? (pitch < 12 ? "lift" : "good")
+    : pitch > 38 ? "lower"
+    : pitch < -16 ? "upright"
+    : !shots.length ? "start"
+    : Math.abs(gap) > 14 ? (gap > 0 ? "right" : "left")
+    : "keep";
   const wall = speed < 50 && pitch <= 40 && (again ? pitch >= 12 : !seen[here] && pitch >= -16);
   // 문 쪽으로 도는 동안에는 찍지 않고, 멈춰서 휴대폰을 세웠을 때 찍는다
   const whole = round && speed < 20 && pitch > -24 && pitch < 12 && sinceShot > 1000;
