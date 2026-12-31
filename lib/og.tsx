@@ -2,13 +2,14 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { gapAxis, gapHeadline, type GapRow } from "./gap.ts";
-import { cornerOf, drawRoom, eyeFrom, floorText, frameOf, sideOf, START_TURN, type Shape } from "./model-room.ts";
+import { areaOf, drawPlan, layPlan, likeRoom, smallFirst, type Shape } from "./model-room.ts";
+import { baseRoom } from "./room.ts";
 import { SITE_NAME, TAPE_MAX } from "./site-info.ts";
 import type { Money, SizeRow } from "./size.ts";
 import type { ContractBook } from "./types.ts";
 import { contractsFor, histogram, wolse } from "./verdict.ts";
 import type { Checked } from "./view.ts";
-import { count, percent, ROOM_WORDS } from "./words.ts";
+import { count, percent, ROOM_WORDS, SCAN_WORDS } from "./words.ts";
 
 export const ogSize = { width: 1200, height: 630 };
 
@@ -73,17 +74,20 @@ const shapes = (list: Shape[]) => list.map((s) => `<path d="${s.d}" fill="${s.fi
 
 /** 방 모형 그림에 나오는 말과 글자 크기. 영어 그림은 같은 꼴의 말을 건넨다. */
 const ROOMS = {
-  site: SITE_NAME, title: ROOM_WORDS.title, name: ROOM_WORDS.name, size: ROOM_WORDS.size,
+  site: SITE_NAME, title: ROOM_WORDS.title, sample: SCAN_WORDS.example.mine, name: ROOM_WORDS.name, size: ROOM_WORDS.size,
   paid: ({ deposit, rent }: Money) => [`보증금 ${deposit}에 월세 ${rent}인 방`],
-  letters: { title: 82, badge: 40, name: 50, size: 95, gap: 8 },
+  letters: { title: 82, badge: 40, name: 40, size: 95, gap: 8 },
 };
-/** 첫 화면의 방 모형. 같은 돈으로 계약된 다른 동네의 방을 테두리로 겹친다. */
-export async function roomsImage(money: Money, here: SizeRow, there: SizeRow, words: typeof ROOMS = ROOMS) {
-  const high = 545, side = sideOf(here.room!.area), other = sideOf(there.room!.area), most = Math.max(side, other), eye = eyeFrom(START_TURN, most), frame = frameOf(eye, most);
-  const drawn = drawRoom(eye, side, other), k = high / frame.h, wide = frame.w * k, left = 1200 - wide - SIDE, top = 52, [cx, cy] = cornerOf(eye, other, frame), stem = [left + cx * wide, top + cy * high] as const;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${wide}" height="${high}" viewBox="${frame.x} ${frame.y} ${frame.w} ${frame.h}" stroke-linejoin="round" stroke-linecap="round"><clipPath id="g"><path d="${drawn.ground}"/></clipPath><clipPath id="b"><path d="${drawn.back}"/></clipPath>${drawn.behind ? `<path d="${drawn.behind.plate}" fill="${INK}" opacity="0.1"/>${shapes(drawn.behind.lines)}` : ""}${shapes(drawn.walls)}${shapes(drawn.planks)}<g opacity="0.17" clip-path="url(#g)">${shapes(drawn.shade.floor)}</g><g opacity="0.17" clip-path="url(#b)">${shapes(drawn.shade.wall)}</g>${shapes([...drawn.window, ...drawn.inside, ...drawn.rim, ...drawn.furniture])}</svg>`;
+/** 첫 화면처럼 예시 방 위에 같은 돈으로 계약된 동네 방을 겹친 그림 */
+export async function roomsImage(money: Money, here: SizeRow, words: typeof ROOMS = ROOMS) {
+  const base = baseRoom(null, []), mine = areaOf(base.corners), area = here.room!.area, plan = layPlan(base.corners, base.high, base.holes);
+  const [floor, tag] = smallFirst([{ name: words.sample, area: mine, size: words.size(base.area) }, { name: words.name(here.name), area, size: words.size(area) }]);
+  const { frame, behind, slab, planks, ground, walls, inside, onWalls, text, name, corner } = drawPlan(plan, plan.turn, { corners: likeRoom(base.corners, area / mine), small: area < mine }, floor!.size, { name: floor!.name, cm: words.letters.name }, { bed: base.bed });
+  // 그림의 꼭대기가 이름표(아래 끝 90px)에, 왼쪽 모서리가 제목에 닿지 않는 크기다
+  const high = 500, k = high / frame.h, wide = frame.w * k, left = 1200 - wide - 28, top = 108, stem = [left + corner![0] * wide, top + corner![1] * high] as const;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${wide}" height="${high}" viewBox="${frame.x} ${frame.y} ${frame.w} ${frame.h}" stroke-linejoin="round" stroke-linecap="round"><clipPath id="g"><path d="${ground}"/></clipPath><path d="${behind!.plate}" fill="${INK}" opacity="0.1"/>${shapes(behind!.lines)}${shapes(slab)}<g clip-path="url(#g)">${shapes([...planks, ...inside])}</g>${shapes([...walls, ...onWalls])}</svg>`;
   // 바닥에 눕힌 글자: 그림 틀은 matrix()를 받지 않아서 돌리기, 늘리기, 기울이기로 나눈다
-  const [a, b, c, d, x, y] = floorText(eye, side, other).match(/-?[\d.]+/g)!.map(Number) as [number, number, number, number, number, number];
+  const [a, b, c, d, x, y] = text.match(/-?[\d.]+/g)!.map(Number) as [number, number, number, number, number, number];
   const sx = Math.hypot(a, b), lay = `rotate(${Math.atan2(b, a)}rad) scale(${sx * k}, ${((a * d - b * c) / sx) * k}) skewX(${Math.atan((a * c + b * d) / sx / sx)}rad)`;
   return new ImageResponse(
     (
@@ -91,11 +95,11 @@ export async function roomsImage(money: Money, here: SizeRow, there: SizeRow, wo
         {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
         <img width={wide} height={high} src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} style={{ position: "absolute", left, top }} />
         <div style={{ position: "absolute", left: left + (x - frame.x) * k - 200, top: top + (y - frame.y) * k - 80, width: 400, height: 160, display: "flex", justifyContent: "center", transform: lay }}>
-          <div style={{ position: "absolute", top: 46 - words.letters.name, fontSize: words.letters.name, lineHeight: 1 }}>{words.name(here.name)}</div>
-          <div style={{ position: "absolute", top: 46, fontSize: words.letters.size, lineHeight: 1 }}>{words.size(here.room!.area)}</div>
+          <div style={{ position: "absolute", top: 46 - name, fontSize: name, lineHeight: 1 }}>{floor!.name}</div>
+          <div style={{ position: "absolute", top: 46, fontSize: words.letters.size, lineHeight: 1 }}>{floor!.size}</div>
         </div>
         <div style={{ position: "absolute", left: stem[0] - 2, top: 60, width: 4, height: stem[1] - 60, background: INK }} />
-        <div style={{ position: "absolute", right: 28, top: 30, padding: "10px 18px", borderRadius: 12, background: INK, color: TAPE, fontSize: words.letters.badge, lineHeight: 1 }}>{`${words.name(there.name)} ${words.size(there.room!.area)}`}</div>
+        <div style={{ position: "absolute", right: 28, top: 30, padding: "10px 18px", borderRadius: 12, background: INK, color: TAPE, fontSize: words.letters.badge, lineHeight: 1 }}>{`${tag!.name} ${tag!.size}`}</div>
         <div style={{ position: "absolute", left: SIDE, top: 48, display: "flex", flexDirection: "column", fontSize: words.letters.title, lineHeight: 1.12 }}>
           {words.title.map((line) => <div key={line}>{line}</div>)}
         </div>

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { areaLineEn, basisLineEn, keepEn, linkEn, linkName, rankLineEn, ROOM_WORDS_EN, SCAN_WORDS_EN, widerLineEn } from "../lib/en.ts";
+import { areaLineEn, basisLineEn, doubtEn, keepEn, laidLinesEn, linkEn, linkName, rankLineEn, ROOM_WORDS_EN, SCAN_WORDS_EN, widerLineEn } from "../lib/en.ts";
 import { readShared, RENTS, type SizeRow } from "../lib/size.ts";
+import { laidLines } from "../lib/words.ts";
 
 test("순위는 가까운 쪽 끝에서 세고, 1등이면 숫자를 쓰지 않는다", () => {
   assert.equal(rankLineEn("Bongcheon-dong", { narrow: 3, wide: 23, of: 25 }, true),
@@ -36,27 +37,55 @@ test("잰 넓이는 /en/scan에 들고 갔다 와도 그대로다", () => {
 });
 test("찍은 방의 창과 문은 수에 맞게 적고, 어림한 천장 높이를 늘 말한다", () => {
   assert.deepEqual([SCAN_WORDS_EN.holes("창", 2), SCAN_WORDS_EN.holes("문", 1), SCAN_WORDS_EN.hole("문")], ["2\u00a0windows", "1\u00a0door", "door"]);
-  assert.match(SCAN_WORDS_EN.rough("2.3"), /takes the ceiling as 2\.3 m high/);
-  assert.match(SCAN_WORDS_EN.example.rough("2.3"), /drawn on a computer to be 12\.8 m² \(138 sq ft\)\..* takes the ceiling as 2\.3 m high/);
+  assert.match(SCAN_WORDS_EN.rough("2.3"), /assumes a 2\.3\sm ceiling/);
+  assert.match(SCAN_WORDS_EN.example.rough("2.3"), /drawn on a computer to be 12\.8 m² \(138 sq ft\)\..* assumes a 2\.3\sm ceiling/);
 });
 
 const row = (name: string, area: number | null, n = 81): SizeRow => ({ name, n, room: area === null ? null : { area, built: 2001 } });
 
 test("첫 화면의 한 줄은 넓은 쪽을 말하고, 피트는 화면에 적힌 두 크기의 차와 같다", () => {
-  const here = row("Bongcheon-dong, Gwanak-gu", 19), dong = (area: number) => ({ label: "Myeonmok-dong", area, mine: false }), seen = (area: number) => ({ label: "The room you saw", area, mine: true });
-  assert.equal(widerLineEn(here, dong(27)), "For the same money, you’d get 8 m² (86 sq ft) more in Myeonmok-dong.");
-  assert.equal(widerLineEn(here, dong(18.4)), "For the same money, you’d get 0.6 m² (7 sq ft) more in Bongcheon-dong than in Myeonmok-dong.");
-  assert.equal(widerLineEn(here, dong(19)), "For the same money, rooms in Bongcheon-dong and Myeonmok-dong are the same size.");
-  assert.equal(widerLineEn(here, seen(22)), "The room you saw is 3 m² (32 sq ft) larger than a typical Bongcheon-dong room.");
-  assert.equal(widerLineEn(here, seen(12)), "A typical Bongcheon-dong room is 7 m² (76 sq ft) larger than the room you saw.");
-  assert.equal(widerLineEn(row("Hwagok-dong, Gangseo-gu", null, 8), dong(27)), "Too few contracts were reported in Hwagok-dong at this rent.");
+  const here = row("Bongcheon-dong, Gwanak-gu", 19), dong = (area: number) => ({ label: "Myeonmok", area, mine: false }), seen = (area: number) => ({ label: "The room you saw", area, mine: true });
+  assert.equal(widerLineEn(here, dong(27)), "For the same money, you’d get 8 m² (86 sq ft) more in Myeonmok.");
+  assert.equal(widerLineEn(here, dong(18.4)), "For the same money, you’d get 0.6 m² (7 sq ft) more in Bongcheon than in Myeonmok.");
+  assert.equal(widerLineEn(here, dong(19)), "For the same money, rooms in Bongcheon and Myeonmok are the same size.");
+  assert.equal(widerLineEn(here, seen(22)), "The room you saw is 3 m² (32 sq ft) larger than a Bongcheon room.");
+  assert.equal(widerLineEn(here, seen(12)), "A Bongcheon room is 7 m² (76 sq ft) larger than the room you saw.");
+  assert.equal(widerLineEn(row("Hwagok-dong, Gangseo-gu", null, 8), dong(27)), "Too few contracts were reported in Hwagok at this rent.");
 });
 
 test("월세는 원으로 다 적고, 계약이 적으면 크기 대신 건수를 말한다", () => {
   const paid = { house: "단독다가구", deposit: 1000, rent: 35 } as const, hwagok = (n: number) => basisLineEn(paid, row("Hwagok-dong, Gangseo-gu", null, n));
   assert.deepEqual([ROOM_WORDS_EN.won(35), ...RENTS.slice(0, 2).map(ROOM_WORDS_EN.tick)], ["₩350,000", "₩300K", "₩350K"]);
-  assert.equal(basisLineEn(paid, row("Bongcheon-dong, Gwanak-gu", 19)), "This is the middle size of 81 reported contracts in Bongcheon-dong at about ₩350,000 a month with a ₩10,000,000 deposit (multi-family houses only). It includes the kitchen and bathroom.");
-  assert.match(hwagok(8), /^Only 8 contracts were reported in Hwagok-dong at about /);
+  assert.equal(basisLineEn(paid, row("Bongcheon-dong, Gwanak-gu", 19)), "This is the middle size of 81 reported contracts in Bongcheon at about ₩350,000 a month with a ₩10,000,000 deposit (multi-family houses only). It includes the kitchen and bathroom.");
+  assert.match(hwagok(8), /^Only 8 contracts were reported in Hwagok at about /);
   assert.match(hwagok(1), /^Only 1 contract was reported /);
   assert.match(hwagok(0), /^No contracts were reported .* A size needs at least \d+\.$/);
+});
+
+test("찍은 두 방은 한국어와 같은 가짓수의 말로 견주고, 넓은 쪽과 비싼 쪽을 부른다", () => {
+  const room = (name: string, area: number, rent: number | null = null, deposit: number | null = null) => ({ name, area, rent, deposit });
+  const cases: [...Parameters<typeof laidLinesEn>, string[]][] = [
+    [room("This room", 12.8), room("Room\u00a01", 15), ["Room\u00a01 is 2.2 m² (23 sq ft) larger."]],
+    [room("Your room", 16, 50, 1000), room("Room\u00a02", 12.8, 55, 500), ["Your room is 3.2 m² (34 sq ft) larger.", "Room\u00a02 costs ₩50,000 more a month.", "Its deposit is ₩5,000,000 lower."]],
+    [room("Your room", 16, 55, 1000), room("Room\u00a02", 16.4, 50, 500), ["The two rooms are about the same size.", "Your room costs ₩50,000 more a month.", "Its deposit is ₩5,000,000 higher."]],
+    [room("Your room", 16, 50, 1000), room("Room\u00a02", 16, 50, 1000), ["The two rooms are about the same size.", "The rent is the same.", "The deposit is the same."]],
+    [room("Your room", 16, null, 1000), room("Room\u00a02", 16, 50, 2000), ["The two rooms are about the same size.", "Room\u00a02 has a deposit ₩10,000,000 higher."]],
+    [room("Sample", 12.8), room("Saved sample", 16.3), ["The saved sample room is 3.5 m² (37 sq ft) larger."]],
+  ];
+  for (const [mine, other, said] of cases) {
+    assert.deepEqual(laidLinesEn(mine, other), said);
+    assert.equal(laidLines(mine, other).length, said.length);
+  }
+});
+
+test("방 이름은 문장 안에서 소문자로 쓰고, 예시 방에는 관사를 붙인다", () => {
+  const home = SCAN_WORDS_EN.keptName("home"), second = SCAN_WORDS_EN.keptName(2);
+  assert.equal(doubtEn(home), "The size of your room could be far off.");
+  assert.equal(SCAN_WORDS_EN.laidRough(second), "Both sizes are estimates, so the difference is only rough. The size of room\u00a02 could be far off.");
+  assert.equal(SCAN_WORDS_EN.wider(row("Bongcheon-dong, Gwanak-gu", 19), 12.8), "A Bongcheon room is 6.2 m² (67 sq ft) larger than this room.");
+  assert.equal(SCAN_WORDS_EN.example.wider(row("Bongcheon-dong, Gwanak-gu", 12), 12.8), "The sample room is 0.8 m² (9 sq ft) larger than a Bongcheon room.");
+  assert.equal(SCAN_WORDS_EN.laidPicture(home, 6, "16 m²", { name: second, size: "20 m²" }), "Your room from above, at an angle. 6 walls, about 16 m², with an outline of room\u00a02, 20 m²");
+  assert.equal(ROOM_WORDS_EN.picture(SCAN_WORDS_EN.example.mine, 6, "12.8 m²", { name: "Bongcheon", size: "19 m²" }), "The sample room from above, at an angle. 6 walls, about 12.8 m², with an outline of a Bongcheon room, 19 m²");
+  assert.match(ROOM_WORDS_EN.shape(second, false), /copies the shape of room\u00a02, since/);
+  assert.deepEqual([home, second, ROOM_WORDS_EN.name("Seongsu-dong 1-ga, Seongdong-gu"), ROOM_WORDS_EN.name("Nowon-gu")].map((name) => `${name}${SCAN_WORDS_EN.pause(name)}20 m²`), ["Your room 20 m²", "Room\u00a02, 20 m²", "Seongsu 1-ga 20 m²", "Nowon-gu 20 m²"]);
 });

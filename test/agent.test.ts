@@ -84,8 +84,8 @@ test("영어 첫 화면은 한국어 첫 화면과 같은 돈, 같은 두 동네
 });
 
 test("AI가 말한 월세로 잴 때의 안내는 월세 칸의 금액이 AI가 말한 금액이거나 그 구간의 가운데라고 한다", () => {
-  assert.equal(leadEn("Myeonmok-dong, Jungnang-gu", 35, "₩300K to ₩400K"), "₩350,000 is the middle of the ₩300K to ₩400K an AI mentioned for Myeonmok-dong.");
-  assert.equal(leadEn("Sillim-dong, Gwanak-gu", 58.9, null), "₩589,000 is the rent an AI mentioned for Sillim-dong.");
+  assert.equal(leadEn("Myeonmok-dong, Jungnang-gu", 35, "₩300K to ₩400K"), "₩350,000 is the middle of the ₩300K to ₩400K an AI mentioned for Myeonmok.");
+  assert.equal(leadEn("Sillim-dong, Gwanak-gu", 58.9, null), "₩589,000 is the rent an AI mentioned for Sillim.");
 });
 
 test("영어로 적은 동 이름을 다시 읽으면 같은 곳이다", () => {
@@ -96,9 +96,9 @@ test("영어로 적은 동 이름을 다시 읽으면 같은 곳이다", () => {
 
 test("도우미 지시문이 말하는 단추 이름과 천장 높이는 화면과 같다", () => {
   const [hocon, network, screen] = ["public/rent_reality_check.hocon", "public/rent_reality_check.network.json", "components/RoomCheckEn.tsx"].map((f) => readFileSync(f, "utf8"));
-  const button = /"(Compare with [^"]+)"/.exec(screen!)![1]!;
+  const button = `tap "${/\? "Scan again" : "([^"]+)"\}<\/a>/.exec(screen!)![1]!}"`;
   for (const text of [hocon!, network!]) {
-    assert.ok(text.includes(button), button);
+    assert.ok(text.replaceAll('\\"', '"').includes(button), button);
     assert.ok(text.includes(`counts the ceiling as ${metresEn(CEILING)} high`));
   }
 });

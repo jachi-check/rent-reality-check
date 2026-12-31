@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { basisLineEn, contractCount, HOUSE_EN, keepEn, leadEn, linkEn, linkName, money as wonEn, rankLineEn, ROOM_WORDS_EN, roomSentence, share, shortEn, sizeLineEn, weekEn, widerLineEn } from "../lib/en.ts";
+import { basisLineEn, contractCount, doubtEn, HOUSE_EN, keepEn, leadEn, leftOutEn, linkEn, linkName, money as wonEn, rankLineEn, ROOM_WORDS_EN, roomSentence, SCAN_WORDS_EN, share, shortEn, sizeLineEn, weekEn, widerLineEn } from "../lib/en.ts";
 import { recall, remember } from "../lib/last.ts";
 import { SMALL_COMPANY_CUT, YOUTH_LOAN_2027, YOUTH_LOAN_SOURCE, YOUTH_RATES } from "../lib/loan-facts.ts";
 import { LONGEST } from "../lib/model-room.ts";
-import { checkRoom, type RoomCheck } from "../lib/room.ts";
+import { baseRoom, checkRoom, type RoomCheck } from "../lib/room.ts";
 import { ENOUGH, isDong, rankOf, readShared, RENTS, rivalOf, sizeOf, START_MONEY, type Mine, type Money, type Sized, type SizeRow } from "../lib/size.ts";
 import { tradeoff, tradeoffLines } from "../lib/tradeoff.ts";
 import type { House, Place } from "../lib/types.ts";
@@ -16,6 +16,7 @@ import { FirstRoom } from "./FirstRoom.tsx";
 import { digitsOf, RoomSentenceEn, WonInput, type Paid } from "./RoomSizeEn.tsx";
 import { Tape, type Mark } from "./Tape.tsx";
 import { useBook } from "./useBook.ts";
+import { useKept } from "./useKept.ts";
 
 /** rent = 이 말로 방을 잴 때 쓸 월세(만 원). 동 하나를 말한 답이 아니면 null, counted = 비율을 낼 때 보증금을 맞췄는지 */
 export type EnglishClaim = { id: string; place: string; rent: number | null; said: string; button: string; result: string; counted: string; detail: string; quote: string; model: string; week: string; hist: number[]; mark: Mark };
@@ -72,6 +73,7 @@ export function RoomCheckEn({ places, shown, picks, week, weeks, answers, collec
   /** /en/scan에서 잰 방. 칸의 숫자가 이 넓이면 본 방이 아니라 내 방이다. */
   const [myRoom, setMyRoom] = useState<Mine | null>(null);
   const { file, load } = useBook();
+  const { rooms: scans } = useKept();
   /** 주소로 받은 방을 다 읽었는지, 읽은 주소의 # 뒤 */
   const [ready, setReady] = useState(false);
   const opened = useRef("");
@@ -118,7 +120,10 @@ export function RoomCheckEn({ places, shown, picks, week, weeks, answers, collec
   const atStart = same(money, start.money);
   const heard = Number(area) > 0 ? Number(area) : null;
   const scanned = heard !== null && heard === myRoom?.area ? myRoom : null;
-  const doubt = scanned?.doubt ? "Some walls or the door weren’t in full view, so your room’s size could be far off." : "";
+  const mineName = scanned ? "Your room" : "The room you saw";
+  /** 첫 화면의 그림에서 동네 방을 겹칠 방과 그 이름. 고르는 규칙은 한국어 첫 화면과 같다 */
+  const base = useMemo(() => baseRoom(heard, scans), [heard, scans]), baseName = heard !== null ? mineName : base.as === "home" || typeof base.as === "number" ? SCAN_WORDS_EN.keptName(base.as) : SCAN_WORDS_EN.example.mine;
+  const doubt = (heard === null ? base : scanned)?.doubt ? doubtEn(baseName) : "";
   // AI가 말한 월세로 재는 동안에도 직접 넣은 돈을 들고 간다. 견줄 동네를 고르지 않았으면 동네 이름 자리에 "-"를 적는다
   const paid = own ?? money, carried = linkEn({ ...paid, here: here.name, there: picked ?? "-", ...(scanned && { mine: scanned }) }, ""), toScan = `/en/scan${carried}`;
   useEffect(() => {
@@ -150,10 +155,10 @@ export function RoomCheckEn({ places, shown, picks, week, weeks, answers, collec
   const waiting = !rowOf(here.name) || !found;
   const spot = (name: string) => ({ n: 0, room: null, ...rowOf(name), name, said: byName.get(name)!.said });
   const mine = spot(here.name), there = spot(found?.name ?? picked ?? cast.find((name) => name !== here.name)!);
-  const other: Other | null = heard !== null ? { label: scanned ? "Your room" : "The room you saw", area: heard, mine: true } : there.room && { label: shortEn(there.name), area: there.room.area, mine: false };
+  const other: Other | null = heard !== null ? { label: mineName, area: heard, mine: true } : there.room && { label: shortEn(there.name), area: there.room.area, mine: false };
 
   // 재는 동안에는 앞서 잰 그림을 남긴다
-  const now = { rows, mine, other, basis: basisLineEn(money, mine) }, drawing = useRef(now);
+  const now = { rows, mine, basis: basisLineEn(money, mine) }, drawing = useRef(now);
   useEffect(() => { if (!waiting) drawing.current = now; });
   const drawn = waiting ? drawing.current : now;
 
@@ -234,18 +239,19 @@ export function RoomCheckEn({ places, shown, picks, week, weeks, answers, collec
     : keepEn(`${a} has too few reported contracts for this money, so this was not compared.`);
 
   const askedFor = <p className="source"><span className="clause">Weekly AI answers, {weeks}.</span> <a href={source}>Source: GenRank.com</a></p>;
-  // 견줄 동네의 계약이 적어 테두리를 못 그으면 그 동네를 말한다
-  const line = waiting ? (file.state === "error" ? "The reported contracts did not load." : "Looking up the reported contracts.") : mine.room && !other ? widerLineEn(there, null) : widerLineEn(mine, other);
+  const late = waiting && (file.state === "error" ? "The reported contracts did not load." : "Looking up the reported contracts.");
+  // 견줄 동네의 계약이 적으면 그 동네를 말한다
+  const line = late || (mine.room && !other ? widerLineEn(there, null) : widerLineEn(mine, other));
   const slide = (rent: number) => write("rent", textOf(rent));
 
   return (
     <>
-      <FirstRoom words={ROOM_WORDS_EN} dongs={drawn.rows} here={drawn.mine} other={drawn.other} rent={money.rent} basis={`${drawn.basis}${scanned ? " Your room’s size is an estimate without closed-off spaces like the bathroom." : ""}`} line={line} doubt={doubt && <>{doubt} <a href={toScan}>Measure again</a></>} most={Math.max(...shown.flatMap(({ by }) => by.map(({ room }) => room?.area ?? 0)))}
+      <FirstRoom words={ROOM_WORDS_EN} dongs={drawn.rows} here={drawn.mine} base={{ ...base, name: baseName }} rent={money.rent} basis={`${drawn.basis}${scanned || (heard === null && base.as !== "sample") ? ` ${leftOutEn(baseName)}` : ""}`} line={late || widerLineEn(mine, { label: baseName, area: base.area, mine: true })} doubt={(areaLine || doubt) && <>{areaLine} {doubt && <>{keepEn(doubt)} <a href={toScan}>Measure again</a></>}</>} most={Math.max(...shown.flatMap(({ by }) => by.map(({ room }) => room?.area ?? 0)))}
         onPlace={(name) => moveTo(byName.get(name)!)} onRent={slide}
-        source={<><p><a href="#mine">Change the deposit or house type</a></p><p>{`These ${shown.length} neighborhoods come from ${answers} AI answers. Each has enough reported contracts to measure.`}</p>{askedFor}</>}>
+        notice={scans.length > 0 && <div className="notice again"><b><a href={`/en/scan?kept${carried}`}>{SCAN_WORDS_EN.kept.link(scans.length)}</a></b></div>}
+        source={<><p><a href="#mine">Change the deposit or house type</a></p><p>{`These ${shown.length}, picked from ${answers} AI answers, have enough contracts to measure.`}</p>{askedFor}</>}>
         {/* /en/scan에만 붙는 헤더가 있어서 Link가 아니라 문서를 새로 받는다 */}
-        <a className="pick main" href={toScan}>{scanned ? "Measure my room again" : "Compare with the room I’m in"}</a>
-        <p>{areaLine ?? "Measure it with your phone’s camera."}</p>
+        <a className="pick main" href={toScan}>{scanned || scans.length > 0 ? "Scan again" : "Scan my room"}</a>
       </FirstRoom>
       <Building words={ROOM_WORDS_EN} dongs={drawn.rows} wide={wide} here={drawn.mine} line={line} basis={drawn.basis} rent={money.rent} onPlace={(name) => moveTo(byName.get(name)!)} onRent={slide} source={askedFor} />
 
@@ -259,7 +265,7 @@ export function RoomCheckEn({ places, shown, picks, week, weeks, answers, collec
           <div className="field heard">
             <label htmlFor="room-area">Size of a room you saw (m²)</label>
             <input id="room-area" type="number" placeholder="e.g. 20" inputMode="decimal" min={1} max={areaMax} step="any" value={area} onChange={(e) => setArea(e.target.value)} />
-            <p role="status">{areaLine ?? "Type a size and its outline goes over the room at the top."}{doubt && ` ${doubt}`}</p>
+            <p role="status">{areaLine ?? "Type a size and the room at the top changes to match it."}{scanned && doubt && ` ${doubt}`}</p>
           </div>
         </div>
         <div className="tune-result">

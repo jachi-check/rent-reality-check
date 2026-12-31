@@ -2,14 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { recall, remember } from "../lib/last.ts";
-import { checkRoom, newsSince, sameRoom, type Room, type RoomCheck as Checkup } from "../lib/room.ts";
+import { baseRoom, checkRoom, newsSince, sameRoom, type Room, type RoomCheck as Checkup } from "../lib/room.ts";
 import { genrankQuestion, Q_JACHI, SITE_NAME } from "../lib/site-info.ts";
 import { LONGEST } from "../lib/model-room.ts";
 import { NEAR, ENOUGH, isDong, rankOf, readShared, rentOf, RENTS, rivalOf, shareHash, sizeOf, START_MONEY, type Mine, type Money, type Shared, type Sized, type SizeRow } from "../lib/size.ts";
 import type { Place, House } from "../lib/types.ts";
 import { contractsFor, convertedRent, histogram, wolse } from "../lib/verdict.ts";
 import type { Checked } from "../lib/view.ts";
-import { basisLine, count, countedBy, dayName, HOUSE_NAMES, josa, keep, newsLine, percent, rankLine, ROOM_WORDS, roomLines, shortName, sizeLine, widerLine, won, type Other } from "../lib/words.ts";
+import { basisLine, count, countedBy, dayName, HOUSE_NAMES, josa, keep, newsLine, percent, rankLine, ROOM_WORDS, roomLines, SCAN_WORDS, shortName, sizeLine, widerLine, won, type Other } from "../lib/words.ts";
 import { Building } from "./Building.tsx";
 import { ErrorNotice } from "./ErrorNotice.tsx";
 import { FirstRoom } from "./FirstRoom.tsx";
@@ -19,6 +19,7 @@ import { RoomSentence, SendRooms } from "./RoomSize.tsx";
 import { SlowNotice } from "./SlowNotice.tsx";
 import { Tape, type Mark } from "./Tape.tsx";
 import { useBook } from "./useBook.ts";
+import { useKept } from "./useKept.ts";
 import { useNotebook } from "./useNotebook.ts";
 
 export type RoomPlace = {
@@ -82,6 +83,7 @@ export function RoomCheck({ places, shown, picks, weeks, answers, basis, contrac
   const [measured, setMeasured] = useState<Mine | null>(null);
   const { file, load } = useBook();
   const { notebook, change, kept } = useNotebook(placeNames);
+  const { rooms: scans } = useKept();
   const [since, setSince] = useState("");
   /** 주소로 받은 방을 다 읽었는지, 읽은 주소의 # 뒤 */
   const [ready, setReady] = useState(false);
@@ -140,7 +142,10 @@ export function RoomCheck({ places, shown, picks, weeks, answers, basis, contrac
   const placeOf = (c: Checked) => places.find((p) => p.href === c.placeHref) ?? here;
   const heard = Number(area) > 0 ? Number(area) : null;
   const scanned = heard !== null && heard === measured?.area ? measured : null;
-  const mineName = scanned ? "내\u00a0방" : "본 방", doubt = scanned?.doubt ? "벽이나 문을 다 못 봐서 내\u00a0방\u00a0넓이는 크게\u00a0틀릴\u00a0수\u00a0있어요." : "";
+  const mineName = scanned ? "내\u00a0방" : "본\u00a0방";
+  /** 첫 화면에서 동네 방을 겹칠 방과 그 이름 */
+  const base = useMemo(() => baseRoom(heard, scans), [heard, scans]), baseName = heard !== null ? mineName : base.as === "home" || typeof base.as === "number" ? SCAN_WORDS.keptName(base.as) : SCAN_WORDS.example.mine;
+  const doubt = (heard === null ? base : scanned)?.doubt ? `${baseName}\u00a0넓이는 크게\u00a0틀릴\u00a0수\u00a0있어요.` : "";
   /** 계약 자료에 담긴 것보다 넓은 방은 넓이를 견주지 않는다 */
   const within = (r: Room): Room => ({ ...r, area: r.area !== null && r.area <= areaMax ? r.area : null });
   const seen: Room = { place: here.name, ...money, area: heard };
@@ -182,7 +187,7 @@ export function RoomCheck({ places, shown, picks, weeks, answers, basis, contrac
   const other: Other | null = heard !== null ? { label: mineName, area: heard, mine: true } : there.room && { label: shortName(there.name), area: there.room.area, mine: false };
 
   // 재는 동안에는 앞서 잰 그림을 남긴다
-  const now = { rows, mine, other, basis: basisLine(money, mine) }, drawing = useRef(now);
+  const now = { rows, mine, basis: basisLine(money, mine) }, drawing = useRef(now);
   useEffect(() => { if (!waiting) drawing.current = now; });
   const drawn = waiting ? drawing.current : now;
 
@@ -263,23 +268,24 @@ export function RoomCheck({ places, shown, picks, weeks, answers, basis, contrac
   const noRent = text.rent !== "" && Number(text.rent) <= 0, tooBig = money.rent >= 1000 || money.deposit >= 100_000;
 
   const askedFor = <GenRankSource since={weeks.at(-1)} week={week} question={Q_JACHI} />;
-  // 견줄 동네의 계약이 적어 테두리를 못 그으면 그 동네를 말한다
-  const line = waiting ? (file.state === "error" ? "신고된 계약을 받지 못했어요" : "신고된 계약을 찾고 있어요") : mine.room && !other ? widerLine(there, null) : widerLine(mine, other);
+  const late = waiting && (file.state === "error" ? "신고된 계약을 받지 못했어요" : "신고된 계약을 찾고 있어요");
+  // 견줄 동네의 계약이 적으면 그 동네를 말한다
+  const line = late || (mine.room && !other ? widerLine(there, null) : widerLine(mine, other));
 
   return (
     <>
-      <FirstRoom words={ROOM_WORDS} dongs={drawn.rows} here={drawn.mine} other={drawn.other} rent={money.rent} basis={`${drawn.basis}${scanned ? " 내\u00a0방은 화장실처럼 따로 막힌 곳은 빼고 어림한 크기예요." : ""}`} line={line} doubt={doubt && <>{doubt} <a href={`/scan${carried}`}>다시 재기</a></>} most={Math.max(...shown.flatMap(({ by }) => by.map(({ room }) => room?.area ?? 0)))}
+      <FirstRoom words={ROOM_WORDS} dongs={drawn.rows} here={drawn.mine} base={{ ...base, name: baseName }} rent={money.rent} basis={`${drawn.basis}${scanned || (heard === null && base.as !== "sample") ? ` ${josa(baseName, "은", "는")} 화장실처럼 따로 막힌 곳은 빼고 어림한 크기예요.` : ""}`} line={late || widerLine(mine, { label: baseName, area: base.area, mine: true })} doubt={(areaLine || doubt) && <>{areaLine} {doubt && <>{doubt} <a href={`/scan${carried}`}>다시 재기</a></>}</>} most={Math.max(...shown.flatMap(({ by }) => by.map(({ room }) => room?.area ?? 0)))}
         onPlace={(name) => moveTo(byName.get(name)!)} onRent={(rent) => write({ rent: String(rent) })}
-        notice={notebook.rooms.length > 0 && (
+        notice={(notebook.rooms.length > 0 || scans.length > 0) && (
           <div className="notice again">
-            <b><a href="#paper">적어 둔 방 {notebook.rooms.length}곳 보기</a></b>
+            {scans.length > 0 && <b><a href={`/scan?kept${carried}`}>{SCAN_WORDS.kept.link(scans.length)}</a></b>}
+            {notebook.rooms.length > 0 && <b><a href="#paper">적어 둔 방 {notebook.rooms.length}곳 보기</a></b>}
             {news.length > 0 && <p><a href={genrankQuestion(Q_JACHI)}>GenRank.com</a>에 {dayName(week)} 주 답 {answers[0]}개가 나왔어요. 그중 {keep(news.map(newsLine).join(" "))}</p>}
           </div>
         )}
         source={<><p><a href="#mine">보증금이나 집 종류 바꾸기</a></p><p>{keep(`동네는 AI 답 ${sum(answers)}개가 추천한 곳 중 계약이 많은 ${shown.length}곳이에요.`)}</p>{askedFor}</>}>
         {/* /scan에만 붙는 헤더가 있어서 Link가 아니라 문서를 새로 받는다 */}
-        <a className="pick main" href={`/scan${carried}`}>{scanned ? "지금 있는 방 다시 재기" : "지금 있는 방이랑 비교하기"}</a>
-        <p>{areaLine ?? keep("휴대폰 카메라로 지금 있는 방이 몇 평인지 재요.")}</p>
+        <a className="pick main" href={`/scan${carried}`}>{scanned || scans.length > 0 ? "방 다시 찍기" : "내 방 찍기"}</a>
       </FirstRoom>
       <Building words={ROOM_WORDS} dongs={drawn.rows} wide={wide} here={drawn.mine} line={line} basis={drawn.basis} rent={money.rent} onPlace={(name) => moveTo(byName.get(name)!)} onRent={(rent) => write({ rent: String(rent) })} source={askedFor} />
 
@@ -297,7 +303,7 @@ export function RoomCheck({ places, shown, picks, weeks, answers, basis, contrac
           <div className="field heard">
             <label htmlFor="room-area">본 방 넓이를 들었다면 (㎡)</label>
             <input id="room-area" type="number" placeholder="예: 20" inputMode="decimal" min={1} max={areaMax} step="any" value={area} onChange={(e) => setArea(e.target.value)} />
-            <p>{areaLine ?? "넣으면 맨 위의 방에 본 방 테두리가 겹쳐요."}{doubt && ` ${doubt}`}</p>
+            <p>{areaLine ?? "넣으면 맨 위의 그림이 그 넓이의 방으로 바뀌어요."}{scanned && doubt && ` ${doubt}`}</p>
           </div>
         </div>
         <div className="tune-result">

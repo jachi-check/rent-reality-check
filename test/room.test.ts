@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkRoom, newsSince, readNotebook, writeNotebook, type Room, type SavedRoom } from "../lib/room.ts";
+import { baseRoom, checkRoom, newsSince, readNotebook, writeNotebook, type Room, type SavedRoom } from "../lib/room.ts";
+import type { KeptRoom } from "../lib/scan/kept.ts";
 import type { Contract } from "../lib/types.ts";
 
 const home = (deposit: number, rent: number, house: Contract["house"] = "연립다세대"): Contract => ({ deposit, rent, area: 20, house, built: 2000, floor: 2 });
@@ -62,6 +63,19 @@ test("덜 적힌 옛 방은 빈칸으로 채우고, 바뀐 동네 이름은 지�
   assert.deepEqual(read({ rooms: [{ ...kept, fee: "7", visit: "12/26", done: "fee" }, { ...kept, visit: "2026-13-40", fee: null, done: [3] }] }).rooms, [bare, bare]);
   assert.equal(read({ rooms: [{ ...kept, place: "홍대입구" }] }).rooms[0]!.place, "홍대");
   assert.deepEqual([16.5, 0, "16", undefined].map((area) => read({ rooms: [{ ...kept, area }] }).rooms[0]!.area), [16.5, null, null, null]);
+});
+
+test("첫 화면의 바탕 방은 적은 넓이, 지금 사는 방, 가장 나중에 본 방, 예시 방 차례로 고른다", () => {
+  const scan = (as: KeptRoom["as"], area: number): KeptRoom => ({ id: String(as), as, day: "2026-12-31", corners: [[0, area / 3], [3, area / 3], [3, 0], [0, 0]], holes: [], high: 2.4, area, doubt: true, deposit: null, rent: null });
+  const [home, one, two] = [scan("home", 12), scan(1, 15), scan(2, 18)];
+  assert.equal(baseRoom(null, [home, one, two]), home);
+  assert.equal(baseRoom(null, [one, two]), two);
+  assert.deepEqual([baseRoom(null, []).as, baseRoom(null, []).area], ["sample", 12.8]);
+  // 적은 넓이와 같은 방을 남겨 뒀으면 그 모양이고, 없으면 그 넓이의 네모다. 넓이가 같지 않은 방의 모양은 쓰지 않는다
+  assert.equal(baseRoom(15, [home, one, two]), one);
+  const square = baseRoom(16, [home, one, two]);
+  assert.deepEqual([square.as, square.area, square.doubt, square.bed], [null, 16, false, undefined]);
+  assert.deepEqual(square.corners, [[-2, 2], [2, 2], [2, -2], [-2, -2]]);
 });
 
 test("새 주가 나오면 적어 둔 동네마다 말한 답 수의 앞뒤를 낸다", () => {

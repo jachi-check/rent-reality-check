@@ -1,4 +1,5 @@
 import type { PlaceNews, RoomCheck } from "./room.ts";
+import type { KeptRoom } from "./scan/kept.ts";
 import type { Choice, Opening } from "./scan/outline.ts";
 import { ENOUGH, type Money, type Rank, shareHash, type Shared, type SizeRow } from "./size.ts";
 import type { Claim, House, Said, Verdict } from "./types.ts";
@@ -55,7 +56,8 @@ export const countedBy = (v: Verdict) =>
 
 /** 받침이 있으면 앞의 조사, 없으면 뒤의 조사를 붙인다. */
 export function josa(word: string, withFinal: string, without: string) {
-  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  // 숫자는 읽는 소리의 받침을 본다
+  const last = word.at(-1) ?? "", code = (/\d/.test(last) ? "영일이삼사오육칠팔구"[Number(last)]! : last).charCodeAt(0) - 0xac00;
   return word + (code >= 0 && code < 11172 && code % 28 > 0 ? withFinal : without);
 }
 
@@ -74,6 +76,21 @@ export function widerLine(here: SizeRow, other: Other | null): string {
   const name = `${shortName(here.name)} 방`, label = other.mine ? other.label : `${other.label} 방`, wider = widerBy(here.room.area, other.area), start = other.mine ? "" : "같은 돈이면 ", who = other.mine ? `${josa(name, "이", "가")} ` : "";
   if (wider === 0) return `${josa(name, "과", "와")} ${josa(label, "은", "는")} 크기가 같아요`;
   return wider > 0 ? `${start}${josa(label, "이", "가")} ${other.mine ? `${name}보다 ` : ""}${wider}평 넓어요` : `${start}${who}${label}보다 ${-wider}평 넓어요`;
+}
+/** 찍은 방끼리는 이만큼(평) 안쪽으로 차이 나면 비슷하다고 본다. */
+const ALIKE = 0.3;
+/** 찍은 방과, 부르는 이름 */
+export type Laid = Pick<KeptRoom, "area" | "deposit" | "rent"> & { name: string };
+/** 찍은 두 방을 견준 말을 한 줄에 하나씩. 늘 넓은 쪽과 월세가 비싼 쪽을 말하고, 한쪽이라도 안 적은 돈은 말하지 않는다. */
+export function laidLines(mine: Laid, other: Laid): string[] {
+  const wider = widerBy(mine.area, other.area), more = (by: number, says: string) => `${josa((by > 0 ? other : mine).name, "이", "가")} ${says}`;
+  const [rent, deposit] = (["rent", "deposit"] as const).map((key) => (mine[key] === null || other[key] === null ? null : other[key] - mine[key])) as [number | null, number | null];
+  const lines = [Math.abs(wider) <= ALIKE ? "두 방은 크기가 비슷해요" : more(wider, `${Math.abs(wider)}평 더 넓어요`)];
+  if (rent !== null) lines.push(rent === 0 ? "월세는 같아요" : `월세는 ${more(rent, `${won(Math.abs(rent))} 비싸요`)}`);
+  if (deposit === 0) lines.push("보증금은 같아요");
+  // 월세 줄에서 부른 방의 이야기를 이어 간다. 이름을 또 부르면 휴대폰에서 줄이 갈린다
+  else if (deposit !== null) lines.push(rent ? `보증금은 ${won(Math.abs(deposit))} ${rent * deposit > 0 ? "많아요" : "적어요"}` : `보증금은 ${more(deposit, `${won(Math.abs(deposit))} 많아요`)}`);
+  return lines;
 }
 /** 평수 옆에 두는 조건. 무엇을 몇 건 세었고 어디까지 들어간 넓이인지 */
 export function basisLine({ house, deposit, rent }: Money, { name, n, room }: SizeRow): string {
@@ -161,18 +178,25 @@ export function newsLine({ place, before, now }: PlaceNews): string {
 /** "마곡동·내발산동·등촌동"처럼 긴 이름이 가운뎃점 뒤에서 줄을 바꾸게 한다. */
 export const breakable = (name: string) => name.replaceAll("·", "·\u200b");
 
-/** 첫 화면의 방 모형(FirstRoom.tsx)과 건물 그림(Building.tsx)에 나오는 말. 영어 화면은 같은 꼴의 말을 건넨다. */
+/** 방 이름과 평수 사이. "본 방 9 9.1평"이 한 숫자로 읽히지 않게 번호 뒤에는 쉼표를 넣는다. */
+const pause = (name: string) => (/\d$/.test(name) ? ", " : " ");
+/** 찍은 방의 그림을 못 보는 사람에게 읽어 줄 말 */
+const planLine = (name: string, walls: number, size: string, other: { name: string; size: string } | null) => `위에서 비스듬히 내려다본 ${name}. 벽 ${walls}개, 약 ${size}${other ? `, 겹쳐 그은 ${other.name}${pause(other.name)}${other.size}` : ""}`;
+
+/** 첫 화면의 방(FirstRoom.tsx)과 건물 그림(Building.tsx)에 나오는 말. 영어 화면은 같은 꼴의 말을 건넨다. */
 export const ROOM_WORDS = {
-  keep, won, name: shortName, size: pyeong,
+  keep, won, name: shortName, size: pyeong, pause,
   /** 바닥에 눕힌 글자의 크기(cm) */
-  letters: { name: (_name: string) => 29, size: 95 },
-  title: ["AI가 추천한 동네,", "방은 이만해요"],
-  lead: "동네를 누르거나 월세를 밀어 보세요. 서울에 신고된 계약만큼 벽이 움직여요.",
-  /** inside면 other가 이 방 안에 칠해진다 */
-  picture: (name: string, size: string, other: string | null, inside: boolean) => `${name} 방 ${size}${other ? `, ${inside ? "그 안에 칠한" : "겹쳐 그은"} ${other}` : ""}`,
-  unknown: "아직 몰라요", places: "동네", rent: "월세",
+  letters: { mine: 29, size: 95 },
+  title: ["내 방 위에", "동네 방 겹치기"],
+  lead: "방에서 휴대폰을 들고 한 바퀴 돌면 AI가 평면도를 그려요. 그 위에 같은 돈의 동네 방을 겹쳐 줘요.",
+  /** other는 겹친 동네다 */
+  picture: (name: string, walls: number, size: string, other: { name: string; size: string } | null) => planLine(name, walls, size, other && { ...other, name: `${other.name} 방` }),
+  /** 동네 이름들 위의 작은 제목 */
+  suggested: "AI가 추천한 동네", places: "동네", rent: "월세",
   tick: (rent: number) => String(rent), tickUnit: "만 원",
-  shape: "모양은 계약에 없어서 네모로 그렸어요.",
+  /** 동네 방을 바탕 방(name)의 모양대로 그린 까닭. 바탕 방도 넓이만 알면 isSquare다. */
+  shape: (name: string, isSquare: boolean) => (isSquare ? "모양은 몰라서 두 방을 다 네모로 그렸어요." : `동네 방의 모양은 계약에 없어서 ${josa(name, "과", "와")} 같은 모양으로 그렸어요.`),
   building: {
     title: ["월세가 같아도", "동네마다 방이 달라요"],
     lead: (n: number) => `AI가 추천한 서울 동네 ${n}곳을 신고된 계약으로 쟀어요. 옆으로 긴 방이 넓은 방이에요.`,
@@ -184,8 +208,8 @@ export type RoomWords = typeof ROOM_WORDS;
 /** 방 찍기(ScanRoom.tsx)에 나오는 말과 돌아갈 주소. 영어 화면은 같은 꼴의 말을 건넨다. */
 export const SCAN_WORDS = {
   keep, name: shortName, size: pyeong, metres, basis: basisLine,
-  /** 고른 동네와 내 방(㎡)을 견준 한 줄 */
-  wider: (at: SizeRow, area: number | null) => widerLine(at, area === null ? null : { label: "내\u00a0방", area, mine: true }),
+  /** 고른 동네와 찍은 방(㎡)을 견준 한 줄 */
+  wider: (at: SizeRow, area: number | null) => widerLine(at, area === null ? null : { label: "이\u00a0방", area, mine: true }),
   /** 첫 화면의 주소. link는 거기에 동네와 돈을 실은 것이고, linkName은 그 주소에 적히는 동네 이름이다. */
   home: "/", linkName: (name: string) => name, link: (shared: Shared) => `/${shareHash(shared)}`,
 
@@ -222,28 +246,49 @@ export const SCAN_WORDS = {
     right: "오른쪽을 더 비춰 주세요", left: "왼쪽을 더 비춰 주세요", door: "문을 천장부터 바닥까지 비춰 주세요", over: "다 봤어요, 멈춰도 돼요",
   },
 
-  about: (size: string) => `약 ${size}`, mine: "내 방",
+  /** mine은 방금 찍은 방의 이름이다. 보러 간 방일 수도 있어서 내 방이라고 하지 않는다. */
+  about: (size: string) => `약 ${size}`, mine: "이\u00a0방",
   /** 바닥에 눕힌 글자의 크기(cm) */
   letters: { mine: 29, size: 95 },
   /** 큰 글씨의 크기를 다른 단위로 적은 것 */
   exact: (area: number) => `${area.toFixed(1)}㎡`,
   slanted: "비스듬한 벽이 있는 방", bent: "한쪽이 꺾인 방", nook: "통로나 움푹한 곳이 있는 방", holes: (name: Opening["name"], n: number) => `${name}\u00a0${n}개`,
-  unseen: "벽이 잘 안 보인 곳이 많아서 크게\u00a0틀릴\u00a0수\u00a0있어요.", noDoor: "문을 위아래로 다 못 봐서 크게\u00a0틀릴\u00a0수\u00a0있어요.",
-  picture: (walls: number, size: string, other: { name: string; size: string } | null) => `위에서 비스듬히 내려다본 내 방. 벽 ${walls}개, 약 ${size}${other ? `, 겹쳐 그은 ${other.name} 방 ${other.size}` : ""}`,
+  unseen: "벽이 잘 안 보인 곳이 많아서 크게\u00a0틀릴\u00a0수\u00a0있어요.", askew: "사진끼리 잘 이어지지 않아서 크게\u00a0틀릴\u00a0수\u00a0있어요.", noDoor: "문을 위아래로 다 못 봐서 크게\u00a0틀릴\u00a0수\u00a0있어요.",
+  picture: (walls: number, size: string, other: { name: string; size: string } | null) => planLine("이\u00a0방", walls, size, other && { ...other, name: `${other.name} 방` }),
   pick: "동네를 누르면 그 동네 방과 견줘 줘요", failed: "신고된 계약을 받지 못했어요", waiting: "신고된 계약을 찾고 있어요",
-  places: "겹쳐 볼 동네", ceiling: "천장 높이", high: (metres: string) => `${metres}m`,
+  places: "겹쳐 볼 방", ceiling: "천장 높이", high: (metres: string) => `${metres}m`,
   shapes: { 네모: "모양이 달라요? 네모난 방으로 보기", 꺾임: "모양이 달라요? 꺾인 방으로 보기" } satisfies Record<Choice, string>,
   /** high는 어림에 쓴 천장 높이(m) */
   rough: (_high: string) => "화장실처럼 따로 막힌 곳은 빼고 어림한 크기라, 같은 방도 다시 재면 한두 평 달라져요. 천장이 이 높이라고 봤으니, 다르면 밀어서 맞춰 주세요.",
   compare: "월세 바꿔 가며 비교하기",
 
+  /** 찍은 방을 남기고 겹쳐 볼 때. keptExample은 예시 방에 겹쳐 볼 방의 이름이다. */
+  keptExample: "예시로 남겨 둔 방", keptName: (as: KeptRoom["as"]) => (as === "home" ? "지금 사는 방" : `본\u00a0방\u00a0${as}`),
+  laid: laidLines, laidPicture: planLine, pause,
+  /** doubtful은 크게 틀릴 수 있는 방의 이름 */
+  laidRough: (doubtful?: string) => `두 방 다 어림한 크기라 차이도 어림이에요.${doubtful ? ` ${josa(doubtful, "은", "는")} 크게\u00a0틀릴\u00a0수\u00a0있어요.` : ""}`,
+  kept: {
+    keep: { home: "지금 사는 방으로 남기기", seen: "본 방으로 남기기" },
+    done: (as: KeptRoom["as"]) => (as === "home" ? "지금 사는 방으로 남겼어요" : `본\u00a0방\u00a0${as}${"036".includes(String(as % 10)) ? "으로" : "로"} 남겼어요`),
+    /** 돈을 적는 칸의 1이 몇 원인지. 만 원으로 적는다 */
+    won: 10_000,
+    deposit: "보증금 (만\u00a0원)", rent: "월세 (만\u00a0원)", remove: "지우기", undo: "되돌리기", removed: (name: string) => `${josa(name, "을", "를")} 지웠어요.`,
+    only: "이\u00a0기기에만 남아요.", blank: "돈은 비워 둬도 돼요.", swapped: "앞서 남긴 지금 사는 방과 바꿨어요. 지우면 되돌아와요.",
+    unsaved: "이 브라우저가 저장을 막고 있어서 이 화면을 떠나면 사라져요.",
+    title: "남겨 둔 방", list: "겹쳐 볼 방 두 개", more: "하나 더 누르면 겹쳐 봐요", alone: "하나 더 찍어 남기면 겹쳐 봐요",
+    paid: ({ deposit, rent }: Pick<KeptRoom, "deposit" | "rent">) => [deposit === null ? "" : `보증금 ${won(deposit)}`, rent === null ? "" : `월세 ${won(rent)}`].filter(Boolean).join(", "),
+    day: (iso: string) => `${dayName(iso)}에 찍음`, doubt: "크게\u00a0틀릴\u00a0수\u00a0있어요",
+    /** 첫 화면에서 남겨 둔 방으로 가는 링크 */
+    link: (n: number) => (n > 1 ? `찍어 둔 방 ${n}개 겹쳐 보기` : "찍어 둔 방 보기"),
+  },
+
   /** 예시 방을 찍을 때 위의 말 대신 쓰는 말 */
   example: {
     opening: "예시 방을 여는 중이에요", early: "다 받으면 영상이 시작돼요", again: "다시 보기", notYet: "예시 방을 열지 못했어요", never: "여기서는 볼 수 없어요",
     lost: ["벽을 충분히 찾지 못했어요", "다시 보기를 누르면 AI가 예시 방을 처음부터 다시 찾아요."],
-    about: (size: string) => `예시 방은 약\u00a0${size}`, mine: "예시 방", letters: { mine: 29, size: 95 },
+    about: (size: string) => `예시 방은 약\u00a0${size}`, mine: "예시\u00a0방", letters: { mine: 29, size: 95 },
     wider: (at: SizeRow, area: number | null) => widerLine(at, area === null ? null : { label: "예시\u00a0방", area, mine: true }),
-    picture: (walls: number, size: string, other: { name: string; size: string } | null) => `위에서 비스듬히 내려다본 예시 방. 벽 ${walls}개, 약 ${size}${other ? `, 겹쳐 그은 ${other.name} 방 ${other.size}` : ""}`,
+    picture: (walls: number, size: string, other: { name: string; size: string } | null) => planLine("예시 방", walls, size, other && { ...other, name: `${other.name} 방` }),
     rough: (_high: string) => "컴퓨터로 12.8㎡가 되게 그린 방이에요. AI는 그 숫자를 모르고 영상만 보고 쟀어요. 천장이 이 높이라고 보고 어림한 넓이예요.",
   },
 };

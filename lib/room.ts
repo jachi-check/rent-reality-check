@@ -1,4 +1,6 @@
 import { HOUSES, type Contract, type House } from "./types.ts";
+import { HIGH, sideOf } from "./model-room.ts";
+import type { KeptRoom } from "./scan/kept.ts";
 import { widerThan } from "./size.ts";
 import { convertedRent, median, MIN_CONTRACTS, wolse } from "./verdict.ts";
 
@@ -40,8 +42,24 @@ export function checkRoom(contracts: Contract[], room: Room): RoomCheck {
 
 export const sameRoom = (a: Room, b: Room) => a.place === b.place && a.house === b.house && a.deposit === b.deposit && a.rent === b.rent && a.area === b.area;
 
-const isAmount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
-const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+/** 첫 화면에서 동네 방을 겹쳐 볼 바탕 방 */
+export type BaseRoom = Pick<KeptRoom, "corners" | "holes" | "high" | "area" | "doubt"> & {
+  /** 어느 방의 모양인지. 남겨 둔 방이면 그 자리고, 넓이만 알아서 네모로 그리면 null이다. */
+  as: KeptRoom["as"] | "sample" | null;
+  /** 침대의 머리를 댈 벽. 예시 방에만 놓는다. */
+  bed?: number;
+};
+/** 찍은 방이 없을 때 보여 주는 방 */
+const SAMPLE: BaseRoom = { as: "sample", corners: [[-1.4, 2.4], [1.2, 2.4], [1.2, 0.4], [2.6, 0.4], [2.6, -1.5], [-1.4, -1.5]], holes: [{ name: "창", wall: 0, from: 0.5, to: 2.1 }], high: HIGH, area: 12.8, doubt: false, bed: 1 };
+/** 적거나 방금 찍은 넓이(heard)가 있으면 그 방, 없으면 지금 사는 방, 가장 나중에 본 방, 예시 방 차례로 고른다. */
+export function baseRoom(heard: number | null, kept: KeptRoom[]): BaseRoom {
+  if (heard === null) return kept.find((r) => r.as === "home") ?? kept.at(-1) ?? SAMPLE;
+  const half = sideOf(heard) / 2;
+  return kept.find((r) => r.area === heard) ?? { as: null, corners: [[-half, half], [half, half], [half, -half], [-half, -half]], holes: [], high: HIGH, area: heard, doubt: false };
+}
+
+export const isAmount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+export const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 
 function readRoom(raw: unknown, placeNames: ReadonlyMap<string, string>): SavedRoom | null {
   const r = (raw ?? {}) as Partial<Record<keyof SavedRoom, unknown>>;

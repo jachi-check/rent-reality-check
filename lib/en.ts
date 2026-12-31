@@ -5,7 +5,7 @@ import { ENOUGH, type Money, opening, type Opening, type Rank, shareHash, type S
 import type { House, Verdict } from "./types.ts";
 import { MIN_CONTRACTS } from "./verdict.ts";
 import type { Checked, PlacePage, Site } from "./view.ts";
-import type { Other, RoomWords, ScanWords } from "./words.ts";
+import type { Laid, Other, RoomWords, ScanWords } from "./words.ts";
 
 /** 영어 화면과 에이전트 답에 쓰는 말. 안에서 쓰는 단위는 만 원이고, 밖으로는 원으로 적는다. */
 export const wonOf = (man: number) => Math.round(man * 10) * 1000;
@@ -40,8 +40,8 @@ export const roomSentence = (place: string, check: RoomCheck) =>
     ? tooFew(place, check.n)
     : `${share(check.share)} of ${contractCount(check.n)} in ${place} are cheaper than this room.`;
 
-/** "Sillim-dong, Gwanak-gu" → "Sillim-dong" */
-export const shortEn = (name: string) => name.split(",")[0]!;
+/** "Sillim-dong, Gwanak-gu" → "Sillim". 구 이름은 "Nowon-gu" 그대로다. */
+export const shortEn = (name: string) => name.split(",")[0]!.replace("-dong", "");
 export const sqft = (area: number) => Math.round(area * 10.7639);
 export const sizeEn = (area: number) => `${area} m² (${sqft(area)} sq ft)`;
 
@@ -61,19 +61,39 @@ export function sizeLineEn(here: SizeRow, there: SizeRow): string {
     newer === null ? "" : newer === 0 ? " and the same age" : ` and ${years} ${years === 1 ? "year" : "years"} ${newer < 0 ? "older" : "newer"}`}.`;
 }
 
+const widerBy = (from: number, to: number) => Math.round((to - from) * 10) / 10;
+const gapEn = (a: number, b: number) => `${Math.abs(widerBy(a, b))} m² (${Math.abs(sqft(a) - sqft(b))} sq ft)`;
+const lower = (name: string) => `${name[0]!.toLowerCase()}${name.slice(1)}`;
+/** 문장에서 부르는 방 이름. 바닥과 이름표에는 짧게 적는다. "Sample" → "The sample room" */
+const calledEn = (name: string) => (/sample$/i.test(name) ? `The ${lower(name)} room` : name);
+
 /** 첫 화면 그림 아래의 한 줄. 늘 넓은 쪽을 말하고, 피트는 화면에 적힌 두 크기의 차와 같다. words.ts의 widerLine과 같다. */
 export function widerLineEn(here: SizeRow, other: Other | null): string {
   const name = shortEn(here.name);
   if (!here.room || !other) return `Too few contracts were reported in ${name} at this rent.`;
-  const wider = Math.round((other.area - here.room.area) * 10) / 10;
-  const more = `${Math.abs(wider)} m² (${Math.abs(sqft(other.area) - sqft(here.room.area))} sq ft)`;
+  const wider = widerBy(here.room.area, other.area), more = gapEn(here.room.area, other.area);
   if (other.mine) {
-    const seen = `${other.label[0]!.toLowerCase()}${other.label.slice(1)}`;
-    return wider === 0 ? `${other.label} is the same size as a typical ${name} room.` : wider > 0 ? `${other.label} is ${more} larger than a typical ${name} room.` : `A typical ${name} room is ${more} larger than ${seen}.`;
+    const seen = calledEn(other.label);
+    return wider === 0 ? `${seen} is the same size as a ${name} room.` : wider > 0 ? `${seen} is ${more} larger than a ${name} room.` : `A ${name} room is ${more} larger than ${lower(seen)}.`;
   }
   if (wider === 0) return `For the same money, rooms in ${name} and ${other.label} are the same size.`;
   return `For the same money, you’d get ${more} more in ${wider > 0 ? other.label : `${name} than in ${other.label}`}.`;
 }
+/** 찍은 두 방을 견준 말을 한 줄에 하나씩. 고르는 규칙은 words.ts의 laidLines와 같고, 비슷하다고 보는 1 m²는 거기의 0.3평이다. */
+export function laidLinesEn(mine: Laid, other: Laid): string[] {
+  const wider = widerBy(mine.area, other.area), more = (by: number) => calledEn((by > 0 ? other : mine).name);
+  const [rent, deposit] = (["rent", "deposit"] as const).map((key) => (mine[key] === null || other[key] === null ? null : other[key] - mine[key])) as [number | null, number | null];
+  const lines = [Math.abs(wider) <= 1 ? "The two rooms are about the same size." : `${more(wider)} is ${gapEn(mine.area, other.area)} larger.`];
+  if (rent !== null) lines.push(rent === 0 ? "The rent is the same." : `${more(rent)} costs ${money(Math.abs(rent))} more a month.`);
+  if (deposit === 0) lines.push("The deposit is the same.");
+  // 월세 줄에서 부른 방의 이야기를 이어 간다
+  else if (deposit !== null) lines.push(rent ? `Its deposit is ${money(Math.abs(deposit))} ${rent * deposit > 0 ? "higher" : "lower"}.` : `${more(deposit)} has a deposit ${money(Math.abs(deposit))} higher.`);
+  return lines;
+}
+/** 찍은 방의 넓이가 크게 틀릴 수 있을 때. 까닭은 찍은 화면에서만 말한다. */
+export const doubtEn = (name: string) => `The size of ${lower(calledEn(name))} could be far off.`;
+/** 찍은 방의 넓이에 무엇이 빠졌는지 */
+export const leftOutEn = (name: string) => `The size of ${lower(calledEn(name))} is an estimate that leaves out closed-off spaces like the bathroom.`;
 /** 방 크기 옆에 두는 조건. words.ts의 basisLine과 같다. */
 export function basisLineEn({ house, deposit, rent }: Money, { name, n, room }: SizeRow): string {
   const at = `in ${shortEn(name)} at about ${money(rent)} a month with a ${money(deposit)} deposit (${HOUSE_EN[house].toLowerCase()}s only)`;
@@ -81,17 +101,23 @@ export function basisLineEn({ house, deposit, rent }: Money, { name, n, room }: 
   return `This is the middle size of ${contractCount(n)} ${at}. It includes the kitchen and bathroom.`;
 }
 
+/** 방 이름과 크기 사이. "Room 2 20 m²"가 한 숫자로 읽히지 않게 번호 뒤에는 쉼표를 넣는다. */
+const pause = (name: string) => (/\d$/.test(name) ? ", " : " ");
+/** 방 그림을 못 보는 사람에게 읽어 줄 말 */
+const planLineEn = (name: string, walls: number, size: string, other: { name: string; size: string } | null) =>
+  `${calledEn(name)} from above, at an angle. ${walls} walls, about ${size}${other ? `, with an outline of ${lower(calledEn(other.name))}, ${other.size}` : ""}`;
+const dongRoom = (other: { name: string; size: string } | null) => other && { ...other, name: `a ${shortEn(other.name)} room` };
+
 /** 첫 화면의 방 모형과 건물 그림에 나오는 말. 한국어는 words.ts의 ROOM_WORDS다. */
 export const ROOM_WORDS_EN: RoomWords = {
-  keep: (line) => keepEn(line), won: money, name: shortEn, size: (area) => `${area} m²`,
-  // 로마자 이름은 한글 이름의 세 배쯤 길다. 가장 좁은 방의 바닥에도 들어가는 크기다
-  letters: { name: (name) => Math.min(29, 400 / name.length), size: 64 },
-  title: ["AI picked the spot.", "Here’s the room."],
-  lead: "Tap a neighborhood or slide the rent. The walls move to match contracts reported in Seoul.",
-  picture: (name, size, other, inside) => `A room in ${name}, ${size}${other ? `, with ${inside ? `${other} painted inside it` : `an outline of ${other}`}` : ""}`,
-  unknown: "Size unknown", places: "Neighborhood", rent: "Monthly rent",
+  keep: (line) => keepEn(line), won: money, name: shortEn, size: (area) => `${area} m²`, pause,
+  letters: { mine: 29, size: 95 },
+  title: ["Lay a Seoul room", "over yours"],
+  lead: "Turn once with your phone and AI draws your floor plan. A\u00a0room at your rent goes on top.",
+  picture: (name, walls, size, other) => planLineEn(name, walls, size, dongRoom(other)),
+  suggested: "Neighborhoods AI recommends", places: "Neighborhood", rent: "Monthly rent",
   tick: short, tickUnit: "",
-  shape: "Contracts don’t say what shape a room is, so it’s drawn as a square.",
+  shape: (name, isSquare) => (isSquare ? "The shapes aren’t known, so both rooms are drawn as squares." : `The Seoul room copies the shape of ${lower(calledEn(name))}, since contracts don’t give one.`),
   building: {
     title: ["Same rent,", "different room"],
     lead: (n) => `Here are ${n} Seoul neighborhoods AI recommends, measured from reported contracts. The longer the room, the bigger it is.`,
@@ -118,14 +144,14 @@ const HOLES = { 창: "window", 문: "door" };
 /** 방 찍기(ScanRoom.tsx)에 나오는 말. 한국어는 words.ts의 SCAN_WORDS다. */
 export const SCAN_WORDS_EN: ScanWords = {
   keep: (line) => keepEn(line), name: shortEn, size: ROOM_WORDS_EN.size, metres: metresEn, basis: basisLineEn,
-  wider: (at, area) => widerLineEn(at, area === null ? null : { label: "Your room", area, mine: true }),
+  wider: (at, area) => widerLineEn(at, area === null ? null : { label: "This room", area, mine: true }),
   home: "/en", linkName, link: (shared) => linkEn(shared),
 
   title: ["Turn around once.", "Get a floor plan."],
   lead: "Stand in the middle of the room, hold your phone upright and turn slowly. AI finds the walls, ceiling, windows and doors, and draws the plan.",
   sample: "An arrow turning right, all the way around, in the middle of an L-shaped room",
   open: "Scan my room", opening: "Turning on the camera", again: "Scan again", quit: "Go back without measuring", typeIn: "Type the size if you know it",
-  privacy: "The camera view is read on your phone and isn’t sent anywhere. The first time, a 35 MB AI model is downloaded, so use Wi-Fi.",
+  privacy: "Camera images stay on your phone. The first time, a 35 MB AI model is downloaded, so use Wi-Fi.",
   see: "Try a sample room",
   seeing: "AI looks around a computer-drawn room and draws its floor plan. The first time, a 35\u00a0MB AI model is downloaded.",
   qr: { src: "/qr-en.svg", alt: "QR code that opens this page on your phone", say: "Your own room needs a phone. Point its camera here to open this page." },
@@ -151,23 +177,40 @@ export const SCAN_WORDS_EN: ScanWords = {
     right: "Show more to the right", left: "Show more to the left", door: "Show a door from ceiling to floor", over: "All done, you can stop",
   },
 
-  about: (size) => `About ${size}`, mine: "Your room", letters: { mine: 56, size: 95 }, exact: (area) => `${sqft(area)} sq ft`,
+  about: (size) => `About ${size}`, mine: "This room", letters: { mine: 56, size: 95 }, exact: (area) => `${sqft(area)} sq ft`,
   slanted: "one slanted wall", bent: "L-\u2060shaped", nook: "a hallway or nook", holes: (name, n) => `${n}\u00a0${HOLES[name]}${n === 1 ? "" : "s"}`,
-  unseen: "Many walls were hard to see, so this could be far off.", noDoor: "No door was seen from top to bottom, so this could be far off.",
-  picture: (walls, size, other) => `Your room from above, at an angle. ${walls} walls, about ${size}${other ? `, with an outline of a ${shortEn(other.name)} room, ${other.size}` : ""}`,
+  unseen: "Many walls were hard to see, so this could be far off.", askew: "Neighboring photos didn’t line up, so this could be far off.", noDoor: "No door was seen from top to bottom, so this could be far off.",
+  picture: (walls, size, other) => planLineEn("This room", walls, size, dongRoom(other)),
   pick: "Tap a neighborhood to compare its rooms", failed: "The reported contracts did not load.", waiting: "Looking up the reported contracts.",
-  places: "Neighborhood to compare", ceiling: "Ceiling height", high: (metres) => `${metres} m`,
+  places: "Room to lay on top", ceiling: "Ceiling height", high: (metres) => `${metres} m`,
   shapes: { 네모: "Wrong shape? Make it a rectangle", 꺾임: "Wrong shape? Make it L-shaped" },
-  rough: (high) => `This is an estimate, and scanning the same room again can change it by 35 to 70 sq ft. Closed-off spaces like the bathroom are left out. It takes the ceiling as ${high} m high, so move the slider if yours is different.`,
+  rough: (high) => `This is an estimate, and scanning the same room again can change it by 35 to 70 sq ft. Closed-off spaces like the bathroom are left out. It assumes a ${high}\u00a0m ceiling, so move the slider if yours is different.`,
   compare: "Compare at other rents",
+
+  // 찍은 방을 남길 때 "Your room"은 지금 사는 방, "Room 1"은 보러 간 방이다. 방금 찍어서 아직 안 남긴 방은 "This room"이다
+  keptExample: "Saved sample", keptName: (as) => (as === "home" ? "Your room" : `Room\u00a0${as}`),
+  laid: laidLinesEn, laidPicture: planLineEn, pause,
+  laidRough: (doubtful) => `Both sizes are estimates, so the difference is only rough.${doubtful ? ` ${doubtEn(doubtful)}` : ""}`,
+  kept: {
+    keep: { home: "Save as my room", seen: "Save as a room I saw" },
+    done: (as) => (as === "home" ? "Saved as your room" : `Saved as room\u00a0${as}`),
+    won: 1,
+    deposit: "Deposit (₩)", rent: "Rent (₩ a\u00a0month)", remove: "Delete", undo: "Undo", removed: (name) => `Deleted ${lower(name)}.`,
+    only: "Saved rooms stay on this device.", blank: "You can leave the amounts blank.", swapped: "This replaced the room you’d saved as yours. Delete this one to get it back.",
+    unsaved: "This browser blocks saving, so it’ll be gone when you leave this page.",
+    title: "Saved rooms", list: "Two rooms to compare", more: "Tap one more to lay it on top.", alone: "Scan and save one more to lay it on top.",
+    paid: ({ deposit, rent }) => [deposit === null ? "" : `${money(deposit)} deposit`, rent === null ? "" : `${money(rent)} a month`].filter(Boolean).join(", "),
+    day: (iso) => `Scanned ${weekEn(iso).replace(" ", "\u00a0")}`, doubt: "could\u00a0be\u00a0far\u00a0off",
+    link: (n) => (n > 1 ? `Compare ${n} saved rooms` : "See your saved room"),
+  },
 
   example: {
     opening: "Opening the sample room", early: "The video starts after this", again: "Watch again", notYet: "The sample room didn’t open", never: "It can’t run here",
     lost: ["Not enough walls were found", "Watch again, and the AI looks for the sample room’s walls from the start."],
-    about: (size) => `Sample: about\u00a0${size}`, mine: "Sample room", letters: { mine: 46, size: 95 },
-    wider: (at, area) => widerLineEn(at, area === null ? null : { label: "The sample room", area, mine: true }),
-    picture: (walls, size, other) => `The sample room from above, at an angle. ${walls} walls, about ${size}${other ? `, with an outline of a ${shortEn(other.name)} room, ${other.size}` : ""}`,
-    rough: (high) => `This room was drawn on a computer to be ${sizeEn(12.8)}. The AI doesn’t know that number and only sees the video. The size is an estimate that takes the ceiling as ${high} m high.`,
+    about: (size) => `Sample: about\u00a0${size}`, mine: "Sample", letters: { mine: 46, size: 95 },
+    wider: (at, area) => widerLineEn(at, area === null ? null : { label: "Sample", area, mine: true }),
+    picture: (walls, size, other) => planLineEn("Sample", walls, size, dongRoom(other)),
+    rough: (high) => `This room was drawn on a computer to be ${sizeEn(12.8)}. The AI doesn’t know that number and only sees the video. The size is an estimate that assumes a ${high}\u00a0m ceiling.`,
   },
 };
 
