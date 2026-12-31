@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { rotation } from "../lib/scan/pose.ts";
 import { type Frame, REACH } from "../lib/scan/frame.ts";
 import { guideFor, type Shot } from "../lib/scan/guide.ts";
-import { DIM_COLS, DIM_ROWS, lensFrom } from "../lib/scan/lens.ts";
+import { DIM_COLS, DIM_ROWS, isAskew, lensFrom } from "../lib/scan/lens.ts";
 import { holesOf, planFrom, type Point } from "../lib/scan/outline.ts";
 
 const RAD = Math.PI / 180, HIGH = 2.3, HELD = 1.45;
@@ -28,14 +28,14 @@ type Room = {
 };
 const isIn = (area: [number, number, number, number] | undefined, x: number, y: number) => !!area && x > area[0] && x < area[1] && y > area[2] && y < area[3];
 /** 선 자리 (0, 0)에서 한 바퀴 돌며 찍은 사진. 실제 휴대폰처럼 센서가 1도쯤 틀리고, 휴대폰은 몸에서 REACH만큼 앞에 있다. */
-function shoot({ corners, lamp, window, bare, tops, door, drop }: Room, { lens = 0.65, tilt = 25, pitch = 20, seed = 1, light = false, held = HELD } = {}): Frame[] {
+function shoot({ corners, lamp, window, bare, tops, door, drop }: Room, { lens = 0.65, tilt = 25, pitch = 20, seed = 1, light = false, held = HELD, /** 창과 문 말고는 다 같은 밝기인 방 */ white = false, /** 영상이 늦게 와서 센서가 사진보다 앞선 각도(도) */ ahead = (_shot: number): number => 0 } = {}): Frame[] {
   let s = seed * 7919;
   const random = () => ((s = (s * 16807) % 2147483647) / 2147483647), shake = () => Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
   const width = 294, height = 392, cols = 21, rows = 28, focal = lens * height, cos = Math.cos(tilt * RAD), sin = Math.sin(tilt * RAD);
   const P = corners.map(([x, y]): Point => [x * cos + y * sin, y * cos - x * sin]);
 
   return Array.from({ length: 18 }, (_, i) => {
-    const yaw = i * 20 + shake() * 3, up = pitch + shake() * 4, roll = shake() * 2, axes = rotation(-yaw, 90 + up, roll), told = rotation(-(yaw + shake()), 90 + up + shake(), roll);
+    const yaw = i * 20 + shake() * 3, up = pitch + shake() * 4, roll = shake() * 2, axes = rotation(-yaw, 90 + up, roll), told = rotation(-(yaw + shake() + ahead(i)), 90 + up + shake(), roll);
     const from: Point = [REACH * Math.sin(yaw * RAD), REACH * Math.cos(yaw * RAD)];
     /** 사진의 점 (px, py)에 비친 것과 그 자리 */
     const hit = (px: number, py: number) => {
@@ -68,10 +68,10 @@ function shoot({ corners, lamp, window, bare, tops, door, drop }: Room, { lens =
       else if (kind !== CEILING) add(0, 1);
       else { const sure = x * cos - y * sin > lamp[1] ? 0.3 : 1; add(CEILING, sure); add(0, 1 - sure); }
     }
-    // 벽마다 밝기가 다르고 무늬가 있는 방
+    // 벽마다 밝기가 다르고 무늬가 있고, 창은 밝고 문은 어두운 방
     const dim = !light ? new Float32Array(0) : Float32Array.from({ length: DIM_COLS * DIM_ROWS }, (_, n) => {
-      const { wall, x, y, z, along } = hit((((n % DIM_COLS) + 0.5) * width) / DIM_COLS, ((Math.floor(n / DIM_COLS) + 0.5) * height) / DIM_ROWS);
-      return wall < 0 ? 5 + (z > 1 ? 0.5 : 0.25 * Math.sin(4 * x) * Math.cos(4 * y)) : 4.4 + 0.25 * (wall % 2) + 0.35 * Math.sin(3 * along + wall) * Math.cos(3 * z);
+      const { kind, wall, x, y, z, along } = hit((((n % DIM_COLS) + 0.5) * width) / DIM_COLS, ((Math.floor(n / DIM_COLS) + 0.5) * height) / DIM_ROWS);
+      return kind === WINDOW ? 5.5 : kind === DOOR ? 3.5 : white ? 5 : wall < 0 ? 5 + (z > 1 ? 0.5 : 0.25 * Math.sin(4 * x) * Math.cos(4 * y)) : 4.4 + 0.25 * (wall % 2) + 0.35 * Math.sin(3 * along + wall) * Math.cos(3 * z);
     });
     return { chances, cols, rows, width, height, focal, axes: told, dim };
   });
@@ -225,6 +225,18 @@ for (const pitch of [4, -6]) test(`휴대폰을 ${pitch}도 들고 돌아도 이
     const got = lensFrom(shoot({ corners: SQUARE }, { lens, pitch, seed: 3, light: true }));
     assert.ok(Math.abs(got - lens) < 0.03, `${got.toFixed(3)}, 실제 ${lens}`);
   }
+});
+
+/** 여섯 번째 사진부터 영상이 45도 돌 만큼까지 밀렸다가 따라잡기를 되풀이한다. */
+const behind = (i: number) => (i < 5 ? 0 : (i % 4) * 15);
+for (const seed of [1, 2, 3]) test(`영상이 방향 센서보다 늦게 와서 사진이 엉뚱한 벽에 놓인 것을 안다 (${seed})`, () => {
+  const room: Room = { corners: SQUARE, window: { wall: 2, from: 0.8, to: 2.6 }, door: { wall: 0, from: 0.4, to: 1.3 } }, how = { seed, pitch: 5, light: true };
+  assert.equal(isAskew(shoot(room, how)), false);
+  assert.equal(isAskew(shoot(room, { ...how, ahead: behind })), true);
+});
+test("온통 하얀 방에서 이웃한 사진을 견줄 수 없는 것을 안 이어진다고 하지 않는다", () => {
+  const room: Room = { corners: SQUARE, window: { wall: 2, from: 0.8, to: 2.6 }, door: { wall: 1, from: 0.4, to: 1.3 } };
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].filter((seed) => isAskew(shoot(room, { seed, pitch: 5, light: true, white: true }))), []);
 });
 
 /** 안내대로 움직이는 사람. 1초에 30도씩 돌고, 숙이라면 숙인다. skip에 든 쪽은 처음 한 바퀴 동안 건너뛰고, 문의 천장과 바닥은 door번째로 문을 찍은 사진에서 보인다. late에 든 쪽은 천장이 안 보였다는 것을 문 앞을 비추기 시작한 지 1.5초 뒤에야 안다. */

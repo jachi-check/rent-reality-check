@@ -145,7 +145,7 @@ export function RoomCheck({ places, shown, picks, weeks, answers, basis, contrac
   const mineName = scanned ? "내\u00a0방" : "본\u00a0방";
   /** 첫 화면에서 동네 방을 겹칠 방과 그 이름 */
   const base = useMemo(() => baseRoom(heard, scans), [heard, scans]), baseName = heard !== null ? mineName : base.as === "home" || typeof base.as === "number" ? SCAN_WORDS.keptName(base.as) : SCAN_WORDS.example.mine;
-  const doubt = (heard === null ? base : scanned)?.doubt ? `벽이나 문을 다 못 봐서 ${baseName}\u00a0넓이는 크게\u00a0틀릴\u00a0수\u00a0있어요.` : "";
+  const doubt = (heard === null ? base : scanned)?.doubt ? `${baseName}\u00a0넓이는 크게\u00a0틀릴\u00a0수\u00a0있어요.` : "";
   /** 계약 자료에 담긴 것보다 넓은 방은 넓이를 견주지 않는다 */
   const within = (r: Room): Room => ({ ...r, area: r.area !== null && r.area <= areaMax ? r.area : null });
   const seen: Room = { place: here.name, ...money, area: heard };

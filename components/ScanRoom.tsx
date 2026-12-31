@@ -6,7 +6,7 @@ import { type Axes, CEILING } from "../lib/scan/pose.ts";
 import { chancesOf, edgesIn, type Edge, type Frame } from "../lib/scan/frame.ts";
 import { type Guide, guideFor, SECTORS, type Shot as Taken } from "../lib/scan/guide.ts";
 import { type KeptRoom, layOver } from "../lib/scan/kept.ts";
-import { dimmed, lensFrom, USUAL_LENS } from "../lib/scan/lens.ts";
+import { dimmed, isAskew, lensFrom, USUAL_LENS } from "../lib/scan/lens.ts";
 import { drawFound, drawMap } from "../lib/scan/live-draw.ts";
 import { type Choice, holesOf, type Plan, planFrom, type Shape } from "../lib/scan/outline.ts";
 import { openReader, type Reader } from "../lib/scan/reader.ts";
@@ -319,7 +319,7 @@ export function ScanRoom({ words: mine = SCAN_WORDS, money, dongs, first, places
 }
 
 /** 다 찍은 뒤의 방과 동네 방을 견주는 화면 */
-function Measured({ words, result: { plan, high }, home, back, dongs, picked, ask, title, onPick, onHigh, onShape, onAgain }: {
+function Measured({ words, result: { frames, plan, high }, home, back, dongs, picked, ask, title, onPick, onHigh, onShape, onAgain }: {
   words: ScanWords; result: Result; /** 들고 돌아갈 동네와 돈 */ home: Shared; /** 예시 방이면 넓이를 들고 가지 않고 돌아갈 주소 */ back: string | null; /** 모두 크기를 잰 곳이다. */ dongs: SizeRow[]; picked: SizeRow | null; /** 겹친 동네가 없을 때 하는 말 */ ask: string; title: React.Ref<HTMLHeadingElement>;
   onPick: (name: string | null) => void; onHigh: (high: number) => void; onShape: (as: Choice) => void; onAgain: () => void;
 }) {
@@ -329,7 +329,7 @@ function Measured({ words, result: { plan, high }, home, back, dongs, picked, as
   const kind = shape.awayA ? words.slanted : shape.deepA ? words.nook : corners.length > 4 ? words.bent : "", as: Choice = corners.length > 4 ? "네모" : "꺾임";
   const parts = (["창", "문"] as const).flatMap((name) => { const n = holes.filter((h) => h.name === name).length; return n ? [words.holes(name, n)] : []; });
   const size = words.size(area), tall = high.toFixed(2).replace(/0$/, ""), summary = [words.exact(area), `${wide(0)}\u00a0×\u00a0${wide(1)}`, ...(kind ? [kind] : []), ...parts].join(", ");
-  const doubt = known < 0.6 ? words.unseen : plan.door ? "" : words.noDoor;
+  const askew = useMemo(() => isAskew(frames), [frames]), doubt = known < 0.6 ? words.unseen : askew ? words.askew : plan.door ? "" : words.noDoor;
   /** 이 방을 남긴 것의 id와, 겹쳐 본 남겨 둔 방의 id */
   const [kept, setKept] = useState<string | null>(null), [laidId, setLaid] = useState<string | null>(null), { rooms } = useKept();
   const scanned = useMemo((): Scanned => ({ corners, holes, high, area, doubt: doubt !== "" }), [plan, high]);

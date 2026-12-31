@@ -253,7 +253,7 @@ export const SCAN_WORDS = {
   /** 큰 글씨의 크기를 다른 단위로 적은 것 */
   exact: (area: number) => `${area.toFixed(1)}㎡`,
   slanted: "비스듬한 벽이 있는 방", bent: "한쪽이 꺾인 방", nook: "통로나 움푹한 곳이 있는 방", holes: (name: Opening["name"], n: number) => `${name}\u00a0${n}개`,
-  unseen: "벽이 잘 안 보인 곳이 많아서 크게\u00a0틀릴\u00a0수\u00a0있어요.", noDoor: "문을 위아래로 다 못 봐서 크게\u00a0틀릴\u00a0수\u00a0있어요.",
+  unseen: "벽이 잘 안 보인 곳이 많아서 크게\u00a0틀릴\u00a0수\u00a0있어요.", askew: "사진끼리 잘 이어지지 않아서 크게\u00a0틀릴\u00a0수\u00a0있어요.", noDoor: "문을 위아래로 다 못 봐서 크게\u00a0틀릴\u00a0수\u00a0있어요.",
   picture: (walls: number, size: string, other: { name: string; size: string } | null) => planLine("이\u00a0방", walls, size, other && { ...other, name: `${other.name} 방` }),
   pick: "동네를 누르면 그 동네 방과 견줘 줘요", failed: "신고된 계약을 받지 못했어요", waiting: "신고된 계약을 찾고 있어요",
   places: "겹쳐 볼 방", ceiling: "천장 높이", high: (metres: string) => `${metres}m`,
@@ -266,7 +266,7 @@ export const SCAN_WORDS = {
   keptExample: "예시로 남겨 둔 방", keptName: (as: KeptRoom["as"]) => (as === "home" ? "지금 사는 방" : `본\u00a0방\u00a0${as}`),
   laid: laidLines, laidPicture: planLine, pause,
   /** doubtful은 크게 틀릴 수 있는 방의 이름 */
-  laidRough: (doubtful?: string) => `두 방 다 어림한 크기라 차이도 어림이에요.${doubtful ? ` ${josa(doubtful, "은", "는")} 벽이나 문을 다 못 봐서 크게\u00a0틀릴\u00a0수\u00a0있어요.` : ""}`,
+  laidRough: (doubtful?: string) => `두 방 다 어림한 크기라 차이도 어림이에요.${doubtful ? ` ${josa(doubtful, "은", "는")} 크게\u00a0틀릴\u00a0수\u00a0있어요.` : ""}`,
   kept: {
     keep: { home: "지금 사는 방으로 남기기", seen: "본 방으로 남기기" },
     done: (as: KeptRoom["as"]) => (as === "home" ? "지금 사는 방으로 남겼어요" : `본\u00a0방\u00a0${as}${"036".includes(String(as % 10)) ? "으로" : "로"} 남겼어요`),
