@@ -73,10 +73,7 @@ export function KeptRooms({ words }: { words: ScanWords }) {
       <div className="in">
         <div className="first-say"><h2>{words.kept.title}</h2></div>
         {base && <>
-          <PlanModel key={base.id} corners={base.corners} high={base.high} holes={base.holes} other={other ?? null} written={words.size(base.area)} metres={words.metres} label={words.laidPicture(named(base).name, base.corners.length, words.size(base.area), over ? named(over) : null)}>
-            <text y={-36} fontSize={words.letters.mine} fontWeight={700} letterSpacing={-1.5}>{words.keptName(base.as)}</text>
-            <text y={49} fontSize={words.letters.size} fontWeight={800} letterSpacing={-4.4}>{words.size(base.area)}</text>
-          </PlanModel>
+          <PlanModel key={base.id} corners={base.corners} high={base.high} holes={base.holes} other={other ?? null} name={words.keptName(base.as)} written={words.size(base.area)} letters={words.letters} metres={words.metres} label={words.laidPicture(named(base).name, base.corners.length, words.size(base.area), over ? named(over) : null)} />
           <p className="line" role="status">{(over ? words.laid(named(base), named(over)) : [rooms.length > 1 ? words.kept.more : words.kept.alone]).map((said) => <span key={said}>{words.keep(said)}</span>)}</p>
         </>}
         <ul aria-label={words.kept.list}>

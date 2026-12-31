@@ -336,7 +336,7 @@ function Measured({ words, result: { plan, high }, home, back, dongs, picked, as
   const keptRooms = (back === null ? rooms.filter(({ id }) => id !== kept) : [KEPT_SAMPLE]).map((room) => ({ ...room, name: back === null ? words.keptName(room.as) : words.keptExample, size: words.size(room.area) }));
   // 남겨 둔 방을 누르면 동네 방 대신 겹친다. 다시 누르면 보던 동네 방으로 돌아온다
   const laid = keptRooms.find(({ id }) => id === laidId), dong = laid ? null : picked;
-  const me = { name: laid ? words.here : words.mine, area, size }, over = laid ?? (dong && { name: words.name(dong.name), area: dong.room!.area, size: words.size(dong.room!.area) });
+  const me = { name: words.mine, area, size }, over = laid ?? (dong && { name: words.name(dong.name), area: dong.room!.area, size: words.size(dong.room!.area) });
   const [floor, tag] = smallFirst(over ? [me, over] : [me]), lines = useMemo(() => (laid ? layOver(corners, laid.corners) : dong && likeRoom(corners, dong.room!.area / area)), [corners, area, laid?.id, dong]);
   return (
     <section className="first scan">
@@ -345,15 +345,12 @@ function Measured({ words, result: { plan, high }, home, back, dongs, picked, as
           <h1 ref={title} tabIndex={-1}>{words.about(size)}</h1>
           <p>{words.keep(summary)}{doubt && <b className="scan-doubt">{doubt}</b>}</p>
         </div>
-        <PlanModel corners={corners} high={high} holes={holes} written={floor!.size} metres={words.metres} other={lines && tag ? { corners: lines, small: tag === me, label: `${tag.name}${words.pause(tag.name)}${tag.size}` } : null}
-          label={laid ? words.laidPicture(words.here, corners.length, size, laid) : words.picture(corners.length, size, dong && { name: dong.name, size: words.size(dong.room!.area) })}>
-          <text y={-36} fontSize={words.letters.mine} fontWeight={700} letterSpacing={-1.5}>{floor!.name}</text>
-          <text y={49} fontSize={words.letters.size} fontWeight={800} letterSpacing={-4.4}>{floor!.size}</text>
-        </PlanModel>
-        <p className="line" role="status">{laid ? words.laid({ name: words.here, area, deposit: null, rent: null, ...rooms.find(({ id }) => id === kept) }, laid).map((said) => <span key={said}>{words.keep(said)}</span>) : words.keep(dong ? words.wider(dong, area) : ask)}</p>
+        <PlanModel corners={corners} high={high} holes={holes} name={floor!.name} written={floor!.size} letters={words.letters} metres={words.metres} other={lines && tag ? { corners: lines, small: tag === me, label: `${tag.name}${words.pause(tag.name)}${tag.size}` } : null}
+          label={laid ? words.laidPicture(words.mine, corners.length, size, laid) : words.picture(corners.length, size, dong && { name: dong.name, size: words.size(dong.room!.area) })} />
+        <p className="line" role="status">{laid ? words.laid({ name: words.mine, area, deposit: null, rent: null, ...rooms.find(({ id }) => id === kept) }, laid).map((said) => <span key={said}>{words.keep(said)}</span>) : words.keep(dong ? words.wider(dong, area) : ask)}</p>
         {back === null && <KeepRoom words={words} scanned={scanned} id={kept} onKeep={setKept} />}
         <div className="dongs" role="group" aria-label={words.places}>
-          {keptRooms.map(({ id, name }) => <button key={id} type="button" aria-pressed={id === laid?.id} onClick={() => setLaid(id === laid?.id ? null : id)}>{name}</button>)}
+          {keptRooms.length > 0 && <span>{keptRooms.map(({ id, name }) => <button key={id} type="button" aria-pressed={id === laid?.id} onClick={() => setLaid(id === laid?.id ? null : id)}>{name}</button>)}</span>}
           {dongs.map(({ name }) => <button key={name} type="button" aria-pressed={name === dong?.name} onClick={() => { setLaid(null); onPick(name === dong?.name ? null : name); }}>{words.name(name)}</button>)}
         </div>
         <div className="pay">

@@ -62,3 +62,12 @@ test("번호로 끝나는 이름에도 읽는 소리에 맞는 조사를 붙인�
   assert.deepEqual((["home", 9] as const).map((as) => SCAN_WORDS.pause(SCAN_WORDS.keptName(as))), [" ", ", "]);
   assert.deepEqual(([1, 2, 3, 10, "home"] as const).map((as) => SCAN_WORDS.kept.done(as).replaceAll("\u00a0", " ")), ["본 방 1로 남겼어요", "본 방 2로 남겼어요", "본 방 3으로 남겼어요", "본 방 10으로 남겼어요", "지금 사는 방으로 남겼어요"]);
 });
+
+test("찍은 결과에서는 방금 찍은 방을 어디서나 이 방이라고 부른다", () => {
+  const bong = { name: "봉천동", n: 30, room: { area: 19, built: 2001 } }, plain = (text: string) => text.replaceAll("\u00a0", " ");
+  for (const [words, name] of [[SCAN_WORDS, "이 방"], [{ ...SCAN_WORDS, ...SCAN_WORDS.example }, "예시 방"]] as const) {
+    assert.equal(plain(words.mine), name);
+    assert.equal(plain(words.wider(bong, 11)), `봉천동 방이 ${name}보다 2.4평 넓어요`);
+    assert.ok(plain(words.picture(4, "3.3평", null)).includes(name));
+  }
+});
