@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { drawPlan, layPlan, type DrawnPlan, type PlanHole } from "../lib/model-room.ts";
+import { badgeTops, drawPlan, layPlan, type DrawnPlan, type PlanHole } from "../lib/model-room.ts";
 
 const BOX: [number, number][] = [[-1.7, 2.4], [1.7, 2.4], [1.7, -2], [-1.7, -2]];
 const BENT: [number, number][] = [[-1.4, 2.4], [1.2, 2.4], [1.2, 0.4], [2.6, 0.4], [2.6, -1.5], [-1.4, -1.5]];
@@ -47,13 +47,13 @@ test("통로 옆에 혼자 남는 짧은 벽은 세우지 않고, 짧아도 다�
 
 test("휴대폰에서 이름표가 처음 보이는 벽의 윗면에 닿지 않는다", () => {
   const hall: [number, number][] = [[2.4, 1.6], [2.4, -2], [2, -2], [2, -2.7], [0.3, -2.7], [0.3, -2], [-1.6, -2], [-1.6, -1.7], [-3.2, -1.7], [-3.2, -0.6], [-1.6, -0.6], [-1.6, 1.6]];
-  for (const corners of [BOX, BENT, hall]) for (const other of [1.1, 1.6, 2.5]) {
-    const plan = layPlan(corners, 2.3, []), { frame, walls, corner, above } = drawPlan(plan, plan.turn, other, "5.1평"), k = 335 / frame.w, high = frame.h * k, right = corner![0] * 335;
-    const top = Math.max(-34, Math.min(corner![1] * high - 72, ...above.map(({ top, lean }) => top * high - lean * 72 - 40)));
-    // 벽의 윗면은 마지막에 그리는 검은 면이다. 둘레를 촘촘히 짚어 이름표(왼쪽 72px, 높이 29px) 안에 드는 점이 없는지 본다
+  for (const corners of [BOX, BENT, hall]) for (const other of [1.1, 1.6, 2.5]) for (const [label, reach] of [["봉천동 5.7평", 72], ["Bongcheon-dong 19 m²", 171]] as const) {
+    const plan = layPlan(corners, 2.3, []), drawn = drawPlan(plan, plan.turn, other, "5.1평"), { frame, walls, corner } = drawn, k = 335 / frame.w, high = frame.h * k, right = corner![0] * 335;
+    const top = Math.max(-34, Math.min(...badgeTops(drawn, label).map(({ share, px }) => share * high - px)));
+    // 벽의 윗면은 마지막에 그리는 검은 면이다. 둘레를 촘촘히 짚어 이름표(높이 29px) 안에 드는 점이 없는지 본다
     const rims = walls.filter(({ fill }) => fill === walls.at(-1)!.fill).map(({ d }) => spots(d).map(([x, y]) => [(x - frame.x) * k, (y - frame.y) * k] as const));
-    const hit = rims.flatMap((rim) => rim.flatMap(([x, y], i) => { const [m, n] = rim[(i + 1) % rim.length]!; return Array.from({ length: 50 }, (_, j) => [x + ((m - x) * j) / 50, y + ((n - y) * j) / 50] as const); })).filter(([x, y]) => x > right - 72 && y > top && y < top + 33);
-    assert.deepEqual(hit.map((p) => p.map(Math.round)), [], `${corners.length}모서리 ${other}배`);
+    const hit = rims.flatMap((rim) => rim.flatMap(([x, y], i) => { const [m, n] = rim[(i + 1) % rim.length]!; return Array.from({ length: 50 }, (_, j) => [x + ((m - x) * j) / 50, y + ((n - y) * j) / 50] as const); })).filter(([x, y]) => x > right - reach && y > top && y < top + 33);
+    assert.deepEqual(hit.map((p) => p.map(Math.round)), [], `${corners.length}모서리 ${other}배 ${label}`);
   }
 });
 

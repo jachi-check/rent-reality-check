@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { drawPlan, layPlan, type PlanHole, type Shape } from "../lib/model-room.ts";
+import { badgeTops, drawPlan, layPlan, type PlanHole, type Shape } from "../lib/model-room.ts";
 
 const Shapes = ({ of }: { of: Shape[] }) => of.map((s, i) => <path key={i} d={s.d} fill={s.fill ?? "none"} stroke={s.line} strokeWidth={s.width} />);
 
@@ -22,10 +22,9 @@ export function PlanModel({ corners, high, holes, area, other, label, written, m
   const plan = useMemo(() => layPlan(corners, high, holes), [corners, high, holes]);
   const [spin, setSpin] = useState(0);
   const grip = useRef<{ x: number; spin: number } | null>(null);
-  const { frame, behind, slab, planks, ground, walls, inside, text, corner, above, lengths } = drawPlan(plan, plan.turn + spin, other && other.area / area, written);
+  const drawn = drawPlan(plan, plan.turn + spin, other && other.area / area, written), { frame, behind, slab, planks, ground, walls, inside, text, corner, lengths } = drawn;
   const [left, top] = corner ?? [0, 0];
-  // 이름표는 모서리에서 왼쪽으로 72px까지 걸치고 높이가 29px다. 그 사이의 벽과 테두리보다 11px 위에 둔다
-  const badge = `max(-34px, min(${[`${(top * 100).toFixed(2)}% - 4.8em`, ...above.map(({ top, lean }) => `${(top * 100).toFixed(2)}% - ${(lean * 72 + 40).toFixed(1)}px`)].join(", ")}))`;
+  const badge = `max(-34px, min(${badgeTops(drawn, other?.label ?? "").map(({ share, px }) => `${(share * 100).toFixed(2)}% - ${px.toFixed(1)}px`).join(", ")}))`;
   return (
     <div className="stage">
       <div className="model" style={{ "--wide": frame.w / frame.h } as React.CSSProperties}

@@ -252,11 +252,17 @@ export type DrawnPlan = {
   text: string;
   /** 견줄 방의 이름표가 달리는 모서리. 틀의 너비와 높이에 대한 비율이다. */
   corner: [left: number, top: number] | null;
-  /** 이름표 가까이까지 오는 벽과 테두리의 윗선. 그 모서리의 바로 아래위까지 늘인 높이(비율)와, 왼쪽으로 1px 갈 때 올라가는 px다. */
-  above: { top: number; lean: number }[];
+  /** 보이는 벽과 테두리의 윗선. 이름표가 달리는 모서리까지 늘인 높이와 거기까지의 거리(비율), 왼쪽으로 1px 갈 때 올라가는 px다. */
+  above: { top: number; far: number; lean: number }[];
   /** 벽의 길이(m)와, 그것을 적을 벽의 가운데(틀에 대한 비율), 거기서 방 바깥을 향하는 쪽 */
   lengths: { long: number; left: number; top: number; away: [x: number, y: number] }[];
 };
+/** 이름표(15px 글자, 높이 29px)의 윗변이 넘어 내려오면 안 되는 자리들. 그림 높이의 share배에서 px만큼 위다. */
+export function badgeTops({ corner, above }: DrawnPlan, label: string): { share: number; px: number }[] {
+  const reach = [...label].reduce((sum, c) => sum + (/[가-힣]/.test(c) ? 13.5 : 8.3), 0);
+  // 벽과 테두리보다 11px 위에 둔다. 폰의 그림 너비(320px 안팎)에서 이름표가 닿을 만큼 가까운 벽만 본다
+  return [{ share: corner?.[1] ?? 0, px: 72 }, ...above.filter(({ far }) => far < reach / 240).map(({ top, lean }) => ({ share: top, px: lean * reach + 40 }))];
+}
 /** 평면도대로 세운 방을 turn도 돌아서 본 그림. 첫 화면의 방과 같은 벽, 마루, 테두리다. other는 같은 모양으로 겹쳐 볼 방의 넓이가 이 방의 몇 배인지다. */
 export function drawPlan({ corners, high, holes, anchor, heart }: Plan, turn: number, other: number | null, written: string): DrawnPlan {
   const eye = eyeFrom(turn, 0), sides = sidesOf(eye, corners), n = corners.length;
@@ -329,9 +335,9 @@ export function drawPlan({ corners, high, holes, anchor, heart }: Plan, turn: nu
     inside: other === null || out ? null : { spare: [corners, ghost.map(({ a }) => a)].map((list) => path(eye, list.map((p) => up(p, 0)))).join(""), lines },
     text: `matrix(${[ax - ox, ay - oy, bx - ox, bz - oy].map((v) => ((v / 100) * fit).toFixed(4)).join(" ")} ${ox.toFixed(1)} ${oy.toFixed(1)})`,
     corner: tops.length ? tops.reduce((a, b) => (b[0] > a[0] ? b : a)) : null,
-    above: out ? [sides, ghost].flatMap((list) => list.filter(({ shown }) => shown)).flatMap(({ a, b }) => {
+    above: out ? [sides, ghost].flatMap((list) => list.filter(({ shown }) => shown)).map(({ a, b }) => {
       const [p, q] = [a, b].map((at) => eye(up(at, high + RIM))).sort(([m], [n]) => m - n) as [[number, number], [number, number]], post = Math.max(...posts.map((at) => eye(up(at, high))[0])), lean = Math.max(0, (q[1] - p[1]) / (q[0] - p[0]));
-      return post - q[0] < (r - l) * 0.3 ? [{ top: (q[1] + (post - q[0]) * lean - t) / (u - t), lean }] : [];
+      return { top: (q[1] + (post - q[0]) * lean - t) / (u - t), far: (post - q[0]) / (r - l), lean };
     }) : [],
     // 안으로 꺾인 벽의 길이는 다른 벽 위에 떠 보여서 적지 않고, 마주 보는 벽과 길이가 같으면 앞쪽에만 적는다
     lengths: sides.filter((side) => side.long >= 0.7 && corners.every((p) => within(side, p) > -1e-6) && !(side.shown && sides.some((s) => !s.shown && Math.abs(s.long - side.long) < 0.05 && dot(s.along, side.along) < -0.99))).map((side) => {
