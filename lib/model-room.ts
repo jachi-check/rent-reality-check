@@ -186,13 +186,15 @@ export function cornerOf(eye: Eye, side: number, { x, y, w, h }: Frame): [number
   return [(at[0] - x) / w, (at[1] - y) / h];
 }
 
+/** 방의 모서리(m). x는 오른쪽, y는 앞으로 나아간 거리고, 위에서 보아 시계 방향이다. */
+export type Points = (readonly [x: number, y: number])[];
 /** 평면도대로 세울 방. 모서리는 위에서 보아 시계 방향이고, 방의 가운데가 원점이다. */
 export type Plan = {
   corners: Flat[]; high: number; holes: PlanHole[];
-  /** 겹쳐 볼 방을 여기에 맞대고 키우거나 줄인다. 두 방의 테두리가 엇갈리지 않는 자리 가운데 가장 뒤쪽이다. */
+  /** 원점으로 옮긴 방의 가운데가 있던 자리(m). 겹쳐 볼 방도 같은 만큼 옮긴다. */
+  middle: readonly [x: number, y: number];
+  /** 같은 모양의 방을 여기에 맞대고 키우거나 줄인다. 두 방의 테두리가 엇갈리지 않는 자리 가운데 가장 뒤쪽이다. */
   anchor: Flat;
-  /** 바닥 글자의 가운데. 모든 벽의 안쪽이다. */
-  heart: Flat;
   /** 벽이 가장 많이 보이게 돌린 각도(도) */
   turn: number;
 };
@@ -211,46 +213,63 @@ function sidesOf(eye: Eye, corners: Flat[]): Side[] {
   return all.map((side, i) => ({ ...side, shown: side.shown && (side.long > short || all.at(i - 1)!.shown || all[(i + 1) % all.length]!.shown) }));
 }
 const dot = (a: Flat, b: Flat) => a[0] * b[0] + a[1] * b[1];
+/** 바닥에서 보는 사람을 향하는 쪽 */
+const towardOf = (turn: number): Flat => [Math.sin((turn * Math.PI) / 180), Math.cos((turn * Math.PI) / 180)];
 /** 벽에서 방 안쪽으로 떨어진 거리(m). 벽 너머면 -다. */
 const within = ({ a, inner }: Side, [x, z]: Flat) => dot([x - a[0], z - a[1]], inner);
 /** 자리 p에서 along 쪽으로 far만큼 가고 벽 안쪽으로 deep만큼 들어온 자리 */
 const step = ({ along, inner }: Side, [x, z]: Flat, far: number, deep: number): Flat => [x + along[0] * far + inner[0] * deep, z + along[1] * far + inner[1] * deep];
-const same = (a: Flat, b: Flat) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6;
 const middle = (points: Flat[]): Flat => [points.reduce((sum, [x]) => sum + x, 0) / points.length, points.reduce((sum, [, z]) => sum + z, 0) / points.length];
 
 /** 가장 가까운 벽까지의 거리(m). 방 밖이면 -다. */
 const clear = (sides: Side[], [x, z]: Flat) => sides.map((side) => {
-  const { a, along, long } = side, far = Math.min(long, Math.max(0, dot([x - a[0], z - a[1]], along)));
-  return Math.hypot(x - a[0] - along[0] * far, z - a[1] - along[1] * far) * (within(side, [x, z]) < 0 ? -1 : 1);
+  const { a, along, long } = side, far = Math.min(long, Math.max(0, dot([x - a[0], z - a[1]], along))), off = within(side, [x, z]), away = Math.hypot(x - a[0] - along[0] * far, z - a[1] - along[1] * far);
+  // 벽을 늘인 줄 위에 있으면 안팎을 이 벽으로는 모르고, 같은 모서리를 쓰는 옆 벽이 안다
+  return Math.abs(off) < 1e-9 && away > 1e-9 ? Infinity : away * (off < 0 ? -1 : 1);
 }).reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a));
+/** 안으로 들어온 모서리의 번호 */
+const dentsOf = (sides: Side[]) => sides.flatMap((_, i) => (within(sides.at(i - 1)!, sides[i]!.b) < -1e-6 ? [i] : []));
+/** 바닥 글자를 적을 가운데 자리. 모든 벽의 안쪽이다. */
+function heartOf(sides: Side[]): Flat {
+  const corners = sides.map(({ a }) => a), dents = dentsOf(sides), dent = dents[0] ?? -1;
+  // 꺾인 방은 들어온 모서리와 그 맞은편 모서리의 사이가 어느 벽에도 안 걸린다. 통로처럼 파인 곳이 있으면 두 모서리의 사이 가운데 벽에서 가장 먼 자리다
+  return dents.length > 1 ? between(corners).reduce((a, b) => (clear(sides, b) > clear(sides, a) + 1e-9 ? b : a)) : middle(dent < 0 ? corners : [corners[dent]!, corners[(dent + 3) % corners.length]!]);
+}
+/** 두 모서리마다 그 사이 */
+const between = (corners: Flat[]) => corners.flatMap((a, i) => corners.slice(i + 1).map((b) => middle([a, b])));
 
 /** 모서리(x는 오른쪽, y는 앞으로 나아간 거리)로 그릴 방을 만든다. */
-export function layPlan(points: (readonly [x: number, y: number])[], high: number, holes: PlanHole[]): Plan {
+export function layPlan(points: Points, high: number, holes: PlanHole[]): Plan {
   const xs = points.map(([x]) => x), ys = points.map(([, y]) => y), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-  const corners = points.map(([x, y]): Flat => [x - cx, cy - y]), n = corners.length;
+  const corners = points.map(([x, y]): Flat => [x - cx, cy - y]);
   const count = (turn: number) => sidesOf(eyeFrom(turn, 0), corners).filter(({ shown }) => shown).length;
   const turn = [90, 180, 270].map((more) => START_TURN + more).reduce((best, t) => (count(t) > count(best) ? t : best), START_TURN);
-  const sides = sidesOf(eyeFrom(turn, 0), corners), dents = corners.flatMap((_, i) => (within(sides.at(i - 1)!, corners[(i + 1) % n]!) < -1e-6 ? [i] : [])), dent = dents[0] ?? -1;
-  const toward: Flat = [Math.sin((turn * Math.PI) / 180), Math.cos((turn * Math.PI) / 180)];
-  return {
-    corners, high, holes, turn,
-    anchor: dent < 0 ? corners.reduce((a, b) => (dot(b, toward) < dot(a, toward) ? b : a)) : corners[dent]!,
-    // 꺾인 방은 들어온 모서리와 그 맞은편 모서리의 사이가 어느 벽에도 안 걸린다. 통로처럼 파인 곳이 있으면 두 모서리의 사이 가운데 벽에서 가장 먼 자리다
-    heart: dents.length > 1 ? corners.flatMap((a, i) => corners.slice(i + 1).map((b) => middle([a, b]))).reduce((a, b) => (clear(sides, b) > clear(sides, a) + 1e-9 ? b : a)) : middle(dent < 0 ? corners : [corners[dent]!, corners[(dent + 3) % n]!]),
-  };
+  const dent = dentsOf(sidesOf(eyeFrom(turn, 0), corners))[0], toward = towardOf(turn);
+  return { corners, high, holes, turn, middle: [cx, cy], anchor: dent === undefined ? corners.reduce((a, b) => (dot(b, toward) < dot(a, toward) ? b : a)) : corners[dent]! };
+}
+/** 모양은 같고 넓이만 times배인 방의 모서리 */
+export function likeRoom(points: Points, times: number): [x: number, y: number][] {
+  const { anchor, middle } = layPlan(points, 0, []), x0 = middle[0] + anchor[0], y0 = middle[1] - anchor[1], k = Math.sqrt(times);
+  return points.map(([x, y]) => [x0 + (x - x0) * k, y0 + (y - y0) * k]);
 }
 
+/** 겹친 두 방을 작은 방부터. 작은 방의 이름은 바닥에, 큰 방의 이름은 이름표에 적는다. 넓이가 같으면 준 차례다. */
+export const smallFirst = <R extends { area: number }>(rooms: R[]) => rooms.toSorted((a, b) => a.area - b.area);
+/** 겹쳐 볼 방의 모서리와, 그 방이 이 방보다 작은지. 작은 방은 바닥 테두리만 긋고 이름을 바닥에 적으며, 큰 방은 벽의 윗선까지 긋고 이름표를 단다. */
+export type Over = { corners: Points; small: boolean };
 export type DrawnPlan = {
   frame: Frame;
-  /** 이 방보다 큰 견줄 방의 바닥과 테두리 */
+  /** 견줄 방의 바닥과 테두리. 이 방의 바닥과 벽에 가려서 밖으로 나간 데만 보인다. */
   behind: { plate: string; lines: Shape[] } | null;
   /** 바닥의 옆면, 마룻널과 그것을 가둘 자리, 벽 */
   slab: Shape[]; planks: Shape[]; ground: string; walls: Shape[];
-  /** 이 방보다 작은 견줄 방의 테두리와, 이 방이 더 넓은 만큼의 바닥(겹친 곳을 빼고 칠한다) */
-  inside: { spare: string; lines: Shape[] } | null;
+  /** 이 방의 바닥을 지나는 견줄 방의 테두리. 바닥 밖은 잘라 낸다. */
+  inside: Shape[];
+  /** 이 방의 벽에 가리지 않는 견줄 방의 모서리 */
+  posts: Shape[];
   /** 바닥에 눕힌 글자의 자리. 글자 크기 1은 1cm다. */
   text: string;
-  /** 견줄 방의 이름표가 달리는 모서리. 틀의 너비와 높이에 대한 비율이다. */
+  /** 두 방 가운데 큰 방의 이름표가 달리는 모서리의 꼭대기. 틀의 너비와 높이에 대한 비율이다. */
   corner: [left: number, top: number] | null;
   /** 보이는 벽과 테두리의 윗선. 이름표가 달리는 모서리까지 늘인 높이와 거기까지의 거리(비율), 왼쪽으로 1px 갈 때 올라가는 px다. */
   above: { top: number; far: number; lean: number }[];
@@ -263,8 +282,8 @@ export function badgeTops({ corner, above }: DrawnPlan, label: string): { share:
   // 벽과 테두리보다 11px 위에 둔다. 폰의 그림 너비(320px 안팎)에서 이름표가 닿을 만큼 가까운 벽만 본다
   return [{ share: corner?.[1] ?? 0, px: 72 }, ...above.filter(({ far }) => far < reach / 240).map(({ top, lean }) => ({ share: top, px: lean * reach + 40 }))];
 }
-/** 평면도대로 세운 방을 turn도 돌아서 본 그림. 첫 화면의 방과 같은 벽, 마루, 테두리다. other는 같은 모양으로 겹쳐 볼 방의 넓이가 이 방의 몇 배인지다. */
-export function drawPlan({ corners, high, holes, anchor, heart }: Plan, turn: number, other: number | null, written: string): DrawnPlan {
+/** 평면도대로 세운 방을 turn도 돌아서 본 그림. 첫 화면의 방과 같은 벽, 마루, 테두리다. */
+export function drawPlan({ corners, high, holes, middle: [cx, cy] }: Plan, turn: number, other: Over | null, written: string): DrawnPlan {
   const eye = eyeFrom(turn, 0), sides = sidesOf(eye, corners), n = corners.length;
   const up = ([x, z]: Flat, y: number): Spot => [x, y, z];
   // 돌려 봐도 글자가 바로 서고 빛이 늘 오른쪽 앞에서 오게, 보는 쪽에 가장 가까운 네 방향 가운데 하나를 오른쪽으로 삼는다
@@ -299,44 +318,54 @@ export function drawPlan({ corners, high, holes, anchor, heart }: Plan, turn: nu
   const left = sides.filter(({ shown }) => shown), order: Side[] = [];
   while (left.length) order.push(...left.splice(Math.max(0, left.findIndex((a) => !left.some((b) => behind(b, a)))), 1));
 
-  // 견줄 방
-  const scale = other === null ? 1 : Math.sqrt(other), out = scale > 1, low = out ? -DOWN + 0.03 : 0.012;
-  const ghost = other === null ? [] : sidesOf(eye, corners.map(([x, z]): Flat => [anchor[0] + (x - anchor[0]) * scale, anchor[1] + (z - anchor[1]) * scale]));
+  // 견줄 방. 벽의 윗선과 기둥은 이 방보다 클 때만 세운다
+  const ghost = other ? sidesOf(eye, other.corners.map(([x, y]): Flat => [x - cx, cy - y])) : [], tall = other?.small ? [] : ghost, top = high + 0.025, toward = towardOf(turn);
   const line = (width: number, ...spots: Spot[]): Shape => ({ d: path(eye, spots, "open"), line: INK, width });
-  const posts = ghost.flatMap((side, i) => (side.shown === ghost.at(i - 1)!.shown ? [] : [side.a]));
-  const lines = [
-    // 이 방의 벽에 붙은 선은 큰 방일 때만 벽 밖으로 이어 긋는다
-    ...ghost.flatMap(({ a, b, shown }) => (shown && !out && (same(a, anchor) || same(b, anchor)) ? [] : [line(shown ? 3.85 : 5.5, up(a, low), up(b, low)), ...(shown && out ? [line(5.5, up(a, high + 0.025), up(b, high + 0.025))] : [])])),
-    ...posts.map((p) => line(4.4, up(p, high), up(p, low))),
-  ];
+  const floor = (list: Side[], y: number) => list.map(({ a, b, shown }) => line(shown ? 3.85 : 5.5, up(a, y), up(b, y)));
+  /** 이 방의 벽에 붙은 선은 벽과 겹쳐 보여서 긋지 않는다 */
+  const against = ({ a, b }: Side) => sides.some((side) => Math.abs(within(side, a)) + Math.abs(within(side, b)) < 1e-6);
+  /** 이 방의 벽 뒤에 가려지는지 */
+  const hidden = (p: Flat) => sides.some((side) => { const { a, along, long, inner, shown } = side, t = -within(side, p) / dot(toward, inner), at = dot([p[0] + toward[0] * t - a[0], p[1] + toward[1] * t - a[1]], along); return shown && t > -1e-6 && at > -THICK && at < long + THICK; });
+  /** 세운 벽이 끝나는 모서리 */
+  const endsOf = (list: Side[]) => list.flatMap((side, i) => (side.shown === list.at(i - 1)!.shown ? [] : [side.a]));
+  // 이 방 안에 서는 기둥은 윗선 없이 떠 보여서 밖에 있는 것만 세운다. 이름표를 달 데가 없으면 벽 사이의 모서리에 세운다
+  const poles = [endsOf(tall), tall.filter(({ shown }) => shown).map(({ a }) => a)].map((list) => list.filter((p) => clear(sides, p) < 1e-6)).find((list) => list.length) ?? endsOf(tall);
+  const post = (p: Flat) => line(4.4, up(p, top), up(p, -DOWN + 0.03));
+  const tag = other && (other.small ? endsOf(sides).map((p) => up(p, high + RIM)) : poles.map((p) => up(p, top))).reduce((a, b) => (eye(b)[0] > eye(a)[0] ? b : a));
 
   // 선 굵기의 반(2.75)까지 틀 안에 들어오게 둘레를 조금 띄운다
-  const seen = [sides, ghost].flatMap((list) => list.flatMap(({ a, b, shown }, i) => [up(a, -DOWN), up(b, -DOWN), ...(shown ? rimOf(list, i).map((p) => up(p, high + RIM)) : [])])).map(eye);
+  const seen = [sides, ghost].flatMap((list) => list.flatMap(({ a, b, shown }, i) => [up(a, -DOWN), up(b, -DOWN), ...(shown && (list === sides || tall.length) ? rimOf(list, i).map((p) => up(p, high + RIM)) : [])])).map(eye);
   const [l, r, t, u] = [Math.min(...seen.map(([x]) => x)) - 4, Math.max(...seen.map(([x]) => x)) + 4, Math.min(...seen.map(([, y]) => y)) - 4, Math.max(...seen.map(([, y]) => y)) + 4];
   const share = (spot: Spot): [number, number] => { const [x, y] = eye(spot); return [(x - l) / (r - l), (y - t) / (u - t)]; };
-  const tops = posts.map((p) => share(up(p, high + RIM)));
 
-  // 글자는 견줄 방의 선이 숫자를 지나지 않게 작은 쪽 방 안에, 벽에 닿지 않는 가장 큰 크기로 적는다
-  const [bounds, by] = other === null || out ? [sides, 1] : [ghost, scale], hx = anchor[0] + (heart[0] - anchor[0]) * by, hz = anchor[1] + (heart[1] - anchor[1]) * by;
+  // 글자는 벽과 견줄 방의 선에 닿지 않는 가장 큰 크기로 적는다
   const wide = [...written].reduce((sum, c) => sum + (/[. ²]/.test(c) ? 0.27 : /\d/.test(c) ? 0.56 : 0.9), 0) * 0.95;
-  /** 글자가 벽 안쪽에 다 있거나, 벽이 글자의 옆이나 위아래로 다 비켜나 있는지 */
-  const room = (k: number) => bounds.every((side) => [-1, 1].every((x) => [-0.6, 0.55].every((z) => within(side, [hx + (right[0] * x * wide * k) / 2 + front[0] * z * k, hz + (right[1] * x * wide * k) / 2 + front[1] * z * k]) > 0.12))
-    || ([[right, -wide / 2, wide / 2], [front, -0.6, 0.55]] as const).some(([toward, low, top]) => { const ends = [side.a, side.b].map(([x, z]) => dot([x - hx, z - hz], toward)); return Math.max(...ends) < low * k - 0.12 || Math.min(...ends) > top * k + 0.12; }));
-  const fit = Array.from({ length: 16 }, (_, i) => 1 - i * 0.05).find(room) ?? 0.25;
+  /** [x, z]에 k배로 적은 글자가 벽이나 선의 어느 한쪽에 다 있거나, 벽이나 선이 글자의 옆이나 위아래로 다 비켜나 있는지 */
+  const free = ([x, z]: Flat, k: number) => [...sides, ...ghost].every((side) => {
+    // 벽보다 겹친 선에서 더 띄운다. 굵은 선이 글자의 받침에 붙어 보인다
+    const gap = ghost.includes(side) ? 0.24 : 0.12, away = [-1, 1].flatMap((m) => [-0.6, 0.55].map((n) => within(side, [x + (right[0] * m * wide * k) / 2 + front[0] * n * k, z + (right[1] * m * wide * k) / 2 + front[1] * n * k])));
+    return Math.min(...away) > gap || Math.max(...away) < -gap
+      || ([[right, -wide / 2, wide / 2], [front, -0.6, 0.55]] as const).some(([toward, low, top]) => { const ends = [side.a, side.b].map((p) => dot([p[0] - x, p[1] - z], toward)); return Math.max(...ends) < low * k - gap || Math.min(...ends) > top * k + gap; });
+  });
+  /** 자리들 가운데 가장 크게 적히는 곳 */
+  const roomiest = (spots: Flat[], least: number) => Array.from({ length: 16 }, (_, i) => 1 - i * 0.05).filter((k) => k > least - 1e-9).reduce<{ at: Flat; fit: number } | null>((found, k) => { const at = found ? null : spots.find((p) => free(p, k)); return at ? { at, fit: k } : found; }, null);
+  // 작은 방의 가운데에 두되, 선이 그 가까이를 지나 글자가 너무 작아지면 두 방의 모서리 사이에서 넓은 자리를 찾는다
+  const named = other?.small ? [sides, ghost] : [sides], heart = heartOf(named.at(-1)!), onFloor = (p: Flat) => named.every((list) => clear(list, p) > 0);
+  const { at: [hx, hz], fit } = roomiest([heart].filter(onFloor), 0.6) ?? roomiest([heart, ...between([...sides, ...ghost].map(({ a }) => a))].filter(onFloor), 0) ?? { at: heart, fit: 0.25 };
   const [ox, oy] = eye([hx, 0, hz]), [ax, ay] = eye([hx + right[0], 0, hz + right[1]]), [bx, bz] = eye([hx + front[0], 0, hz + front[1]]);
 
   const xs = corners.map(([x]) => x), zs = corners.map(([, z]) => z), [x0, z0] = [Math.min(...xs), Math.min(...zs)];
   return {
     frame: { x: l, y: t, w: r - l, h: u - t },
-    behind: out ? { plate: path(eye, ghost.map(({ a }) => up(a, -DOWN))), lines } : null,
+    behind: other && { plate: path(eye, ghost.map(({ a }) => up(a, -DOWN))), lines: [...floor(ghost, -DOWN + 0.03), ...tall.filter(({ shown }) => shown).map(({ a, b }) => line(5.5, up(a, top), up(b, top))), ...poles.filter(hidden).map(post)] },
     slab: sides.filter(({ shown }) => !shown).map(({ a, b, inner }) => face(inner, up(a, 0), up(b, 0), up(b, -DOWN), up(a, -DOWN))),
     planks: planks(eye, [x0, z0], Math.max(...xs) - x0, Math.max(...zs) - z0), ground: path(eye, corners.map((p) => up(p, 0))),
     walls: order.flatMap((side) => wall(side, sides.indexOf(side))),
-    inside: other === null || out ? null : { spare: [corners, ghost.map(({ a }) => a)].map((list) => path(eye, list.map((p) => up(p, 0)))).join(""), lines },
+    inside: floor(ghost.filter((side) => !against(side)), 0.012), posts: poles.filter((p) => !hidden(p)).map(post),
     text: `matrix(${[ax - ox, ay - oy, bx - ox, bz - oy].map((v) => ((v / 100) * fit).toFixed(4)).join(" ")} ${ox.toFixed(1)} ${oy.toFixed(1)})`,
-    corner: tops.length ? tops.reduce((a, b) => (b[0] > a[0] ? b : a)) : null,
-    above: out ? [sides, ghost].flatMap((list) => list.filter(({ shown }) => shown)).map(({ a, b }) => {
-      const [p, q] = [a, b].map((at) => eye(up(at, high + RIM))).sort(([m], [n]) => m - n) as [[number, number], [number, number]], post = Math.max(...posts.map((at) => eye(up(at, high))[0])), lean = Math.max(0, (q[1] - p[1]) / (q[0] - p[0]));
+    corner: tag && share(tag),
+    above: tag ? [...sides, ...tall].filter(({ shown }) => shown).map(({ a, b }) => {
+      const [p, q] = [a, b].map((at) => eye(up(at, high + RIM))).sort(([m], [n]) => m - n) as [[number, number], [number, number]], post = eye(tag)[0], lean = Math.max(0, (q[1] - p[1]) / (q[0] - p[0]));
       return { top: (q[1] + (post - q[0]) * lean - t) / (u - t), far: (post - q[0]) / (r - l), lean };
     }) : [],
     // 안으로 꺾인 벽의 길이는 다른 벽 위에 떠 보여서 적지 않고, 마주 보는 벽과 길이가 같으면 앞쪽에만 적는다

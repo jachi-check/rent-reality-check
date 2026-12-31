@@ -40,8 +40,8 @@ export function checkRoom(contracts: Contract[], room: Room): RoomCheck {
 
 export const sameRoom = (a: Room, b: Room) => a.place === b.place && a.house === b.house && a.deposit === b.deposit && a.rent === b.rent && a.area === b.area;
 
-const isAmount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
-const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+export const isAmount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+export const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 
 function readRoom(raw: unknown, placeNames: ReadonlyMap<string, string>): SavedRoom | null {
   const r = (raw ?? {}) as Partial<Record<keyof SavedRoom, unknown>>;

@@ -9,7 +9,7 @@ import { NEAR, ENOUGH, isDong, rankOf, readShared, rentOf, RENTS, rivalOf, share
 import type { Place, House } from "../lib/types.ts";
 import { contractsFor, convertedRent, histogram, wolse } from "../lib/verdict.ts";
 import type { Checked } from "../lib/view.ts";
-import { basisLine, count, countedBy, dayName, HOUSE_NAMES, josa, keep, newsLine, percent, rankLine, ROOM_WORDS, roomLines, shortName, sizeLine, widerLine, won, type Other } from "../lib/words.ts";
+import { basisLine, count, countedBy, dayName, HOUSE_NAMES, josa, keep, newsLine, percent, rankLine, ROOM_WORDS, roomLines, SCAN_WORDS, shortName, sizeLine, widerLine, won, type Other } from "../lib/words.ts";
 import { Building } from "./Building.tsx";
 import { ErrorNotice } from "./ErrorNotice.tsx";
 import { FirstRoom } from "./FirstRoom.tsx";
@@ -19,6 +19,7 @@ import { RoomSentence, SendRooms } from "./RoomSize.tsx";
 import { SlowNotice } from "./SlowNotice.tsx";
 import { Tape, type Mark } from "./Tape.tsx";
 import { useBook } from "./useBook.ts";
+import { useKept } from "./useKept.ts";
 import { useNotebook } from "./useNotebook.ts";
 
 export type RoomPlace = {
@@ -82,6 +83,7 @@ export function RoomCheck({ places, shown, picks, weeks, answers, basis, contrac
   const [measured, setMeasured] = useState<Mine | null>(null);
   const { file, load } = useBook();
   const { notebook, change, kept } = useNotebook(placeNames);
+  const { rooms: scans } = useKept();
   const [since, setSince] = useState("");
   /** 주소로 받은 방을 다 읽었는지, 읽은 주소의 # 뒤 */
   const [ready, setReady] = useState(false);
@@ -270,9 +272,10 @@ export function RoomCheck({ places, shown, picks, weeks, answers, basis, contrac
     <>
       <FirstRoom words={ROOM_WORDS} dongs={drawn.rows} here={drawn.mine} other={drawn.other} rent={money.rent} basis={`${drawn.basis}${scanned ? " 내\u00a0방은 화장실처럼 따로 막힌 곳은 빼고 어림한 크기예요." : ""}`} line={line} doubt={doubt && <>{doubt} <a href={`/scan${carried}`}>다시 재기</a></>} most={Math.max(...shown.flatMap(({ by }) => by.map(({ room }) => room?.area ?? 0)))}
         onPlace={(name) => moveTo(byName.get(name)!)} onRent={(rent) => write({ rent: String(rent) })}
-        notice={notebook.rooms.length > 0 && (
+        notice={(notebook.rooms.length > 0 || scans.length > 0) && (
           <div className="notice again">
-            <b><a href="#paper">적어 둔 방 {notebook.rooms.length}곳 보기</a></b>
+            {scans.length > 0 && <b><a href={`/scan?kept${carried}`}>{SCAN_WORDS.kept.link(scans.length)}</a></b>}
+            {notebook.rooms.length > 0 && <b><a href="#paper">적어 둔 방 {notebook.rooms.length}곳 보기</a></b>}
             {news.length > 0 && <p><a href={genrankQuestion(Q_JACHI)}>GenRank.com</a>에 {dayName(week)} 주 답 {answers[0]}개가 나왔어요. 그중 {keep(news.map(newsLine).join(" "))}</p>}
           </div>
         )}

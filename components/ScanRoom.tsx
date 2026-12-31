@@ -5,17 +5,21 @@ import { fonts } from "../lib/card.ts";
 import { type Axes, CEILING } from "../lib/scan/pose.ts";
 import { chancesOf, edgesIn, type Edge, type Frame } from "../lib/scan/frame.ts";
 import { type Guide, guideFor, SECTORS, type Shot as Taken } from "../lib/scan/guide.ts";
+import { type KeptRoom, layOver } from "../lib/scan/kept.ts";
 import { dimmed, lensFrom, USUAL_LENS } from "../lib/scan/lens.ts";
 import { drawFound, drawMap } from "../lib/scan/live-draw.ts";
 import { type Choice, holesOf, type Plan, planFrom, type Shape } from "../lib/scan/outline.ts";
 import { openReader, type Reader } from "../lib/scan/reader.ts";
 import { openCamera, openSample, type Source, type Trouble } from "../lib/scan/source.ts";
+import { likeRoom, smallFirst } from "../lib/model-room.ts";
 import { type Money, readShared, type Shared, sizeOf, type SizeRow } from "../lib/size.ts";
 import type { Place } from "../lib/types.ts";
 import { contractsFor } from "../lib/verdict.ts";
 import { SCAN_WORDS, type ScanWords } from "../lib/words.ts";
+import { KeepRoom, KeptRooms, type Scanned } from "./KeptRooms.tsx";
 import { PlanModel } from "./PlanModel.tsx";
 import { useBook } from "./useBook.ts";
+import { useKept } from "./useKept.ts";
 
 /** 찍지 못했을 때 다시 해 볼 수 있는지 */
 const RETRY: Record<Trouble, boolean> = { denied: true, noCamera: true, tiltDenied: true, download: true, sample: true, noTilt: false, run: false };
@@ -177,9 +181,12 @@ function Live({ words, source, note, reader, part, onDone, onTrouble, onQuit }: 
 
 /** 처음 화면의 방. 네모가 아닌 방도 된다는 것을 글 대신 보여 준다. */
 const SAMPLE = {
-  corners: [[-1.4, 2.4], [1.2, 2.4], [1.2, 0.4], [2.6, 0.4], [2.6, -1.5], [-1.4, -1.5]] as [number, number][], high: CEILING, area: 12.8,
+  corners: [[-1.4, 2.4], [1.2, 2.4], [1.2, 0.4], [2.6, 0.4], [2.6, -1.5], [-1.4, -1.5]] as [number, number][], high: CEILING,
   holes: [{ name: "창", wall: 0, from: 0.5, to: 2.1 }, { name: "문", wall: 3, from: 0.5, to: 1.35 }] as ReturnType<typeof holesOf>,
 };
+
+/** 예시 방의 결과에 겹쳐 볼 방. 카메라가 없는 사람도 겹쳐 볼 수 있게 정해 둔 것이고, 기기에 남기지 않는다. */
+const KEPT_SAMPLE: KeptRoom = { id: "sample", as: 1, day: "2026-12-31", corners: [[-1.6, 2.55], [1.6, 2.55], [1.6, -2.55], [-1.6, -2.55]], holes: [], high: CEILING, area: 16.3, doubt: false, deposit: null, rent: null };
 
 /** 휴대폰을 들고 한 바퀴 돌면 방의 평면도가 나오는 화면. 잰 방은 신고된 계약의 방 크기와 견준다. */
 export function ScanRoom({ words: mine = SCAN_WORDS, money, dongs, first, places }: { words?: ScanWords; money: Money; /** 견줄 동네를 money로 잰 것 */ dongs: SizeRow[]; /** 먼저 겹쳐 볼 동네 */ first: string; places: { name: string; place: Place }[] }) {
@@ -279,7 +286,7 @@ export function ScanRoom({ words: mine = SCAN_WORDS, money, dongs, first, places
     );
   }
 
-  return (
+  return <>
     <section className="first scan start">
       <div className="in">
         <div className="first-say">
@@ -307,7 +314,8 @@ export function ScanRoom({ words: mine = SCAN_WORDS, money, dongs, first, places
         </div>
       </div>
     </section>
-  );
+    <KeptRooms words={words} />
+  </>;
 }
 
 /** 다 찍은 뒤의 방과 동네 방을 견주는 화면 */
@@ -322,6 +330,14 @@ function Measured({ words, result: { plan, high }, home, back, dongs, picked, as
   const parts = (["창", "문"] as const).flatMap((name) => { const n = holes.filter((h) => h.name === name).length; return n ? [words.holes(name, n)] : []; });
   const size = words.size(area), tall = high.toFixed(2).replace(/0$/, ""), summary = [words.exact(area), `${wide(0)}\u00a0×\u00a0${wide(1)}`, ...(kind ? [kind] : []), ...parts].join(", ");
   const doubt = known < 0.6 ? words.unseen : plan.door ? "" : words.noDoor;
+  /** 이 방을 남긴 것의 id와, 겹쳐 본 남겨 둔 방의 id */
+  const [kept, setKept] = useState<string | null>(null), [laidId, setLaid] = useState<string | null>(null), { rooms } = useKept();
+  const scanned = useMemo((): Scanned => ({ corners, holes, high, area, doubt: doubt !== "" }), [plan, high]);
+  const keptRooms = (back === null ? rooms.filter(({ id }) => id !== kept) : [KEPT_SAMPLE]).map((room) => ({ ...room, name: back === null ? words.keptName(room.as) : words.keptExample, size: words.size(room.area) }));
+  // 남겨 둔 방을 누르면 동네 방 대신 겹친다. 다시 누르면 보던 동네 방으로 돌아온다
+  const laid = keptRooms.find(({ id }) => id === laidId), dong = laid ? null : picked;
+  const me = { name: laid ? words.here : words.mine, area, size }, over = laid ?? (dong && { name: words.name(dong.name), area: dong.room!.area, size: words.size(dong.room!.area) });
+  const [floor, tag] = smallFirst(over ? [me, over] : [me]), lines = useMemo(() => (laid ? layOver(corners, laid.corners) : dong && likeRoom(corners, dong.room!.area / area)), [corners, area, laid?.id, dong]);
   return (
     <section className="first scan">
       <div className="in">
@@ -329,14 +345,16 @@ function Measured({ words, result: { plan, high }, home, back, dongs, picked, as
           <h1 ref={title} tabIndex={-1}>{words.about(size)}</h1>
           <p>{words.keep(summary)}{doubt && <b className="scan-doubt">{doubt}</b>}</p>
         </div>
-        <PlanModel corners={corners} high={high} holes={holes} area={area} written={size} metres={words.metres} other={picked && { label: `${words.name(picked.name)} ${words.size(picked.room!.area)}`, area: picked.room!.area }}
-          label={words.picture(corners.length, size, picked && { name: picked.name, size: words.size(picked.room!.area) })}>
-          <text y={-36} fontSize={words.letters.mine} fontWeight={700} letterSpacing={-1.5}>{words.mine}</text>
-          <text y={49} fontSize={words.letters.size} fontWeight={800} letterSpacing={-4.4}>{size}</text>
+        <PlanModel corners={corners} high={high} holes={holes} written={floor!.size} metres={words.metres} other={lines && tag ? { corners: lines, small: tag === me, label: `${tag.name}${words.pause(tag.name)}${tag.size}` } : null}
+          label={laid ? words.laidPicture(words.here, corners.length, size, laid) : words.picture(corners.length, size, dong && { name: dong.name, size: words.size(dong.room!.area) })}>
+          <text y={-36} fontSize={words.letters.mine} fontWeight={700} letterSpacing={-1.5}>{floor!.name}</text>
+          <text y={49} fontSize={words.letters.size} fontWeight={800} letterSpacing={-4.4}>{floor!.size}</text>
         </PlanModel>
-        <p className="line" role="status">{words.keep(picked ? words.wider(picked, area) : ask)}</p>
+        <p className="line" role="status">{laid ? words.laid({ name: words.here, area, deposit: null, rent: null, ...rooms.find(({ id }) => id === kept) }, laid).map((said) => <span key={said}>{words.keep(said)}</span>) : words.keep(dong ? words.wider(dong, area) : ask)}</p>
+        {back === null && <KeepRoom words={words} scanned={scanned} id={kept} onKeep={setKept} />}
         <div className="dongs" role="group" aria-label={words.places}>
-          {dongs.map(({ name }) => <button key={name} type="button" aria-pressed={name === picked?.name} onClick={() => onPick(name === picked?.name ? null : name)}>{words.name(name)}</button>)}
+          {keptRooms.map(({ id, name }) => <button key={id} type="button" aria-pressed={id === laid?.id} onClick={() => setLaid(id === laid?.id ? null : id)}>{name}</button>)}
+          {dongs.map(({ name }) => <button key={name} type="button" aria-pressed={name === dong?.name} onClick={() => { setLaid(null); onPick(name === dong?.name ? null : name); }}>{words.name(name)}</button>)}
         </div>
         <div className="pay">
           <label htmlFor="scan-high">{`${words.ceiling} `}<output htmlFor="scan-high">{words.high(tall)}</output></label>
@@ -345,7 +363,8 @@ function Measured({ words, result: { plan, high }, home, back, dongs, picked, as
         </div>
         <div className="basis">
           <p>{words.keep(words.rough(tall))}{back === null && <> <a href={`${words.home}#mine`}>{words.typeIn}</a></>}</p>
-          {picked && <p>{words.keep(words.basis(home, picked))}</p>}
+          {laid && <p>{words.keep(words.laidRough(laid.doubt ? laid.name : undefined))}</p>}
+          {dong && <p>{words.keep(words.basis(home, dong))}</p>}
         </div>
         <div className="first-act">
           <a className="pick main" href={back ?? words.link({ ...home, mine: { area, doubt: doubt !== "" } })}>{words.compare}</a>

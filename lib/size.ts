@@ -105,7 +105,7 @@ export const rentOf = ({ range, said }: Pick<Checked, "range" | "said">) => Math
 /** /scan에서 잰 내 방(㎡). doubt면 크게 틀릴 수 있다고 알린 값이다. */
 export type Mine = { area: number; doubt: boolean };
 /** 이 밖의 넓이는 방 하나로 보지 않는다(㎡). 찍어서 나올 수 있는 값은 모두 들어간다. */
-const MINE_FROM = 1, MINE_TO = 200;
+export const MINE_FROM = 1, MINE_TO = 200;
 
 /** 친구에게 보내거나 /scan에 다녀오는 주소에 담는 것. # 뒤는 서버로 가지 않는다. */
 export type Shared = Money & { here: string; there: string; mine?: Mine };
