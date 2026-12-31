@@ -1,6 +1,6 @@
-import { BED, DESK } from "./size.ts";
+import { BED } from "./size.ts";
 
-/** 방 안의 자리(m). 뒤쪽 모서리의 바닥이 원점이고, x는 뒷벽을 따라 오른쪽, y는 위, z는 옆벽을 따라 앞쪽이다. */
+/** 방 안의 자리(m). 방 가운데의 바닥이 원점이고, x는 오른쪽, y는 위, z는 앞쪽이다. */
 export type Spot = readonly [x: number, y: number, z: number];
 export type Eye = (spot: Spot) => [x: number, y: number];
 /** 바닥 위의 자리(m). 위에서 볼 때 x는 오른쪽, z는 앞쪽(보는 사람 쪽)이다. */
@@ -11,7 +11,7 @@ export type Shape = { d: string; fill?: string; line?: string; width?: number };
 /** 이보다 긴 변은 그리지 않는다(m). 계약 자료의 가장 넓은 방은 한 변이 5.74m다. */
 export const LONGEST = 6;
 export const HIGH = 2.3;
-export const START_TURN = 31;
+const START_TURN = 31;
 const THICK = 0.11, DOWN = 0.2, RIM = 0.05;
 const TILT = 0.66, FAR = 34;
 /** 겹친 방이 이 방 밖으로 이만큼(m) 안쪽으로만 나간 변은 이 방 안에 있는 것으로 치고 온전히 긋는다 */
@@ -23,13 +23,12 @@ const INK = "#17150f";
 /** 넓이(㎡)를 정사각형 방의 한 변(m)으로. 모양은 계약 자료에 없다. */
 export const sideOf = (area: number) => Math.min(Math.sqrt(area), LONGEST);
 
-/** 방을 turn도 돌아서 내려다본 눈. 멀리 선 카메라라 앞쪽이 아주 조금 크다. 1m가 100쯤이고, most(m)는 화면에 다 들어올 가장 긴 변이다. */
-export function eyeFrom(turn: number, most: number): Eye {
+/** 방을 turn도 돌아서 내려다본 눈. 멀리 선 카메라라 앞쪽이 아주 조금 크다. 1m가 100쯤이다. */
+export function eyeFrom(turn: number): Eye {
   const [sin, cos, up, flat] = [Math.sin((turn * Math.PI) / 180), Math.cos((turn * Math.PI) / 180), Math.sin(TILT), Math.cos(TILT)];
   return ([x, y, z]) => {
-    const [a, b, c] = [x - most / 2, y - HIGH * 0.36, z - most / 2];
-    const near = (100 * FAR) / (FAR - (a * sin * flat + b * up + c * cos * flat));
-    return [(a * cos - c * sin) * near, (a * sin * up - b * flat + c * cos * up) * near];
+    const b = y - HIGH * 0.36, near = (100 * FAR) / (FAR - (x * sin * flat + b * up + z * cos * flat));
+    return [(x * cos - z * sin) * near, (x * sin * up - b * flat + z * cos * up) * near];
   };
 }
 
@@ -53,36 +52,14 @@ function boxShapes(eye: Eye, { at: [x, y, z], size: [w, h, d], color, round: r =
     face(TOP, [[x + r, Y, z + r], [X - r, Y, z + r], [X - r, Y, Z - r], [x + r, Y, Z - r]]),
   ];
 }
-type Post = { from: Spot; to: Spot; color: string; width: number };
-const isBox = (part: Box | Post): part is Box => "at" in part;
 
-/** 폭이 wide(m)인 침대. 머리는 뒷벽에, 옆은 왼쪽 벽에 댄다. */
-const bedParts = (wide: number): Box[] => [
-  { at: [0.06, 0.02, 0.06], size: [wide, 0.26, BED.w], color: "#ebe5d8", round: 0.03 },
-  { at: [0.07, 0.27, 0.08], size: [wide - 0.02, 0.2, BED.w - 0.04], color: "#ffffff", round: 0.07 },
-  { at: [0.04, 0.385, 0.77], size: [wide + 0.04, 0.13, 1.3], color: "#ff6246", round: 0.06 },
-  { at: [0.06 + (wide - 0.66) / 2, 0.465, 0.18], size: [0.66, 0.13, 0.36], color: "#ffffff", round: 0.06 },
+/** 폭이 1m인 침대. 머리를 댄 벽이 시작하는 구석이 원점이고, x는 그 벽을 따라, z는 방 안쪽으로 간다. */
+const BED_PARTS: Box[] = [
+  { at: [0.06, 0.02, 0.06], size: [1, 0.26, BED.w], color: "#ebe5d8", round: 0.03 },
+  { at: [0.07, 0.27, 0.08], size: [0.98, 0.2, BED.w - 0.04], color: "#ffffff", round: 0.07 },
+  { at: [0.04, 0.385, 0.77], size: [1.04, 0.13, 1.3], color: "#ff6246", round: 0.06 },
+  { at: [0.23, 0.465, 0.18], size: [0.66, 0.13, 0.36], color: "#ffffff", round: 0.06 },
 ];
-/** 침대, 책상과 의자, 부엌. 한 변이 짧은 방에서는 자리가 없는 것부터 뺀다. */
-function furniture(side: number): (Box | Post)[] {
-  const leg = (x: number, z: number, high: number): Post => ({ from: [x, 0.02, z], to: [x, high, z], color: "#1b1a18", width: 0.036 });
-  const desk = 1.3, kitchen = side - 0.04;
-  const parts: (Box | Post)[] = bedParts(BED.h);
-  if (side >= desk + DESK.w + 0.1) parts.push(
-    leg(desk + 0.05, 0.11, 0.71), leg(desk + DESK.w - 0.05, 0.11, 0.71), leg(desk + 0.05, 0.61, 0.71), leg(desk + DESK.w - 0.05, 0.61, 0.71),
-    { at: [desk, 0.71, 0.06], size: [DESK.w, 0.04, DESK.h], color: "#fdf9f0" },
-    { at: [desk + 0.57, 0.75, 0.19], size: [0.06, 0.1, 0.06], color: "#12110f" }, { at: [desk + 0.35, 0.82, 0.21], size: [0.5, 0.32, 0.025], color: "#12110f" },
-    leg(desk + 0.42, 0.6, 0.44), leg(desk + 0.78, 0.6, 0.44), leg(desk + 0.42, 0.96, 0.44), leg(desk + 0.78, 0.96, 0.44),
-    { at: [desk + 0.39, 0.425, 0.57], size: [0.42, 0.05, 0.42], color: "#fb5a38" }, { at: [desk + 0.39, 0.51, 0.97], size: [0.42, 0.42, 0.04], color: "#ff4f1a" },
-  );
-  if (kitchen - 1.53 > desk + DESK.w) parts.push(
-    { at: [kitchen - 1.52, 0, 0.02], size: [0.9, 0.82, 0.55], color: "#ffffff" }, { at: [kitchen - 1.53, 0.82, 0.02], size: [0.92, 0.04, 0.57], color: "#2d2d2d" },
-  );
-  if (kitchen - 0.6 > desk + DESK.w) parts.push(
-    { at: [kitchen - 0.6, 0, 0.03], size: [0.58, 1.55, 0.6], color: "#f4f3ef", round: 0.02 }, { from: [kitchen - 0.55, 0.8, 0.64], to: [kitchen - 0.55, 1.2, 0.64], color: "#8a8984", width: 0.025 },
-  );
-  return parts;
-}
 
 /** 점들을 감싸는 볼록한 테두리 */
 function hull(points: [number, number][]): [number, number][] {
@@ -95,22 +72,6 @@ function hull(points: [number, number][]): [number, number][] {
 }
 /** 점이 여러모꼴 안에 있는지 */
 const holds = (points: Points, [x, y]: Points[number]) => points.reduce((inside, [ax, ay], i) => { const [bx, by] = points[(i + 1) % points.length]!; return ay > y !== by > y && x < ax + ((bx - ax) * (y - ay)) / (by - ay) ? !inside : inside; }, false);
-/** 물건의 그림자. 바닥에 닿기 전에 뒷벽을 만난 부분은 벽에 진다. */
-function shadows(eye: Eye, parts: (Box | Post)[]): { floor: Shape[]; wall: Shape[] } {
-  const onFloor = ([x, y, z]: Spot): [number, number] => [x - (y * 7) / 12, z - (y * 5) / 12];
-  const onWall = ([x, y, z]: Spot): [number, number] => [x - (z * 7) / 5, y - (z * 12) / 5];
-  const spotsOf = (part: Box | Post): Spot[] => {
-    if (!isBox(part)) return [part.from, part.to];
-    const { at: [x, y, z], size: [w, h, d] } = part;
-    return [x, x + w].flatMap((a) => [y, y + h].flatMap((b) => [z, z + d].map((c): Spot => [a, b, c])));
-  };
-  const cast = (part: Box | Post, onto: (s: Spot) => [number, number], back: (p: [number, number]) => Spot): Shape => {
-    const points = spotsOf(part).map(onto);
-    return isBox(part) ? { d: path(eye, hull(points).map(back)), fill: INK } : { d: path(eye, points.map(back), "open"), line: INK, width: part.width * 100 };
-  };
-  return { floor: parts.map((p) => cast(p, onFloor, ([x, z]) => [x, 0, z])), wall: parts.map((p) => cast(p, onWall, ([x, y]) => [x, y, 0])) };
-}
-
 /** 마룻널. 앞뒤로 0.475m마다 한 줄이고, 색 셋을 돌려 쓴다. 뒤쪽 모서리가 [left, back]이고 가로 wide, 앞뒤 deep인 네모를 채운다. */
 function planks(eye: Eye, [left, back]: Flat, wide: number, deep: number): Shape[] {
   const WIDE = 0.475, LONG = 1.9, rows = Array.from({ length: Math.ceil(deep / WIDE) }, (_, i) => i);
@@ -125,73 +86,6 @@ function planks(eye: Eye, [left, back]: Flat, wide: number, deep: number): Shape
     ...["#f3e6d3", "#f1e2ca", "#f3e6d3", "#f4eada"].map((fill, k) => ({ d: rows.filter((i) => i % 4 === k).map(strip).join(""), fill })).filter(({ d }) => d),
     { d: [...seams, ...joints].join(""), line: "#dfd0ba", width: 0.9 },
   ];
-}
-
-/** 견줄 방의 테두리. 이 방보다 크면 바깥에, 작으면 이 방의 바닥과 벽 위에 긋는다. */
-function ghost(eye: Eye, side: number, other: number): Shape[] {
-  const out = other > side, y = out ? -DOWN + 0.03 : 0.012, thick = 5.5, near = Math.min(side, other);
-  const line = (width: number, ...spots: Spot[]): Shape => ({ d: path(eye, spots, "open"), line: INK, width });
-  return [
-    ...(out ? [line(thick, [near, HIGH + 0.025, 0], [other, HIGH + 0.025, 0]), line(thick, [0, HIGH + 0.025, near], [0, HIGH + 0.025, other]), line(thick * 0.7, [near, y, 0], [other, y, 0]), line(thick * 0.7, [0, y, near], [0, y, other])] : []),
-    line(thick * 0.8, [other, HIGH, 0.03], [other, y, 0.03]), line(thick * 0.8, [0.03, HIGH, other], [0.03, y, other]),
-    line(thick, [0, y, other], [other, y, other], [other, y, 0]),
-  ];
-}
-
-export type Drawn = {
-  /** 이 방보다 큰 견줄 방의 바닥과 테두리 */
-  behind: { plate: string; lines: Shape[] } | null;
-  walls: Shape[]; rim: Shape[]; planks: Shape[];
-  /** 바닥과 뒷벽에 지는 그림자와, 그림자를 가둘 자리 */
-  shade: { floor: Shape[]; wall: Shape[] }; ground: string; back: string;
-  window: Shape[]; inside: Shape[]; furniture: Shape[];
-  /** 두 방이 겹친 바닥 */
-  shared: string;
-};
-/** 한 변이 side(m)인 방과, 겹쳐 볼 other(m)인 방의 테두리. 견줄 방이 없으면 null이다. */
-export function drawRoom(eye: Eye, side: number, other: number | null): Drawn {
-  const white = (by: number[], ...spots: Spot[]): Shape => ({ d: path(eye, spots), fill: lit("#ffffff", by) });
-  const rim = (at: Spot, size: Spot): Shape => ({ d: path(eye, outline(at, size)), fill: INK });
-  const pane = (x: number, y: number, w: number, h: number, fill: string): Shape => ({ d: path(eye, [[x, y, 0.03], [x + w, y, 0.03], [x + w, y + h, 0.03], [x, y + h, 0.03]]), fill });
-  const parts = furniture(side), ground: Spot[] = [[0, 0, 0], [side, 0, 0], [side, 0, side], [0, 0, side]], back: Spot[] = [[0, 0, 0], [side, 0, 0], [side, HIGH, 0], [0, HIGH, 0]];
-  const lines = other === null ? [] : ghost(eye, side, other), out = other !== null && other > side, least = Math.min(side, other ?? side);
-  return {
-    behind: out ? { plate: path(eye, [[0, -DOWN, 0], [other, -DOWN, 0], [other, -DOWN, other], [0, -DOWN, other]]), lines } : null,
-    walls: [
-      white(FRONT, ...back), white(SIDE, [side, -DOWN, 0], [side, HIGH, 0], [side, HIGH, -THICK], [side, -DOWN, -THICK]),
-      white(SIDE, [0, 0, 0], [0, HIGH, 0], [0, HIGH, side], [0, 0, side]), white(FRONT, [0, -DOWN, side], [0, HIGH, side], [-THICK, HIGH, side], [-THICK, -DOWN, side]),
-      white(FRONT, [-THICK, -DOWN, side], [-THICK, 0, side], [side, 0, side], [side, -DOWN, side]), white(SIDE, [side, -DOWN, side], [side, 0, side], [side, 0, -THICK], [side, -DOWN, -THICK]),
-    ],
-    rim: [rim([-THICK, HIGH, -THICK], [side + THICK, RIM, THICK]), rim([-THICK, HIGH, -THICK], [THICK, RIM, side + THICK])],
-    planks: planks(eye, [0, 0], side, side),
-    shade: shadows(eye, parts), ground: path(eye, ground), back: path(eye, back),
-    window: side >= 2.8 ? [pane(1.2, 0.95, 1.5, 1.1, "#f1efeb"), pane(1.26, 1.01, 0.665, 0.98, "#bfe6ff"), pane(1.975, 1.01, 0.665, 0.98, "#bfe6ff")] : [],
-    inside: out ? [] : lines, shared: path(eye, [[0, 0, 0], [least, 0, 0], [least, 0, least], [0, 0, least]]),
-    furniture: parts.flatMap((p) => (isBox(p) ? boxShapes(eye, p) : [{ d: path(eye, [p.from, p.to], "open"), line: p.color, width: p.width * 100 }])),
-  };
-}
-
-/** 한 변이 least(m)인 방의 바닥 글자를 줄이는 비율. 아주 작은 방에서도 읽히게 0.45배까지만 줄인다. */
-const floorFit = (least: number) => Math.max(0.45, Math.min(1, (least - 1.4) / 2.35));
-/** 바닥에 눕힌 글자의 자리. 글자 크기 1은 1cm다. 견줄 방의 선이 숫자를 지나지 않게 작은 쪽 방 안에 둔다. */
-export function floorText(eye: Eye, side: number, other: number | null): string {
-  const least = Math.min(side, other ?? side), fit = floorFit(least), x = Math.min(1.32 + (least - 1.32) / 2, least - 1.2 * fit), z = least - 0.86 * fit;
-  const [[ax, ay], [bx, by], [cx, cy], [dx, dy], [ox, oy]] = [eye([x - 0.5, 0, z]), eye([x + 0.5, 0, z]), eye([x, 0, z - 0.5]), eye([x, 0, z + 0.5]), eye([x, 0, z])];
-  return `matrix(${[bx - ax, by - ay, dx - cx, dy - cy].map((n) => ((n / 100) * fit).toFixed(4)).join(" ")} ${ox.toFixed(1)} ${oy.toFixed(1)})`;
-}
-
-export type Frame = { x: number; y: number; w: number; h: number };
-/** 한 변이 most(m)인 방까지 다 들어오는 그림 틀 */
-export function frameOf(eye: Eye, most: number): Frame {
-  const [left, right, top, bottom] = [eye([-THICK, 0, most]), eye([most, 0, -THICK]), eye([-THICK, HIGH + RIM, -THICK]), eye([most, -DOWN, most])];
-  const wall = eye([-THICK, HIGH + RIM, most]);
-  const x = Math.min(left[0], wall[0]) - 6, y = top[1] - 4;
-  return { x, y, w: Math.max(right[0], eye([most, HIGH, 0])[0]) + 6 - x, h: bottom[1] + 6 - y };
-}
-/** 견줄 방의 이름표가 달리는 오른쪽 위 모서리. 틀의 너비와 높이에 대한 비율이다. */
-export function cornerOf(eye: Eye, side: number, { x, y, w, h }: Frame): [number, number] {
-  const at = eye([side, HIGH + RIM, 0]);
-  return [(at[0] - x) / w, (at[1] - y) / h];
 }
 
 /** 방의 모서리(m). x는 오른쪽, y는 앞으로 나아간 거리고, 위에서 보아 시계 방향이다. */
@@ -240,7 +134,7 @@ const middle = (points: Flat[]): Flat => [points.reduce((sum, [x]) => sum + x, 0
 function bedAt(eye: Eye, turn: number, head: Side): { shapes: Shape[]; middle: Flat; behind: Flat[] } {
   // 보이는 두 옆면이 오른쪽과 앞쪽이 되는 방향으로 돌려 놓고 그린다
   const [right, front] = axesOf(Math.floor(turn / 90)), turned: Eye = ([x, y, z]) => eye([right[0] * x + front[0] * z, y, right[1] * x + front[1] * z]);
-  const shapes = bedParts(1).flatMap(({ at: [x, y, z], size: [w, h, d], ...look }) => {
+  const shapes = BED_PARTS.flatMap(({ at: [x, y, z], size: [w, h, d], ...look }) => {
     const ends = [step(head, head.a, x, z), step(head, head.a, x + w, z + d)], [[x0, x1], [z0, z1]] = [right, front].map((axis) => ends.map((p) => dot(p, axis)).sort((a, b) => a - b)) as [[number, number], [number, number]];
     return boxShapes(turned, { ...look, at: [x0, y, z0], size: [x1 - x0, h, z1 - z0] });
   });
@@ -269,14 +163,14 @@ const between = (corners: Flat[]) => corners.flatMap((a, i) => corners.slice(i +
 export function layPlan(points: Points, high: number, holes: PlanHole[]): Plan {
   const xs = points.map(([x]) => x), ys = points.map(([, y]) => y), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
   const corners = points.map(([x, y]): Flat => [x - cx, cy - y]);
-  const count = (turn: number) => sidesOf(eyeFrom(turn, 0), corners).filter(({ shown }) => shown).length;
+  const count = (turn: number) => sidesOf(eyeFrom(turn), corners).filter(({ shown }) => shown).length;
   const turn = [90, 180, 270].map((more) => START_TURN + more).reduce((best, t) => (count(t) > count(best) ? t : best), START_TURN);
-  const dent = dentsOf(sidesOf(eyeFrom(turn, 0), corners))[0], toward = towardOf(turn);
+  const dent = dentsOf(sidesOf(eyeFrom(turn), corners))[0], toward = towardOf(turn);
   return { corners, high, holes, turn, middle: [cx, cy], anchor: dent === undefined ? corners.reduce((a, b) => (dot(b, toward) < dot(a, toward) ? b : a)) : corners[dent]! };
 }
 /** 모양은 같고 넓이만 times배인 방의 모서리. 큰 방은 anchor에 맞대고, 작은 방은 네 변이 고르게 떨어지게, 모든 벽의 안쪽인 가운데로 줄인다. */
 export function likeRoom(points: Points, times: number): [x: number, y: number][] {
-  const { corners, anchor, middle, turn } = layPlan(points, 0, []), sides = sidesOf(eyeFrom(turn, 0), corners), deep = (p: Flat) => Math.min(...sides.map((side) => within(side, p)));
+  const { corners, anchor, middle, turn } = layPlan(points, 0, []), sides = sidesOf(eyeFrom(turn), corners), deep = (p: Flat) => Math.min(...sides.map((side) => within(side, p)));
   const at = times < 1 ? between(corners).reduce((a, b) => (deep(b) > deep(a) + 1e-9 ? b : a)) : anchor, x0 = middle[0] + at[0], y0 = middle[1] - at[1], k = Math.sqrt(times);
   return points.map(([x, y]) => [x0 + (x - x0) * k, y0 + (y - y0) * k]);
 }
@@ -286,7 +180,7 @@ export const smallFirst = <R extends { area: number }>(rooms: R[]) => rooms.toSo
 /** 겹쳐 볼 방의 모서리와, 그 방이 이 방보다 작은지. 작은 방은 바닥 테두리만 긋고 이름을 바닥에 적으며, 큰 방은 벽의 윗선까지 긋고 이름표를 단다. */
 export type Over = { corners: Points; small: boolean };
 export type DrawnPlan = {
-  frame: Frame;
+  frame: { x: number; y: number; w: number; h: number };
   /** 견줄 방의 바닥과 테두리. 이 방의 바닥과 벽에 가려서 밖으로 나간 데만 보인다. */
   behind: { plate: string; lines: Shape[] } | null;
   /** 바닥의 옆면, 마룻널과 그것을 가둘 자리 */
@@ -324,7 +218,7 @@ export function badgeTops({ corner, above, frame: { w, h } }: DrawnPlan, label: 
 }
 /** 평면도대로 세운 방을 turn도 돌아서 본 그림. bed는 침대의 머리를 댈 벽이고, most는 그림 틀에 늘 들어와야 하는 가장 큰 방이다. */
 export function drawPlan({ corners, high, holes, middle: [cx, cy] }: Plan, turn: number, other: Over | null, written: string, title: { name: string; cm: number } | null = null, { bed, most = [] }: { bed?: number; most?: Points } = {}): DrawnPlan {
-  const eye = eyeFrom(turn, 0), sides = sidesOf(eye, corners), n = corners.length;
+  const eye = eyeFrom(turn), sides = sidesOf(eye, corners), n = corners.length;
   const up = ([x, z]: Flat, y: number): Spot => [x, y, z];
   // 돌려 봐도 글자가 바로 서고 빛이 늘 오른쪽 앞에서 오게, 보는 쪽에 가장 가까운 네 방향 가운데 하나를 오른쪽으로 삼는다
   const [right, front] = axesOf(Math.round((turn - START_TURN) / 90)), laid = bed === undefined ? null : bedAt(eye, turn, sides[bed]!), bedSides = laid ? sidesOf(eye, laid.behind) : [];

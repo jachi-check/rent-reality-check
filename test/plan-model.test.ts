@@ -35,7 +35,7 @@ const holds = (corners: Points, [x, y]: readonly [number, number]) => corners.re
 const PHONE = ({ frame: { w, h } }: DrawnPlan) => Math.min(350 / w, 343 / h);
 /** 모서리의 높이 high가 화면에 찍히는 자리와, 이름표가 달린 자리 */
 const looks = (mine: Points, spin: number, other: ReturnType<typeof over>) => {
-  const plan = layPlan(mine, 2.3, []), eye = eyeFrom(plan.turn + spin, 0), drawn = drawPlan(plan, plan.turn + spin, other, "4.5평", { name: "지금 사는 방", cm: 29 }), { frame, corner } = drawn;
+  const plan = layPlan(mine, 2.3, []), eye = eyeFrom(plan.turn + spin), drawn = drawPlan(plan, plan.turn + spin, other, "4.5평", { name: "지금 사는 방", cm: 29 }), { frame, corner } = drawn;
   return { drawn, at: ([x, y]: readonly [number, number], high: number) => eye([x - plan.middle[0], high, plan.middle[1] - y]), tip: [frame.x + corner![0] * frame.w, frame.y + corner![1] * frame.h] as [number, number] };
 };
 const near = (p: readonly [number, number], q: readonly [number, number]) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.1;
@@ -168,7 +168,7 @@ test("휴대폰에서 이름표가 벽의 윗면에 닿지 않고, 선은 이름
 
 /** 예시 방을 돌려 본 그림과, 거기서 침대만 골라낸 것 */
 const sampled = (spin: number, other: ReturnType<typeof over> | null = null) => {
-  const { corners, high, holes, bed } = baseRoom(null, []), plan = layPlan(corners, high, holes), turn = plan.turn + spin, eye = eyeFrom(turn, 0), title = { name: "예시 방", cm: 29 };
+  const { corners, high, holes, bed } = baseRoom(null, []), plan = layPlan(corners, high, holes), turn = plan.turn + spin, eye = eyeFrom(turn), title = { name: "예시 방", cm: 29 };
   const drawn = drawPlan(plan, turn, other, "3.9평", title, { bed }), bare = drawPlan(plan, turn, null, "3.9평", title).walls.map(({ d }) => d), parts = drawn.walls.flatMap(({ d, line, fill }, i) => (fill && line && !bare.includes(d) ? [i] : []));
   return { corners, high, turn, drawn, parts, at: ([x, y]: readonly [number, number], up: number) => eye([x - plan.middle[0], up, plan.middle[1] - y]) };
 };
