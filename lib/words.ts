@@ -270,6 +270,8 @@ export const SCAN_WORDS = {
   kept: {
     keep: { home: "지금 사는 방으로 남기기", seen: "본 방으로 남기기" },
     done: (as: KeptRoom["as"]) => (as === "home" ? "지금 사는 방으로 남겼어요" : `본\u00a0방\u00a0${as}${"036".includes(String(as % 10)) ? "으로" : "로"} 남겼어요`),
+    /** 돈을 적는 칸의 1이 몇 원인지. 만 원으로 적는다 */
+    won: 10_000,
     deposit: "보증금 (만\u00a0원)", rent: "월세 (만\u00a0원)", remove: "지우기", undo: "되돌리기", removed: (name: string) => `${josa(name, "을", "를")} 지웠어요.`,
     only: "이\u00a0기기에만 남아요.", blank: "돈은 비워 둬도 돼요.", swapped: "앞서 남긴 지금 사는 방과 바꿨어요. 지우면 되돌아와요.",
     unsaved: "이 브라우저가 저장을 막고 있어서 이 화면을 떠나면 사라져요.",

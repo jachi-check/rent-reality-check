@@ -13,6 +13,8 @@ export function KeepRoom({ words: { kept: words, keep }, scanned, id, onKeep }: 
   const { rooms, change, isSaved } = useKept(), saved = rooms.find((r) => r.id === id);
   /** 바꿔 넣느라 빠진 지금 사는 방 */
   const [swapped, setSwapped] = useState<KeptRoom | null>(null), box = useRef<HTMLDivElement>(null);
+  /** 만 원에 칸의 숫자가 몇인지 */
+  const scale = 10_000 / words.won;
   const edit = (more: Partial<KeptRoom>) => change((now) => now.map((r) => (r.id === id ? { ...r, ...more } : r)));
   // 천장 높이나 모양을 고치면 남긴 방도 따라 고친다
   useEffect(() => { if (saved) edit(scanned); }, [scanned]);
@@ -41,7 +43,7 @@ export function KeepRoom({ words: { kept: words, keep }, scanned, id, onKeep }: 
       {(["deposit", "rent"] as const).map((key) => (
         <div key={key} className="field">
           <label htmlFor={`kept-${key}`}>{words[key]}</label>
-          <input id={`kept-${key}`} type="number" inputMode="decimal" autoComplete="off" min={0} step="any" value={saved[key] ?? ""} onChange={(e) => edit({ [key]: e.target.value === "" ? null : Math.max(0, Number(e.target.value)) })} />
+          <input id={`kept-${key}`} type="number" inputMode="decimal" autoComplete="off" min={0} step="any" value={saved[key] === null ? "" : +(saved[key] * scale).toFixed(4)} onChange={(e) => edit({ [key]: e.target.value === "" ? null : Math.max(0, Number(e.target.value)) / scale })} />
         </div>
       ))}
       <p>{keep([words.blank, isSaved ? words.only : words.unsaved, ...(swapped ? [words.swapped] : [])].join(" "))}</p>
