@@ -10,8 +10,7 @@ import { NEAR, ENOUGH, flagDongs, isDong, rankOf, readShared, rentAt, rentOf, ty
 import type { Place, House } from "../lib/types.ts";
 import { contractsFor, convertedRent, histogram, wolse } from "../lib/verdict.ts";
 import type { Checked } from "../lib/view.ts";
-import { basisLine, count, countedBy, dayName, HOUSE_NAMES, josa, keep, newsLine, percent, rankLine, rentLine, ROOM_WORDS, roomLines, SCAN_WORDS, shortName, sizeLine, widerLine, won, type Other } from "../lib/words.ts";
-import { Building } from "./Building.tsx";
+import { basisLine, count, countedBy, dayName, HOUSE_NAMES, josa, keep, newsLine, percent, rankLine, rentLine, ROOM_WORDS, roomLines, SCAN_WORDS, shortName, sizeLine, widerLine, won } from "../lib/words.ts";
 import { ErrorNotice } from "./ErrorNotice.tsx";
 import { FirstRoom } from "./FirstRoom.tsx";
 import { GenRankSource } from "./GenRankSource.tsx";
@@ -48,10 +47,10 @@ const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
 
 const LAST = "jachi-last";
 
-/** 첫 화면. 고른 동네와 돈 하나를 벽이 움직이는 방, 건물 단면, 문장 칸, 월세 줄자가 같이 쓴다. 넣은 숫자는 서버로 보내지 않는다. */
+/** 첫 화면. 고른 동네와 돈 하나를 월세 깃발, 겹친 방, 문장 칸, 월세 줄자가 같이 쓴다. 넣은 숫자는 서버로 보내지 않는다. */
 export function RoomCheck({ places, shown, picks, weeks, answers, basis, contracted, areaMax, next, asked, start, children }: {
   places: RoomPlace[];
-  /** 방과 건물에 그리는 동네. 계약 파일을 받기 전에도 월세를 밀 수 있게 미리 재 둔 것이다. */
+  /** 겹쳐 볼 수 있는 동네. 계약 파일을 받기 전에도 월세를 밀 수 있게 미리 재 둔 것이다. */
   shown: Sized[];
   picks: Checked[]; weeks: string[];
   /** 주마다 받은 AI 답 수. 새 주가 먼저다. */
@@ -142,8 +141,6 @@ export function RoomCheck({ places, shown, picks, weeks, answers, basis, contrac
     return () => removeEventListener("hashchange", follow);
   }, []);
 
-  /** 건물에서 방을 세울 순서. 월세를 바꿔도 방이 자리를 옮기지 않게 처음에 한 번만 정한다. */
-  const wide = useMemo(() => new Map(shown.map(({ name, by }) => { const areas = by.flatMap(({ room }) => room?.area ?? []); return [name, sum(areas) / areas.length]; })), [shown]);
   const placeOf = (c: Checked) => places.find((p) => p.href === c.placeHref) ?? here;
   const heard = Number(area) > 0 ? Number(area) : null;
   const scanned = heard !== null && heard === measured?.area ? measured : null;
@@ -190,10 +187,9 @@ export function RoomCheck({ places, shown, picks, weeks, answers, basis, contrac
   const waiting = !rowOf(here.name) || !found;
   const spot = (name: string) => ({ n: 0, room: null, ...rowOf(name), name, said: sum(byName.get(name)!.said) });
   const mine = spot(here.name), there = spot(found?.name ?? picked ?? cast.find((name) => name !== here.name)!);
-  const other: Other | null = heard !== null ? { label: mineName, area: heard, mine: true } : there.room && { label: shortName(there.name), area: there.room.area, mine: false };
 
   // 재는 동안에는 앞서 잰 그림을 남긴다
-  const now = { rows, mine, basis: basisLine(money, mine), laid: { rows: rowsOf(castOf(there.name)), there, basis: basisLine(money, there) } }, drawing = useRef(now);
+  const now = { rows: rowsOf(castOf(there.name)), there, basis: basisLine(money, there) }, drawing = useRef(now);
   useEffect(() => { if (!waiting) drawing.current = now; });
   const drawn = waiting ? drawing.current : now;
 
@@ -282,8 +278,6 @@ export function RoomCheck({ places, shown, picks, weeks, answers, basis, contrac
 
   const askedFor = <GenRankSource since={weeks.at(-1)} week={week} question={Q_JACHI} />;
   const late = waiting && (file.state === "error" ? "신고된 계약을 받지 못했어요" : "신고된 계약을 찾고 있어요");
-  // 견줄 동네의 계약이 적으면 그 동네를 말한다
-  const line = late || (mine.room && !other ? widerLine(there, null) : widerLine(mine, other));
 
   return (
     <>
@@ -304,10 +298,9 @@ export function RoomCheck({ places, shown, picks, weeks, answers, basis, contrac
         <a className="pick main" href={`/scan${carried}`}>{scanned || scans.length > 0 ? "방 다시 찍기" : "내 방 찍기"}</a>
         <p>한 바퀴 돌면 AI가 내 방 평면도를 그려요.</p>
       </RentTable>
-      <FirstRoom words={ROOM_WORDS} dongs={drawn.laid.rows} here={drawn.laid.there} base={{ ...base, name: baseName }} rent={money.rent} basis={`${drawn.laid.basis}${byScan ? ` ${josa(baseName, "은", "는")} 화장실처럼 따로 막힌 곳은 빼고 어림한 크기예요.` : ""}`} line={late || `${widerLine(there, { label: baseName, area: base.area, mine: true })}.${there.room?.built ? ` ${shortName(there.name)} 방은 ${there.room.built}년쯤 지었어요.` : ""}`} doubt={((room.area === null && areaLine) || doubt) && <>{room.area === null && areaLine} {doubt && <>{doubt} <a href={`/scan${carried}`}>다시 재기</a></>}</>} most={Math.max(...shown.flatMap(({ by }) => by.map(({ room }) => room?.area ?? 0)))}
+      <FirstRoom words={ROOM_WORDS} dongs={drawn.rows} here={drawn.there} base={{ ...base, name: baseName }} rent={money.rent} basis={`${drawn.basis}${byScan ? ` ${josa(baseName, "은", "는")} 화장실처럼 따로 막힌 곳은 빼고 어림한 크기예요.` : ""}`} line={late || `${widerLine(there, { label: baseName, area: base.area, mine: true })}.${there.room?.built ? ` ${shortName(there.name)} 방은 ${there.room.built}년쯤 지었어요.` : ""}`} doubt={((room.area === null && areaLine) || doubt) && <>{room.area === null && areaLine} {doubt && <>{doubt} <a href={`/scan${carried}`}>다시 재기</a></>}</>} most={Math.max(...shown.flatMap(({ by }) => by.map(({ room }) => room?.area ?? 0)))}
         onPlace={compare} onRent={(rent) => { write({ rent: String(rent) }); compare(there.name); }}
         source={<><p><a href="#mine">보증금이나 집 종류 바꾸기</a></p><p>{keep(`동네는 AI 답 ${sum(answers)}개가 추천한 곳 중 계약이 많은 ${shown.length}곳이에요.`)}</p>{askedFor}</>} />
-      <Building words={ROOM_WORDS} dongs={drawn.rows} wide={wide} here={drawn.mine} line={line} basis={drawn.basis} rent={money.rent} onPlace={(name) => moveTo(byName.get(name)!)} onRent={(rent) => write({ rent: String(rent) })} source={askedFor} />
 
       <section className="in section tune" id="mine">
         <div className="tune-say" onFocus={() => void load()}>
@@ -337,7 +330,7 @@ export function RoomCheck({ places, shown, picks, weeks, answers, basis, contrac
             <SendRooms key={shareHash({ ...money, here: here.name, there: there.name })} blocked={noRent} money={money} here={mine} there={there} from={`서울에서 ${contracted} 맺고 신고한 계약의 가운데 값. ${SITE_NAME}`} />
           </div>
           <p className="note" role="status">
-            {!saved ? (measuring && own && !same(own, money) ? "눌린 단추를 한 번 더 누르면 먼저 재던 돈으로 돌아와요." : null)
+            {!saved ? (measuring && own && !same(own, money) ? "눌린 단추를 한 번 더 누르면 먼저 재던 돈으로 돌아와요." : "적어 두면 방 보러 갈 때 들고 갈 종이가 아래에 나와요.")
               : kept ? "적어 뒀어요. 이 기기에만 남아요. 새 답이 나온 뒤에 다시 열면 이 동네를 말한 답이 늘었는지 맨 위에서 알려 줘요."
               : "이 브라우저가 저장을 막고 있어서 화면을 닫으면 사라져요. 종이를 인쇄하거나 글로 복사해 두세요."}
           </p>

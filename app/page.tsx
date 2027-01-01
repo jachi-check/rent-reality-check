@@ -1,17 +1,14 @@
 import type { Metadata } from "next";
-import { BudgetRuler, type BudgetPlace } from "../components/BudgetRuler.tsx";
 import { RoomCheck, type RoomPlace, type Start } from "../components/RoomCheck.tsx";
-import { GapTape, GapTitle } from "../components/GapTape.tsx";
+import { WRITER } from "../components/CheckMemo.tsx";
 import { GenRankSource } from "../components/GenRankSource.tsx";
 import { StaleNotice } from "../components/StaleNotice.tsx";
 import { askedLine, askedTotal } from "../lib/asked.ts";
-import { fitBudget } from "../lib/budget.ts";
-import { gapRows, guLines, guMentions } from "../lib/gap.ts";
-import { START_BUDGET } from "../lib/loan-facts.ts";
+import { gapHeadline, gapRows } from "../lib/gap.ts";
 import { Q_JACHI } from "../lib/site-info.ts";
 import { checkRoom, SAMPLE } from "../lib/room.ts";
 import { isDong, newestTold, opening, rentAt, shownDongs, START_MONEY } from "../lib/size.ts";
-import { contractsFor, convertedRent, guRanking, histogram, MIN_CONTRACTS, wolse } from "../lib/verdict.ts";
+import { contractsFor, convertedRent, histogram, wolse } from "../lib/verdict.ts";
 import { getAsked, getSite } from "../lib/load.ts";
 import { addDays, ageNote, dayName, keep, monthSpan, period, shorten } from "../lib/words.ts";
 
@@ -41,13 +38,6 @@ export default async function Home() {
   const nearHere = wolse(contractsFor(site.book, site.places.find((p) => p.name === here.name)!.place));
   const start: Start = { money, claim, here: here.name, there: claim && there ? there.name : null, sizes, area: SAMPLE.area, rents: site.places.map((p) => ({ name: p.name, ...rentAt(contractsFor(site.book, p.place), START_MONEY.house, SAMPLE.area) })), hist: histogram(nearHere.map(convertedRent)), check: checkRoom(nearHere, { place: here.name, ...money, area: null }) };
   const gaps = gapRows(site.claims);
-  const mentions = guLines(guMentions(site.places, guRanking(site.book)), site.jachi.reduce((a, w) => a + w.answers.length, 0));
-  const places: BudgetPlace[] = site.places
-    .filter((p) => p.answers.some((a) => a.week === site.week))
-    .map((p) => ({ p, contracts: contractsFor(site.book, p.place) }))
-    .filter(({ contracts }) => contracts.length >= MIN_CONTRACTS)
-    .slice(0, 5)
-    .map(({ p, contracts }) => ({ name: p.name, href: `/n/${encodeURIComponent(p.name)}`, genrankSlug: p.entity.slug, place: p.place, first: fitBudget(contracts, START_BUDGET), said: p.answers.filter((a) => a.week === site.week).length }));
 
   // 측정이 늦어 날짜가 지났으면 말하지 않는다
   const nextWeek = addDays(site.week, 7);
@@ -59,32 +49,15 @@ export default async function Home() {
         basis={`${period(site.book.from, site.book.to)} 맺고 신고한 새 월세 계약, 임대면적 ${site.book.areaMax}㎡ 이하, 아파트 제외. ${ageNote(site.book.to, site.week)}`}>
         {site.stale[Q_JACHI] && <StaleNotice week={site.week} reason={site.stale[Q_JACHI]} />}
       </RoomCheck>
-      {gaps.length > 0 && (
-        <section>
-          <div className="in section">
-            <h2><GapTitle rows={gaps} /></h2>
-          </div>
-          <GapTape rows={gaps} short />
-          <div className="in">
-            <p className="read">{keep(`${mentions[0]}. ${mentions[1]}`)}</p>
-            <GenRankSource since={site.weeks.at(-1)} week={site.week} question={Q_JACHI} />
-            <p><a href="/gap">구간 {gaps.length}가지와 구마다 말한 답 수 모두 보기</a></p>
-            <p style={{ marginTop: 8 }}><a href={`/q/${Q_JACHI}`}>AI가 한 월세 이야기 {site.claims.length}개 모두 보기</a></p>
-          </div>
-        </section>
-      )}
-      <div className="plain">
-        <BudgetRuler places={places} start={START_BUDGET} week={site.week} answers={site.jachi[0]!.answers.length} />
-      </div>
-      <section className="in section">
-        <h2>AI가 말한 동네</h2>
-        <ul className="names">
-          {site.places.slice(0, 12).map((p) => <li key={p.name}><a href={`/n/${encodeURIComponent(p.name)}`}>{p.name}</a></li>)}
+      <section className="in section more">
+        <h2>더 보기</h2>
+        <ul>
+          {gaps.length > 0 && <li><a href="/gap">{keep(gapHeadline(gaps).join(" "))}</a></li>}
+          <li><a href={`/q/${Q_JACHI}`}>AI가 한 월세 이야기 {site.claims.length}개</a></li>
+          <li><a href="/n">AI가 말한 동네 {site.places.length}곳</a></li>
         </ul>
-        <div>
-          <GenRankSource since={site.weeks.at(-1)} week={site.week} question={Q_JACHI} />
-          <p><a href="/n">동네 {site.places.length}곳 모두 보기</a></p>
-        </div>
+        <GenRankSource since={site.weeks.at(-1)} week={site.week} question={Q_JACHI} />
+        <p className="read maker"><b>만든 사람.</b> {WRITER}</p>
       </section>
     </>
   );

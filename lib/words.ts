@@ -189,7 +189,7 @@ const pause = (name: string) => (/\d$/.test(name) ? ", " : " ");
 /** 찍은 방의 그림을 못 보는 사람에게 읽어 줄 말 */
 const planLine = (name: string, walls: number, size: string, other: { name: string; size: string } | null) => `위에서 비스듬히 내려다본 ${name}. 벽 ${walls}개, 약 ${size}${other ? `, 겹쳐 그은 ${other.name}${pause(other.name)}${other.size}` : ""}`;
 
-/** 첫 화면(RentTable.tsx), 겹쳐 보기(FirstRoom.tsx), 건물 그림(Building.tsx)에 나오는 말. 영어 화면은 같은 꼴의 말을 건넨다. */
+/** 첫 화면(RentTable.tsx), 겹쳐 보기(FirstRoom.tsx)에 나오는 말. 영어 화면은 같은 꼴의 말을 건넨다. */
 export const ROOM_WORDS = {
   keep, won, name: shortName, size: pyeong, pause,
   /** 바닥에 눕힌 글자의 크기(cm) */
@@ -214,11 +214,6 @@ export const ROOM_WORDS = {
       title: (n: number) => `본 방 ${n}곳`, empty: (home: boolean) => `방을 보러 갈 때마다 찍어서 남기면 평수와 월세, 보증금이 ${home ? "지금 사는 방 아래에" : "여기에"} 나란히 적혀요.`,
       columns: ["방", "크기", "월세", "보증금"], paid: (money: number | null) => (money === null ? "안\u00a0적음" : won(money).replace(/ 원$/, "")),
     },
-  },
-  building: {
-    title: ["월세가 같아도", "동네마다 방이 달라요"],
-    lead: (n: number) => `AI가 추천한 서울 동네 ${n}곳을 신고된 계약으로 쟀어요. 옆으로 긴 방이 넓은 방이에요.`,
-    rent: "월세", change: "월세 바꾸기", lower: "월세 내리기", raise: "월세 올리기", few: "계약이 적어요",
   },
 };
 export type RoomWords = typeof ROOM_WORDS;

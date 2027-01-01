@@ -19,7 +19,7 @@ type Question = {
   | { when: "deposit" | "move" }
 );
 
-export const WHEN = [["visit", "방을 볼 때"], ["deposit", "계약금을 보내기 전"], ["move", "이사한 날"]] as const;
+export const WHEN = [["visit", "방을 볼 때"], ["deposit", "계약금을 보내기\u00a0전"], ["move", "이사한 날"]] as const;
 
 /** 보증금을 올려 달라고 물어볼 때 쓰는 금액 */
 const RAISE = 500;
