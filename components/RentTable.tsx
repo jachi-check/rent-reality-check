@@ -78,8 +78,8 @@ export function RentTable({ words, base, area, most, top, rows, here, value, bas
           </div>
           {few.length > 0 && <p>{words.keep(words.table.few(few.map(({ name }) => name)))}</p>}
         </div>
-        <div className="rents-basis">{basis}</div>
         <div className="first-act">{children}</div>
+        <div className="rents-basis">{basis}</div>
         <div className="basis">{source}</div>
         {seen}
       </div>

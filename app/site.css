@@ -159,7 +159,8 @@ time { white-space: nowrap; }
 /* 첫 화면. 방 크기를 바꾸면 그 크기의 월세를 단 깃발이 줄자 위를 옮겨 간다. */
 .rents { background: var(--tape); overflow: hidden; }
 .rents > .in { padding-top: 6px; padding-bottom: 36px; }
-.rents .stage { height: clamp(200px, 100svh - 590px, min(360px, 76vw)); margin-block: 4px 0; }
+/* 506px은 제목, 넓이, 줄자, 찍기 단추의 자리. 단추까지 첫 화면에 들어온다. */
+.rents .stage { height: clamp(164px, 100svh - 506px, min(360px, 76vw)); margin-block: 4px 0; }
 .resize > div { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .resize button { flex: none; width: 44px; height: 44px; padding: 0 0 3px; border: 2px solid var(--ink); border-radius: 12px; background: none; font-size: 26px; font-weight: 500; line-height: 1; }
 .resize button:disabled { opacity: 0.3; cursor: default; }
@@ -264,6 +265,7 @@ time { white-space: nowrap; }
 .first-act { margin-top: 16px; }
 .first-act .pick.main { width: 100%; min-height: 56px; border-radius: 14px; background: var(--ink); color: #fff; font-size: 18px; font-weight: 700; text-align: center; justify-content: center; }
 .first-act p { margin-top: 8px; font-size: 16px; line-height: 1.5; font-weight: 500; }
+.clip { display: none; }
 
 @media (min-width: 1000px) {
   .first > .in {
@@ -277,7 +279,7 @@ time { white-space: nowrap; }
   .rents .stage { height: clamp(300px, 100svh - 410px, 620px); margin: 0; }
   .resize { grid-area: resize; margin-top: 28px; }
   .resize > div { justify-content: start; }
-  .ruler { grid-area: ruler; }
+  .ruler { grid-area: ruler; margin-top: 26px; }
   .ruler h2 { font-size: 17px; }
   .flags button { font-size: 17px; }
   .rents-basis { grid-area: say; max-width: 34em; font-size: 17px; }
@@ -312,12 +314,21 @@ time { white-space: nowrap; }
   .first-act { grid-area: act; z-index: 1; display: flex; gap: 10px 16px; align-items: center; width: min(440px, 34vw); margin-top: 24px; }
   .first-act .pick.main { flex: none; width: auto; padding-inline: 24px; }
   .first-act p { margin: 0; font-size: 15px; }
+  .rents .first-act { display: grid; grid-template: "clip ." 1fr "clip go" auto "clip say" auto "clip drawn" auto "clip ." 1fr / clamp(190px, 19vw, 274px) minmax(0, 1fr); gap: 0 20px; width: auto; }
+  .rents .first-act .pick.main { grid-area: go; justify-self: start; }
+  .rents .first-act p { grid-area: say; margin-top: 10px; }
+  .clip { display: contents; }
+  .clip video { grid-area: clip; align-self: start; width: 100%; aspect-ratio: 8 / 5; border-radius: 12px; background: var(--still) center / cover; }
+  .clip button { grid-area: clip; z-index: 1; place-self: start; width: 44px; height: 44px; padding: 0; border: 0; background: none; }
+  .clip button svg { display: block; width: 28px; height: 28px; margin: 8px; padding: 8px; border-radius: 50%; background: var(--ink); fill: #fff; }
+  .clip figcaption { grid-area: drawn; margin-top: 4px; color: #4a3b00; font-size: 14px; line-height: 1.5; }
   @media (max-width: 1199px) { .first-act { flex-wrap: wrap; } .dongs { gap: 0 20px; width: 380px; } }
   /* 낮은 노트북 화면에서도 월세 막대까지 들어오게 줄인다 */
   @media (max-height: 820px) {
     .first > .in { min-height: 0; padding-bottom: 20px; }
     .first-say { margin-top: 8px; }
     .rents h1, .first h1 { font-size: 56px; }
+    .rents .stage { height: clamp(300px, 100svh - 330px, 620px); }
     .first-say p { margin-top: 12px; font-size: 18px; }
     .first-act, .first .line { margin-top: 16px; }
     .dongs button { min-height: 44px; }

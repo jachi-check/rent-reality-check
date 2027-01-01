@@ -17,6 +17,7 @@ import { GenRankSource } from "./GenRankSource.tsx";
 import { SeenRooms } from "./KeptRooms.tsx";
 import { RentTable } from "./RentTable.tsx";
 import { RoomPaper, sheetId } from "./RoomPaper.tsx";
+import { ScanClip } from "./ScanClip.tsx";
 import { RoomSentence, SendRooms } from "./RoomSize.tsx";
 import { SlowNotice } from "./SlowNotice.tsx";
 import { Tape, type Mark } from "./Tape.tsx";
@@ -296,7 +297,8 @@ export function RoomCheck({ places, shown, picks, weeks, answers, basis, contrac
         seen={<SeenRooms words={ROOM_WORDS} kept={SCAN_WORDS} rooms={scans} href={`/scan?kept${carried}`} />}>
         {/* /scan에만 붙는 헤더가 있어서 Link가 아니라 문서를 새로 받는다 */}
         <a className="pick main" href={`/scan${carried}`}>{scanned || scans.length > 0 ? "방 다시 찍기" : "내 방 찍기"}</a>
-        <p>한 바퀴 돌면 AI가 내 방 평면도를 그려요.</p>
+        <p>한 바퀴 돌면 AI가 내{"\u00a0"}방 평면도를 그려요.</p>
+        <ScanClip words={ROOM_WORDS.clip} />
       </RentTable>
       <FirstRoom words={ROOM_WORDS} dongs={drawn.rows} here={drawn.there} base={{ ...base, name: baseName }} rent={money.rent} basis={`${drawn.basis}${byScan ? ` ${josa(baseName, "은", "는")} 화장실처럼 따로 막힌 곳은 빼고 어림한 크기예요.` : ""}`} line={late || `${widerLine(there, { label: baseName, area: base.area, mine: true })}.${there.room?.built ? ` ${shortName(there.name)} 방은 ${there.room.built}년쯤 지었어요.` : ""}`} doubt={((room.area === null && areaLine) || doubt) && <>{room.area === null && areaLine} {doubt && <>{doubt} <a href={`/scan${carried}`}>다시 재기</a></>}</>} most={Math.max(...shown.flatMap(({ by }) => by.map(({ room }) => room?.area ?? 0)))}
         onPlace={compare} onRent={(rent) => { write({ rent: String(rent) }); compare(there.name); }}

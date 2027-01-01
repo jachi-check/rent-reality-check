@@ -203,6 +203,8 @@ export const ROOM_WORDS = {
   tick: (rent: number) => String(rent), tickUnit: "만 원",
   /** 동네 방을 바탕 방(name)의 모양대로 그린 까닭. 바탕 방도 넓이만 알면 isSquare다. */
   shape: (name: string, isSquare: boolean) => (isSquare ? "모양은 몰라서 두 방을 다 네모로 그렸어요." : `동네 방의 모양은 계약에 없어서 ${josa(name, "과", "와")} 같은 모양으로 그렸어요.`),
+  /** 찍기 단추 옆의 짧은 영상 */
+  clip: { src: "/sample-scan.mp4", still: "/sample-scan.jpg", drawn: "왼쪽 영상은 컴퓨터로 그린\u00a0방이에요.", play: "영상 틀기", stop: "영상 멈추기" },
   table: {
     title: (name: string) => `이 방이 ${josa(shortName(name), "이면", "면")}`, rent: (mid: number) => `월세 ${won(mid)}`, none: "계약이 적어요",
     resize: "방 넓이 바꾸기", smaller: "1㎡ 줄이기", larger: "1㎡ 늘리기",
