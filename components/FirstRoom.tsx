@@ -9,8 +9,8 @@ import { PlanModel } from "./PlanModel.tsx";
 
 type Base = BaseRoom & { name: string };
 
-/** 겹친 방의 선이 새 자리까지 미끄러지게 넓이(㎡)를 조금씩 옮긴다. */
-function useGlide(area: number) {
+/** 방의 선이 새 자리까지 미끄러지게 넓이(㎡)를 조금씩 옮긴다. */
+export function useGlide(area: number) {
   const [now, setNow] = useState(area), at = useRef(area);
   useEffect(() => {
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -36,11 +36,11 @@ function LaidRooms({ words, base, here, most }: { words: RoomWords; base: Base; 
     other={tag ? { corners: likeRoom(base.corners, area / mine), small: tag === me, label: `${tag.name}${words.pause(tag.name)}${tag.size}` } : null} />;
 }
 
-/** 첫 화면. 동네를 누르거나 월세를 밀면 바탕 방에 겹친 선이 그 넓이까지 움직인다. */
-export function FirstRoom({ words, dongs, here, base, rent, most, line, doubt, basis, onPlace, onRent, notice, source, children }: {
+/** 첫 화면 바로 아래. 동네를 누르거나 월세를 밀면 바탕 방에 겹친 선이 그 넓이까지 움직인다. */
+export function FirstRoom({ words, dongs, here, base, rent, most, line, doubt, basis, onPlace, onRent, source }: {
   words: RoomWords;
   /** 고를 수 있는 동네. 아직 못 쟀으면 room이 null이다. */
-  dongs: SizeRow[]; here: SizeRow; /** 동네 방을 겹칠 방 */ base: Base; rent: number; /** 가장 넓은 동네 방(㎡) */ most: number;
+  dongs: SizeRow[]; /** 겹친 동네 */ here: SizeRow; /** 동네 방을 겹칠 방 */ base: Base; rent: number; /** 가장 넓은 동네 방(㎡) */ most: number;
   /** 두 방을 견준 한 줄이나, 계약을 아직 못 받았다는 말 */
   line: string;
   /** 넓이를 적었거나 찍은 방이 틀릴 수 있을 때 그 아래에 작게 두는 말 */
@@ -48,12 +48,8 @@ export function FirstRoom({ words, dongs, here, base, rent, most, line, doubt, b
   /** 그려진 크기의 조건 */
   basis: string;
   onPlace: (name: string) => void; onRent: (rent: number) => void;
-  /** 적어 둔 방이 있을 때 맨 위에 두는 알림 */
-  notice?: React.ReactNode;
   /** 동네를 어디서 골랐는지와 AI 답의 출처 */
   source: React.ReactNode;
-  /** 방 찍기 단추 */
-  children: React.ReactNode;
 }) {
   const names = useRef<HTMLDivElement>(null);
   // 휴대폰에서는 이름이 옆으로 밀린다. 다른 곳에서 고른 동네도 보이게 당겨 둔다
@@ -64,17 +60,15 @@ export function FirstRoom({ words, dongs, here, base, rent, most, line, doubt, b
   return (
     <section className="first" id="room">
       <div className="in">
-        {notice}
         <div className="first-say">
-          <h1>{words.title[0]}<br />{words.title[1]}</h1>
+          <h2>{words.title[0]}<br />{words.title[1]}</h2>
           <p>{words.keep(words.lead)}</p>
         </div>
-        <div className="first-act">{children}</div>
         <LaidRooms words={words} base={base} here={here} most={most} />
-        <p className="line" role="status">{words.keep(line)}</p>
+        <p className="line" role="status">{line.split(/(?<=\.) /).flatMap((said) => [<span key={said} className="clause">{words.keep(said)}</span>, " "])}</p>
         {doubt && <p className="doubt">{doubt}</p>}
         <div className="suggested">
-          <h2 id="suggested">{words.suggested}</h2>
+          <h3 id="suggested">{words.suggested}</h3>
           <div className="dongs" role="group" aria-labelledby="suggested" ref={names}>
             {dongs.map((d) => <button key={d.name} type="button" className={d.room ? undefined : "few"} aria-pressed={d.name === here.name} onClick={() => onPlace(d.name)}>{words.name(d.name)}</button>)}
           </div>

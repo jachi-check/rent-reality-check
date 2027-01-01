@@ -11,6 +11,9 @@ export const NEAR = 3;
 /** 가장 넓은 동네를 고를 때는 몇 건에 휘둘리지 않게 이만큼 있는 곳을 먼저 본다. */
 export const ENOUGH = 30;
 
+/** 넓이가 위아래로 이만큼 안쪽이면 같은 크기로 본다(㎡). */
+export const NEAR_AREA = 2;
+
 /** 같은 돈으로 계약된 방의 가운데 크기(㎡)와 지은 해. 계약이 적으면 room이 null이다. */
 export type Size = { n: number; room: { area: number; built: number | null } | null };
 export type SizeRow = Size & { name: string };
@@ -23,8 +26,21 @@ export function sameMoney(contracts: Contract[], money: Money): Contract[] {
 export function sizeOf(contracts: Contract[], money: Money): Size {
   const near = sameMoney(contracts, money);
   if (near.length < MIN_CONTRACTS) return { n: near.length, room: null };
-  const built = near.flatMap((c) => c.built ?? []);
-  return { n: near.length, room: { area: Math.round(median(near.map((c) => c.area)) * 10) / 10, built: built.length ? Math.floor(median(built)) : null } };
+  return { n: near.length, room: { area: Math.round(median(near.map((c) => c.area)) * 10) / 10, built: builtOf(near) } };
+}
+function builtOf(contracts: Contract[]): number | null {
+  const built = contracts.flatMap((c) => c.built ?? []);
+  return built.length ? Math.floor(median(built)) : null;
+}
+
+/** 같은 크기로 계약된 방의 월세와 지은 해의 가운데 값. 월세는 보증금을 1,000만 원으로 맞춘 것이고, 계약의 절반이 from과 to 사이에 든다. 계약이 적으면 rent가 null이다. */
+export type Rent = { n: number; rent: { mid: number; from: number; to: number; built: number | null } | null };
+export type RentRow = Rent & { name: string };
+export function rentAt(contracts: Contract[], house: House, area: number): Rent {
+  const near = wolse(contracts).filter((c) => c.house === house && Math.abs(c.area - area) <= NEAR_AREA + 1e-9);
+  if (near.length < MIN_CONTRACTS) return { n: near.length, rent: null };
+  const rents = near.map(convertedRent).sort((a, b) => a - b), half = rents.length >> 1;
+  return { n: near.length, rent: { mid: median(rents), from: median(rents.slice(0, half)), to: median(rents.slice(-half)), built: builtOf(near) } };
 }
 
 /** 방 크기가 와닿게 같은 비율로 그려 넣는 가구(m). 한 변이 짧으면 둘이 겹쳐서 넣지 않는다. */
@@ -58,6 +74,8 @@ export function shownDongs({ places, book }: Pick<Site, "places" | "book">): Siz
   }
   return shown;
 }
+/** 첫 화면의 월세 줄자에 늘 다는 동네 다섯 곳. names의 차례대로 보고, 같은 크기의 계약이 50건은 되는 곳만 고른다. */
+export const flagDongs = (rents: RentRow[], names: string[]) => names.filter((name) => rents.some((r) => r.name === name && r.n >= 50)).slice(0, 5);
 /** 겹쳐 볼 동네. AI가 가장 많이 말한 first와 견주고, first를 보고 있거나 거기 계약이 적으면 방이 가장 넓은 동네와 견준다. */
 export const rivalOf = (rows: SizeRow[], here: string, first: string): SizeRow | undefined =>
   rows.find((r) => r.name === first && r.name !== here && r.room) ?? widest(rows, here);

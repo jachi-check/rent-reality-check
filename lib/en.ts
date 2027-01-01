@@ -1,7 +1,8 @@
 import { areaLines } from "./gap.ts";
+import { NEXT_WORDS, type NextWords } from "./questions.ts";
 import type { RoomCheck } from "./room.ts";
 import { englishPlace } from "./romanize.ts";
-import { ENOUGH, type Money, opening, type Opening, type Rank, shareHash, type Shared, type SizeRow } from "./size.ts";
+import { ENOUGH, type Money, opening, type Opening, type Rank, NEAR_AREA, type RentRow, shareHash, type Shared, type SizeRow } from "./size.ts";
 import type { House, Verdict } from "./types.ts";
 import { MIN_CONTRACTS } from "./verdict.ts";
 import type { Checked, PlacePage, Site } from "./view.ts";
@@ -113,17 +114,32 @@ export const ROOM_WORDS_EN: RoomWords = {
   keep: (line) => keepEn(line), won: money, name: shortEn, size: (area) => `${area} m²`, pause,
   letters: { mine: 29, size: 95 },
   title: ["Lay a Seoul room", "over yours"],
-  lead: "Turn once with your phone and AI draws your floor plan. A\u00a0room at your rent goes on top.",
+  lead: "See how much larger or smaller a room for the same money is. Until you scan yours, it goes over a sample room.",
   picture: (name, walls, size, other) => planLineEn(name, walls, size, dongRoom(other)),
   suggested: "Neighborhoods AI recommends", places: "Neighborhood", rent: "Monthly rent",
-  tick: short, tickUnit: "",
+  tick: (rent) => (rent === 0 ? "₩0" : short(rent)), tickUnit: "",
   shape: (name, isSquare) => (isSquare ? "The shapes aren’t known, so both rooms are drawn as squares." : `The Seoul room copies the shape of ${lower(calledEn(name))}, since contracts don’t give one.`),
-  building: {
-    title: ["Same rent,", "different room"],
-    lead: (n) => `Here are ${n} Seoul neighborhoods AI recommends, measured from reported contracts. The longer the room, the bigger it is.`,
-    rent: "Rent", change: "Change the rent", lower: "Lower the rent", raise: "Raise the rent", few: "Too few",
+  clip: { src: "/sample-scan-en.mp4", still: "/sample-scan-en.jpg", drawn: "The room in the video is computer-\u2060drawn.", play: "Play the video", stop: "Pause the video" },
+  table: {
+    /** 둘째 줄은 금액이거나 첫 줄에 이어지는 말이다 */
+    title: (name) => `Rent in ${shortEn(name)}`, rent: (mid) => `${money(mid)} a month`, none: "needs more contracts",
+    area: (area) => [`${area} m²`, `${sqft(area)} sq ft`],
+    resize: "Change the room size", smaller: "1 square meter smaller", larger: "1 square meter larger",
+    flags: "Rent at this size, ₩10M deposit", flag: (name, mid) => `${shortEn(name)} ${short(mid)}`, end: (top) => `₩${top / 100}M`,
+    few: (names) => `${new Intl.ListFormat("en").format(names.map(shortEn))} ${names.length === 1 ? "has" : "have"} few contracts at this size.`,
+    seen: {
+      title: (n) => (n === 0 ? "Rooms you’ve seen" : `${n} ${n === 1 ? "room" : "rooms"} you’ve seen`), empty: (home) => `Scan each room you visit and save it. Its size, rent and deposit line up here${home ? " under your own room" : ""}.`,
+      columns: ["Room", "Size", "Rent", "Deposit"], paid: (won) => (won === null ? "Not\u00a0set" : money(won)),
+    },
   },
 };
+
+/** 첫 화면 월세의 근거. words.ts의 rentLine과 같다. */
+export function rentLineEn(house: House, area: number, { name, n, rent }: RentRow): string {
+  const [from, to] = [-NEAR_AREA, NEAR_AREA].map((by) => Math.round((area + by) * 10) / 10), kind = HOUSE_EN[house].toLowerCase();
+  if (!rent) return `${shortEn(name)} has ${contractCount(n)} for a ${kind} room of ${from} to ${to} m². With fewer than ${MIN_CONTRACTS}, no rent is shown.`;
+  return `Middle rent of ${contractCount(n)} in ${shortEn(name)} for ${kind} rooms of ${from} to ${to} m². Half are ${money(Math.round(rent.from))} to ${money(Math.round(rent.to))}.${rent.built === null ? "" : ` A typical building dates from about ${rent.built}.`}`;
+}
 
 const ordinal = new Intl.PluralRules("en", { type: "ordinal" });
 const nth = (n: number) => n + (({ one: "st", two: "nd", few: "rd" } as Record<string, string>)[ordinal.select(n)] ?? "th");
@@ -141,6 +157,15 @@ export const linkName = (name: string) => name.replace(",", "");
 export const linkEn = (shared: Shared, to = "/en") => `${to}${shareHash({ ...shared, here: linkName(shared.here), there: linkName(shared.there) })}`;
 
 const HOLES = { 창: "window", 문: "door" };
+/** 찍은 결과 아래의 다음에 할 일. 받는 사람은 한국 중개사라 한국어 글을 그대로 보내고, 무슨 말인지 알게 같은 뜻의 영어를 아래에 붙인다. */
+export const NEXT_WORDS_EN: NextWords = {
+  title: "What to do next",
+  copy: "Copy a message for the agent", letter: "Message for the agent, in Korean and English", copied: "Copied. It’s in Korean with the English below, ready to paste into a text or chat.", blocked: "This browser can’t copy. Press and hold the text below to copy it.",
+  message: (seen) => `${NEXT_WORDS.message(seen)}\n\n(English)\nHello. I have a few questions ${seen ? "after seeing" : "before I come to see"} ${seen?.rent && seen.deposit !== null ? `the room with a ${money(seen.deposit)} deposit and ${money(seen.rent)} a month` : "the room"}.\n\n1. How much is the maintenance fee, and what does it cover?\n2. If I raise the deposit by ${money(500)}, how much lower could the rent be?\n\nThank you.`,
+  visit: "Next room visit", add: "Add to calendar", event: "See a room",
+  note: (home) => ["- Ask how much the maintenance fee is and what it covers. Reported rents leave it out.", "- Ask how much the rent drops if you raise the deposit.", "- Turn around once with your phone to measure the room.", "", `${home}en/scan`].join("\n"),
+};
+
 /** 방 찍기(ScanRoom.tsx)에 나오는 말. 한국어는 words.ts의 SCAN_WORDS다. */
 export const SCAN_WORDS_EN: ScanWords = {
   keep: (line) => keepEn(line), name: shortEn, size: ROOM_WORDS_EN.size, metres: metresEn, basis: basisLineEn,
@@ -185,7 +210,7 @@ export const SCAN_WORDS_EN: ScanWords = {
   places: "Room to lay on top", ceiling: "Ceiling height", high: (metres) => `${metres} m`,
   shapes: { 네모: "Wrong shape? Make it a rectangle", 꺾임: "Wrong shape? Make it L-shaped" },
   rough: (high) => `This is an estimate, and scanning the same room again can change it by 35 to 70 sq ft. Closed-off spaces like the bathroom are left out. It assumes a ${high}\u00a0m ceiling, so move the slider if yours is different.`,
-  compare: "Compare at other rents",
+  compare: "See rents at this size",
 
   // 찍은 방을 남길 때 "Your room"은 지금 사는 방, "Room 1"은 보러 간 방이다. 방금 찍어서 아직 안 남긴 방은 "This room"이다
   keptExample: "Saved sample", keptName: (as) => (as === "home" ? "Your room" : `Room\u00a0${as}`),

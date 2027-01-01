@@ -10,8 +10,8 @@ const font = localFont({ src: "./fonts/JachiSans.woff2", variable: "--font", wei
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: `${SITE_NAME} | 한 바퀴 돌면 내 방 평면도, 그 위에 같은 돈의 동네 방`, template: `%s | ${SITE_NAME}` },
-  description: "휴대폰을 들고 한 바퀴 돌면 AI가 내 방 평면도를 그리고, 같은 보증금과 월세로 계약된 서울 동네 방을 그 위에 겹쳐 줘요. AI가 말한 월세도 신고된 계약에 대 봐요.",
+  title: { default: `${SITE_NAME} | 내 방 크기면 동네마다 월세가 얼마일까`, template: `%s | ${SITE_NAME}` },
+  description: "방 크기를 정하거나 휴대폰으로 방을 찍으면, 그 크기의 방이 서울 동네마다 월세 얼마에 계약됐는지 보여 줘요. AI가 추천한 동네와 AI가 말한 월세를 신고된 계약에 대 봐요.",
   openGraph: { siteName: SITE_NAME, locale: "ko_KR", type: "website" },
 };
 export const viewport: Viewport = { themeColor: "#ffd21f" };

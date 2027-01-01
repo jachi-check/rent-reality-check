@@ -7,7 +7,7 @@ const RUNTIME: string = "/runtime/index.js";
 const GREETING = "Ask about a rent in Seoul, in English or Korean. I can show how big a room the same money got in two neighborhoods, and compare a room you saw, or a rent an AI told you, with reported contracts. I can also work out what a month costs with a bigger deposit.";
 const STATUS = {
   loading: "Connecting the assistant.",
-  needsKey: "Connect an AI provider under AI model settings to start.",
+  needsKey: "To start, open AI model settings and connect an AI provider.",
   ready: "Connected. Pick a question or type your own.",
   failed: "The assistant could not load. The checks on this page still work without it.",
 };
@@ -27,6 +27,7 @@ export function Assistant({ questions }: { questions: { label: string; text: str
   const root = useRef<HTMLDivElement>(null);
   const started = useRef(false);
   const [state, setState] = useState<keyof typeof STATUS>("loading");
+  const settings = () => root.current!.querySelector<HTMLDetailsElement>(".ns-settings")!;
 
   useEffect(() => {
     const app = root.current!;
@@ -37,6 +38,8 @@ export function Assistant({ questions }: { questions: { label: string; text: str
         const { boot } = await import(/* turbopackIgnore: true */ RUNTIME);
         const { engine } = await boot(app, { originUrl: location.origin, sandboxWorkerUrl: "/runtime/sandbox-worker.js" });
         const needsKey = !engine.byokKey;
+        // 런타임은 키가 없으면 설정을 펼쳐 둔다. 길어서 접어 두고, 질문을 고르면 편다
+        settings().open = false;
         const first = app.querySelector("#ns-msgs .ns-msg.bot");
         if (first) first.textContent = needsKey ? `${GREETING}\n\n${STATUS.needsKey}` : GREETING;
         app.querySelector("#ns-input")?.setAttribute("aria-label", "Your question");
@@ -51,6 +54,7 @@ export function Assistant({ questions }: { questions: { label: string; text: str
   }, []);
 
   const ask = (question: string) => {
+    if (state === "needsKey") settings().open = true;
     const input = root.current!.querySelector<HTMLInputElement>("#ns-input");
     if (!input) return;
     input.value = question;

@@ -179,8 +179,8 @@ test("예시 방의 침대는 어느 쪽에서 봐도 뒤에 선 벽보다 나�
     const { corners, high, turn, drawn: { walls }, parts, at } = sampled(spin), rad = (turn * Math.PI) / 180;
     // 화면에서 같은 자리에 찍히는 두 점은 보는 사람 쪽으로 더 나온 것이 앞이다
     const spot = (x: number, y: number, up: number) => ({ on: at([x, y], up), near: x * Math.sin(rad) - y * Math.cos(rad) });
-    // 침대는 1.0m×2.0m고, 창이 난 벽(y=2.4)과 그 옆 벽(x=1.2)의 구석에 있다
-    const bed = grid(-0.86, 1.14, 12).flatMap((x) => grid(1.34, 2.34, 6).flatMap((y) => grid(0.05, 0.55, 3).map((up) => spot(x, y, up))));
+    // 침대는 1.0m×2.0m고, 창이 난 벽(y=2.8)과 그 옆 벽(x=1.7)의 구석에 있다
+    const bed = grid(-0.36, 1.64, 12).flatMap((x) => grid(1.74, 2.74, 6).flatMap((y) => grid(0.05, 0.55, 3).map((up) => spot(x, y, up))));
     corners.forEach((p, i) => {
       const q = corners[(i + 1) % corners.length]!, face = [at(p, 0), at(q, 0), at(q, high), at(p, high)], drawn = walls.findIndex(({ d }) => face.every((a) => spots(d).some((b) => near(a, b))));
       if (drawn < 0) return;

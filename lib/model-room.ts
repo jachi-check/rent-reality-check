@@ -207,7 +207,7 @@ export type DrawnPlan = {
   lengths: { long: number; left: number; top: number; away: [x: number, y: number] }[];
 };
 /** 글자 수로 어림한 폭(글자 크기의 배수) */
-const emsOf = (text: string) => [...text].reduce((sum, c) => sum + (/[.\s²]/.test(c) ? 0.27 : /[가-힣mMwW]/.test(c) ? 0.9 : 0.56), 0);
+export const emsOf = (text: string) => [...text].reduce((sum, c) => sum + (/[.\s²]/.test(c) ? 0.27 : /[가-힣mMwW]/.test(c) ? 0.9 : 0.56), 0);
 /** 이름표(15px 글자, 높이 29px)의 폭(px) */
 export const badgeWide = (label: string) => emsOf(label) * 15 + 20;
 /** 이름표의 윗변이 넘어 내려오면 안 되는 자리들. 그림 높이의 share배에서 px만큼 위고, 한 자리에 둘이 있으면 더 낮은 쪽이다. */

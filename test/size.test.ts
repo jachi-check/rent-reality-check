@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readShared, sameMoney, shareHash, sizeOf, startSizes, widerThan, widest, rankOf, type SizeRow, rentOf, RENTS, rivalOf, shownDongs, opening, fits } from "../lib/size.ts";
+import { flagDongs, readShared, rentAt, type RentRow, sameMoney, shareHash, sizeOf, startSizes, widerThan, widest, rankOf, type SizeRow, rentOf, RENTS, rivalOf, shownDongs, opening, fits } from "../lib/size.ts";
 import type { Contract, House, Place } from "../lib/types.ts";
-import { basisLine, keep, rankLine, sizeLine, widerLine } from "../lib/words.ts";
+import { basisLine, keep, rankLine, rentLine, sizeLine, widerLine } from "../lib/words.ts";
 
 const home = (rent: number, area = 20, more: Partial<Contract> = {}): Contract => ({ deposit: 1000, rent, area, house: "단독다가구", built: 2000, floor: 2, ...more });
 const money = { house: "단독다가구" as House, deposit: 1000, rent: 50 };
@@ -20,6 +20,27 @@ test("방 크기와 지은 해는 가운데 값이고, 10건이 안 되면 재�
   assert.deepEqual(sizeOf(nine, money), { n: 9, room: null });
   assert.deepEqual(sizeOf([...nine, home(50, 30, { built: null })], money), { n: 10, room: { area: 19.5, built: 1994 } });
   assert.deepEqual(sizeOf(Array.from({ length: 10 }, () => home(50, 20, { built: null })), money).room, { area: 20, built: null });
+});
+
+test("같은 크기는 집 종류가 같고 넓이가 2㎡ 안쪽으로 차이 나는 월세 계약이고, 월세는 보증금을 맞춘 가운데 값과 절반이 드는 구간이다", () => {
+  const near = [41, 42, 43, 44, 45, 46, 47, 48, 49].map((rent, i) => home(rent, i % 2 ? 17 : 21, { built: 2001 + i }));
+  const others = [home(90, 16.9), home(90, 21.1), home(90, 19, { house: "오피스텔" }), home(0, 19, { deposit: 9000 })];
+  assert.deepEqual(rentAt([...near, ...others], "단독다가구", 19), { n: 9, rent: null });
+  // 보증금 2,000만 원에 월세 50만 원은 1,000만 원으로 맞추면 55.55만 원이다
+  const { n, rent } = rentAt([...near, ...others, home(50, 19, { deposit: 2000, built: null })], "단독다가구", 19);
+  assert.deepEqual([n, rent?.mid, rent?.from, rent?.to, rent?.built], [10, 45.5, 43, 48, 2005]);
+});
+
+test("줄자에 늘 다는 동네는 차례대로 보아 같은 크기의 계약이 50건 이상인 앞의 다섯 곳이다", () => {
+  const rows = [90, 49, 50, 80, 70, 60, 300].map((n, i): RentRow => ({ name: `${i}동`, n, rent: null }));
+  assert.deepEqual(flagDongs(rows, ["3동", "1동", "0동", "2동", "없는동", "4동", "5동", "6동"]), ["3동", "0동", "2동", "4동", "5동"]);
+});
+
+test("월세의 근거는 넓이의 폭, 동네, 집 종류, 건수, 절반이 드는 구간, 지은 해를 말하고, 적으면 몇 건인지만 말한다", () => {
+  const plain = (text: string) => text.replaceAll("\u2060", "").replaceAll("\u00a0", " "), rent = { mid: 55.55, from: 45.4, to: 65.1, built: 2011 };
+  assert.equal(plain(rentLine("단독다가구", 19, { name: "봉천동", n: 449, rent })), "넓이가 17~21㎡인 봉천동 단독, 다가구 계약 449건의 가운데 값이에요. 절반은 45만~65만 원이에요. 2011년쯤 지은 집이 가운데예요.");
+  assert.match(plain(rentLine("오피스텔", 12.8, { name: "봉천동", n: 12, rent: { ...rent, built: null } })), /^넓이가 10\.8~14\.8㎡인 .*원이에요\.$/);
+  assert.equal(plain(rentLine("단독다가구", 10, { name: "봉천동", n: 8, rent: null })), "넓이가 8~12㎡인 봉천동 단독, 다가구 계약이 8건이에요. 10건보다 적으면 월세를 말하지 않아요.");
 });
 
 test("가장 넓은 동네는 30건이 넘는 곳에서 먼저 고르고, 없으면 10건이 넘는 곳에서 고른다", () => {

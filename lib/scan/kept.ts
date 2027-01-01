@@ -44,6 +44,8 @@ const turnOf = ({ as }: Pick<KeptRoom, "as">) => (as === "home" ? 0 : as);
 /** 방을 남긴다. 자리(as)를 안 주면 다음 차례의 본 방이고, 이미 찬 자리면 바꿔 넣는다. */
 export const keepRoom = (rooms: KeptRoom[], room: Omit<KeptRoom, "as">, as: KeptRoom["as"] = 1 + Math.max(0, ...rooms.map(turnOf))): KeptRoom[] =>
   [...rooms.filter((r) => r.as !== as), { ...room, as }].sort((a, b) => turnOf(a) - turnOf(b));
+/** 보러 간 방만. 지금 사는 방은 세지 않는다. */
+export const seenRooms = <R extends Pick<KeptRoom, "as">>(rooms: R[]) => rooms.filter(({ as }) => as !== "home");
 export const dropRoom = (rooms: KeptRoom[], id: string) => rooms.filter((r) => r.id !== id);
 
 const contains = (corners: Point[], x: number, y: number) => corners.reduce((inside, [ax, ay], i) => { const [bx, by] = corners[(i + 1) % corners.length]!; return ay > y !== by > y && x < ax + ((bx - ax) * (y - ay)) / (by - ay) ? !inside : inside; }, false);

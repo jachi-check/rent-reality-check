@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { areaLineEn, basisLineEn, doubtEn, keepEn, laidLinesEn, linkEn, linkName, rankLineEn, ROOM_WORDS_EN, SCAN_WORDS_EN, widerLineEn } from "../lib/en.ts";
+import { areaLineEn, basisLineEn, doubtEn, keepEn, laidLinesEn, linkEn, linkName, NEXT_WORDS_EN, rankLineEn, rentLineEn, ROOM_WORDS_EN, SCAN_WORDS_EN, widerLineEn } from "../lib/en.ts";
 import { readShared, RENTS, type SizeRow } from "../lib/size.ts";
 import { laidLines } from "../lib/words.ts";
 
@@ -88,4 +88,24 @@ test("방 이름은 문장 안에서 소문자로 쓰고, 예시 방에는 관�
   assert.equal(ROOM_WORDS_EN.picture(SCAN_WORDS_EN.example.mine, 6, "12.8 m²", { name: "Bongcheon", size: "19 m²" }), "The sample room from above, at an angle. 6 walls, about 12.8 m², with an outline of a Bongcheon room, 19 m²");
   assert.match(ROOM_WORDS_EN.shape(second, false), /copies the shape of room\u00a02, since/);
   assert.deepEqual([home, second, ROOM_WORDS_EN.name("Seongsu-dong 1-ga, Seongdong-gu"), ROOM_WORDS_EN.name("Nowon-gu")].map((name) => `${name}${SCAN_WORDS_EN.pause(name)}20 m²`), ["Your room 20 m²", "Room\u00a02, 20 m²", "Seongsu 1-ga 20 m²", "Nowon-gu 20 m²"]);
+});
+
+test("첫 화면의 월세는 어떤 계약을 몇 건 세었는지 말하고, 계약이 적으면 월세를 말하지 않는다", () => {
+  const rent = { mid: 55.6, from: 45, to: 65, built: 2011 }, name = "Bongcheon-dong, Gwanak-gu";
+  assert.equal(rentLineEn("단독다가구", 19, { name, n: 449, rent }), "Middle rent of 449 reported contracts in Bongcheon for multi-family house rooms of 17 to 21 m². Half are ₩450,000 to ₩650,000. A typical building dates from about 2011.");
+  assert.equal(rentLineEn("연립다세대", 19, { name, n: 6, rent: null }), "Bongcheon has 6 reported contracts for a villa room of 17 to 21 m². With fewer than 10, no rent is shown.");
+  const { table, tick } = ROOM_WORDS_EN;
+  assert.deepEqual([table.title(name), table.rent(56), table.flag(name, 56), tick(0), tick(20), table.end(100), table.end(150)], ["Rent in Bongcheon", "₩560,000 a month", "Bongcheon ₩560K", "₩0", "₩200K", "₩1M", "₩1.5M"]);
+  assert.deepEqual([["Bongcheon-dong"], ["Bongcheon-dong", "Sillim-dong"]].map(table.few), ["Bongcheon has few contracts at this size.", "Bongcheon and Sillim have few contracts at this size."]);
+});
+
+test("중개사에게 보낼 글은 한국어와 영어가 같은 수의 질문을 같은 금액으로 묻는다", () => {
+  const seen = { id: "a", as: 1, day: "2027-01-01", corners: [], holes: [], high: 2.3, area: 19, doubt: false, deposit: 1000, rent: 50 } as never;
+  for (const room of [null, seen]) {
+    const [korean, english] = NEXT_WORDS_EN.message(room).split("(English)") as [string, string], asks = (text: string) => text.match(/^\d+\. /gm)?.length;
+    assert.equal(asks(korean), asks(english));
+    assert.match(korean, /500만 원/);
+    assert.match(english, /₩5,000,000/);
+    assert.equal(english.includes("₩10,000,000 deposit and ₩500,000 a month"), room !== null);
+  }
 });

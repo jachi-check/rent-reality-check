@@ -4,8 +4,8 @@ import { test } from "node:test";
 import { askedLine, askedTotal, type Asked } from "../lib/asked.ts";
 import { areaLines, gapHeadline, gapRows, side } from "../lib/gap.ts";
 import { CEILING } from "../lib/scan/pose.ts";
-import { checkRoom, type Room } from "../lib/room.ts";
-import { isDong, newestTold, opening, rankOf, START_MONEY, startSizes } from "../lib/size.ts";
+import { checkRoom, SAMPLE, type Room } from "../lib/room.ts";
+import { flagDongs, isDong, newestTold, opening, rankOf, rentAt, shownDongs, START_MONEY, startSizes } from "../lib/size.ts";
 import type { ContractBook, GenRankSnapshot } from "../lib/types.ts";
 import { contractsFor, convertedRent, histogram, wolse } from "../lib/verdict.ts";
 import { build } from "../lib/view.ts";
@@ -34,6 +34,11 @@ test("README의 숫자는 저장본을 다시 센 값과 같다", () => {
   has(`**${site.jachi.length}주 답을 모아 본 그림.**`);
   const day = (iso: string) => `${Number(iso.slice(0, 4))}년 ${dayName(iso)}`;
   has(`계약 자료는 ${day(book.from)}부터 ${dayName(book.to)}까지 맺은 것입니다`);
+
+  // 첫 화면의 줄자에 달린 동네별 월세
+  const rows = site.places.map((p) => ({ name: p.name, ...rentAt(contractsFor(book, p.place), START_MONEY.house, SAMPLE.area) }));
+  const flags = flagDongs(rows, shownDongs(site).map((s) => s.name)).map((name) => ({ name, rent: Math.round(rows.find((r) => r.name === name)!.rent!.mid) })).sort((a, b) => a.rent - b.rent);
+  has(`이 크기의 단독·다가구 월세는 ${flags.map((f) => `${f.name} ${f.rent}만`).join(", ")} 원입니다`);
 
   const { money, claim, here, there } = opening(site, newestTold(site.claims));
   assert.ok(claim && there, "처음 화면에 올릴 AI의 월세가 없다");

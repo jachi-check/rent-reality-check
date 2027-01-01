@@ -9,7 +9,8 @@ export const revalidate = 3600;
 
 export default async function Image() {
   const site = await getSite();
-  const { money, here } = opening(site, newestTold(site.claims));
-  if (here.room) return roomsImage(money, here);
+  // 예시 방과 크기가 같은 동네를 겹치면 선이 안 보여서, 첫 화면의 겹쳐 보기처럼 견줄 동네를 겹친다
+  const { money, there } = opening(site, newestTold(site.claims));
+  if (there?.room) return roomsImage(money, there);
   return claimImage(site.claims, { lines: ["AI가 말한 자취 동네,", "같은 돈이면 방이 얼마나 클까"], hist: [], hit: () => false });
 }

@@ -19,8 +19,9 @@ function fold(line: string): string {
   return folded;
 }
 
+type DayEvent = { id: string; day: string; title: string; description: string };
 /** 하루 종일 일정 하나. day는 YYYY-MM-DD */
-export function allDayEvent({ id, day, title, description }: { id: string; day: string; title: string; description: string }, now = new Date()): string {
+export function allDayEvent({ id, day, title, description }: DayEvent, now = new Date()): string {
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -35,4 +36,11 @@ export function allDayEvent({ id, day, title, description }: { id: string; day: 
     "END:VEVENT",
     "END:VCALENDAR",
   ].map((line) => `${fold(line)}\r\n`).join("");
+}
+/** 일정을 파일로 받게 한다. 휴대폰에서는 달력 앱이 연다. */
+export function saveEvent(event: DayEvent) {
+  const url = URL.createObjectURL(new Blob([allDayEvent(event)], { type: "text/calendar" }));
+  Object.assign(document.createElement("a"), { href: url, download: `${event.title}.ics` }).click();
+  // 바로 지우면 사파리가 파일을 받지 못한다
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
