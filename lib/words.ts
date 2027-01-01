@@ -207,6 +207,7 @@ export const ROOM_WORDS = {
   clip: { src: "/sample-scan.mp4", still: "/sample-scan.jpg", drawn: "왼쪽 영상은 컴퓨터로 그린\u00a0방이에요.", play: "영상 틀기", stop: "영상 멈추기" },
   table: {
     title: (name: string) => `이 방이 ${josa(shortName(name), "이면", "면")}`, rent: (mid: number) => `월세 ${won(mid)}`, none: "계약이 적어요",
+    area: (area: number) => [`${area}㎡`, pyeong(area)],
     resize: "방 넓이 바꾸기", smaller: "1㎡ 줄이기", larger: "1㎡ 늘리기",
     /** 줄자의 이름, 줄자에 단 깃발, 줄자 끝의 숫자(만 원) */
     flags: "보증금 1,000만 원일 때 이 크기의 월세", flag: (name: string, mid: number) => `${shortName(name)} ${mid}만`, end: (top: number) => `${top}만`,

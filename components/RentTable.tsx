@@ -60,7 +60,7 @@ export function RentTable({ words, base, area, most, top, rows, here, value, bas
         <div className="resize">
           <div role="group" aria-label={words.table.resize}>
             <button type="button" aria-label={words.table.smaller} disabled={area <= LEAST} onClick={() => step(-1)}>−</button>
-            <output><b>{`${area}㎡`}</b> ({words.size(area)})</output>
+            <output><b>{words.table.area(area)[0]}</b> ({words.table.area(area)[1]})</output>
             <button type="button" aria-label={words.table.larger} disabled={area >= most} onClick={() => step(1)}>+</button>
           </div>
           {note && <p>{words.keep(note)}</p>}
@@ -74,7 +74,7 @@ export function RentTable({ words, base, area, most, top, rows, here, value, bas
           </div>
           <div className="axis" aria-hidden="true">
             <Ticks from={0} to={top} />
-            {Array.from({ length: 11 }, (_, i) => <span key={i} className={i % 2 ? "odd" : undefined} style={{ left: `${i * 10}%` }}>{i < 10 ? (i * top) / 10 : words.table.end(top)}</span>)}
+            {Array.from({ length: 11 }, (_, i) => <span key={i} className={i % 2 ? "odd" : undefined} style={{ left: `${i * 10}%` }}>{i < 10 ? words.tick((i * top) / 10) : words.table.end(top)}</span>)}
           </div>
           {few.length > 0 && <p>{words.keep(words.table.few(few.map(({ name }) => name)))}</p>}
         </div>
