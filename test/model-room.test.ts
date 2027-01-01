@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { areaOf, drawPlan, layPlan, likeRoom, LONGEST, sideOf } from "../lib/model-room.ts";
+import { areaOf, drawPlan, glide, layPlan, likeRoom, LONGEST, sideOf } from "../lib/model-room.ts";
 import { baseRoom } from "../lib/room.ts";
 
 const spots = (d: string) => d.slice(1, -1).split("L").map((p) => p.split(" ").map(Number) as [number, number]);
@@ -28,4 +28,12 @@ test("예시 방에 겹친 바닥을 되돌려 재면 계약의 넓이와 같다
   const { corners, high } = baseRoom(null, []), plan = layPlan(corners, high, []), plate = (points: [number, number][]) => spots(drawPlan(plan, plan.turn, { corners: points, small: false }, "3.9평").behind!.plate);
   const square: [number, number][] = [[-2, 2], [2, 2], [2, -2], [-2, -2]], back = floorFrom(plate(square), square);
   for (const area of [12.5, 16.9, 23.14, 27, 29.7]) assert.ok(Math.abs(areaOf(plate(likeRoom(corners, area / areaOf(corners))).map(back)) - area) < 0.05, `${area}㎡`);
+});
+
+test("겹친 방의 넓이는 프레임의 시각이 누른 시각보다 일러도 두 넓이 사이에만 있다", () => {
+  for (const [from, to] of [[12.8, 19], [28, 11]] as const) for (const early of [-4, -19, -170, -1442]) {
+    let at: number = from;
+    for (const ms of [early, ...Array<number>(80).fill(16)]) { at = glide(at, to, ms); assert.ok(at >= Math.min(from, to) && at <= Math.max(from, to), `${early}ms: ${at}`); }
+    assert.equal(at, to);
+  }
 });
