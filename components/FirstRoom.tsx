@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { areaOf, likeRoom, smallFirst } from "../lib/model-room.ts";
+import { areaOf, glide, likeRoom, smallFirst } from "../lib/model-room.ts";
 import type { BaseRoom } from "../lib/room.ts";
 import { RENTS, type SizeRow } from "../lib/size.ts";
 import type { RoomWords } from "../lib/words.ts";
@@ -16,9 +16,8 @@ function useGlide(area: number) {
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0, last = performance.now();
     const step = (time: number) => {
-      const more = (area - at.current) * (1 - Math.exp(-Math.min(50, time - last) / 140));
+      at.current = still ? area : glide(at.current, area, time - last);
       last = time;
-      at.current = still || Math.abs(area - at.current) < 0.02 ? area : at.current + more;
       setNow(at.current);
       if (at.current !== area) frame = requestAnimationFrame(step);
     };

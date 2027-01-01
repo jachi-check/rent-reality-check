@@ -175,6 +175,8 @@ export function likeRoom(points: Points, times: number): [x: number, y: number][
   return points.map(([x, y]) => [x0 + (x - x0) * k, y0 + (y - y0) * k]);
 }
 
+/** 겹친 방의 넓이(㎡)를 at에서 to까지 ms만큼 미끄러뜨린다. 느린 휴대폰에서는 프레임의 시각이 누른 시각보다 일러서 ms가 음수로 온다. */
+export const glide = (at: number, to: number, ms: number) => (Math.abs(to - at) < 0.02 ? to : at + (to - at) * (1 - Math.exp(-Math.max(0, Math.min(50, ms)) / 140)));
 /** 겹친 두 방을 작은 방부터. 작은 방의 이름은 바닥에, 큰 방의 이름은 이름표에 적는다. 넓이가 같으면 준 차례다. */
 export const smallFirst = <R extends { area: number }>(rooms: R[]) => rooms.toSorted((a, b) => a.area - b.area);
 /** 겹쳐 볼 방의 모서리와, 그 방이 이 방보다 작은지. 작은 방은 바닥 테두리만 긋고 이름을 바닥에 적으며, 큰 방은 벽의 윗선까지 긋고 이름표를 단다. */
