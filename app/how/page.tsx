@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { YOUTH_LOAN_CHECKED, YOUTH_LOAN_SOURCE } from "../../lib/loan-facts.ts";
 import { genrankQuestion, Q_JACHI, Q_LOAN } from "../../lib/site-info.ts";
-import { BED, DESK, ENOUGH, NEAR, RENTS, shownDongs } from "../../lib/size.ts";
+import { BED, DESK, ENOUGH, NEAR, NEAR_AREA, RENTS, shownDongs } from "../../lib/size.ts";
 import { CONVERSION_RATES, contractsFor, MIN_CONTRACTS, wolse } from "../../lib/verdict.ts";
 import { getAsked, getSite } from "../../lib/load.ts";
 import { ageNote, count, period } from "../../lib/words.ts";
@@ -27,10 +27,17 @@ export default async function How() {
       </section>
 
       <section className="section read">
+        <h2 id="rent">첫 화면의 월세는 이렇게 재요</h2>
+        <p>집 종류가 같고 임대면적이 첫 화면의 방과 {NEAR_AREA}㎡ 안쪽으로 차이 나는 계약을 모아요. 보증금이 저마다 달라서 모두 1,000만 원으로 맞춘 월세로 바꾸고, 줄 세운 가운데 값을 적어요. 그런 계약이 {MIN_CONTRACTS}건보다 적으면 월세를 적지 않아요.</p>
+        <p>줄자에 늘 다는 동네는 AI가 많이 말한 곳부터 보고, 예시 방과 크기가 같은 계약이 50건 이상인 앞의 5곳이에요. 깃발은 그 동네의 월세가 가리키는 눈금에 서요.</p>
+        <p>월세가 비싼 동네에는 새 집이 많을 때가 있어서 지은 해의 가운데 값도 같이 적어요. 휴대폰으로 찍은 넓이에는 화장실처럼 따로 막힌 곳이 빠지지만 임대면적에는 들어 있어요. 찍은 방은 그만큼 넓혀서 봐야 해요.</p>
+      </section>
+
+      <section className="section read">
         <h2 id="size">방 크기는 이렇게 재요</h2>
         <p>보증금을 1,000만 원으로 맞춘 월세가 내 월세와 {NEAR}만 원 안쪽으로 차이 나고 집 종류가 같은 계약을 같은 돈으로 봐요. 그 계약들의 임대면적을 줄 세운 가운데 값이 방 크기예요. 지은 해도 가운데 값이에요. 그런 계약이 {MIN_CONTRACTS}건보다 적으면 재지 않아요.</p>
-        <p>처음에는 AI가 가장 최근에 월세를 말한 동네와, AI가 가장 많이 말한 동네를 그 월세로 재요. 낙성대와 서울대입구처럼 동 안에 있는 이름은 그 동을 말한 것으로 세요. 역 이름만 적은 답은 빠질 수 있어요. 구간으로 말했으면 가운데 금액을 쓰고, 보증금은 1,000만 원으로 둬요. 첫 화면에 그린 동네 {shownDongs(site).length}곳은 AI가 많이 말한 곳부터 보고, 월세를 {RENTS[0]}만 원부터 {RENTS.at(-1)}만 원까지 5만 원씩 바꿔 가며 재서 같은 돈 계약이 {ENOUGH}건 이상인 때가 네 번은 되는 동만 골랐어요. 동네나 돈을 바꾸면 AI가 가장 많이 말한 동네와 견주고, 그 동네를 보고 있으면 그린 곳 중 같은 돈으로 방이 가장 넓은 동네와 견줘요. 몇 건에 휘둘리지 않게 그런 계약이 {ENOUGH}건 이상인 동네에서 먼저 골라요. {site.book.areaMax}㎡보다 넓은 방은 자료에서 빼서, 실제 차이는 이와 다를 수 있어요.</p>
-        <p>같은 돈에 방이 넓으면 오래된 집일 때가 많아서 지은 해를 늘 같이 적어요. 역까지 거리, 햇빛, 옵션은 신고 자료에 없어요. 가로와 세로도 없어서 첫 화면의 동네 방은 겹쳐 놓은 방과 같은 모양으로, 친구에게 보내는 그림은 정사각형으로 그렸어요. 보내는 그림 속 침대는 {BED.w}×{BED.h}m, 책상은 {DESK.w}×{DESK.h}m이고 방과 같은 비율이에요. 임대면적에는 부엌과 화장실이 들어 있어서 실제로 남는 바닥은 더 좁아요.</p>
+        <p>처음에는 AI가 가장 최근에 월세를 말한 동네와, AI가 가장 많이 말한 동네를 그 월세로 재요. 낙성대와 서울대입구처럼 동 안에 있는 이름은 그 동을 말한 것으로 세요. 역 이름만 적은 답은 빠질 수 있어요. 구간으로 말했으면 가운데 금액을 쓰고, 보증금은 1,000만 원으로 둬요. 겹쳐 볼 수 있는 동네 {shownDongs(site).length}곳은 AI가 많이 말한 곳부터 보고, 월세를 {RENTS[0]}만 원부터 {RENTS.at(-1)}만 원까지 5만 원씩 바꿔 가며 재서 같은 돈 계약이 {ENOUGH}건 이상인 때가 네 번은 되는 동만 골랐어요. 동네나 돈을 바꾸면 AI가 가장 많이 말한 동네와 견주고, 그 동네를 보고 있으면 그린 곳 중 같은 돈으로 방이 가장 넓은 동네와 견줘요. 몇 건에 휘둘리지 않게 그런 계약이 {ENOUGH}건 이상인 동네에서 먼저 골라요. {site.book.areaMax}㎡보다 넓은 방은 자료에서 빼서, 실제 차이는 이와 다를 수 있어요.</p>
+        <p>같은 돈에 방이 넓으면 오래된 집일 때가 많아서 지은 해를 늘 같이 적어요. 역까지 거리, 햇빛, 옵션은 신고 자료에 없어요. 가로와 세로도 없어서 겹쳐 보는 동네 방은 내 방과 같은 모양으로, 친구에게 보내는 그림은 정사각형으로 그렸어요. 보내는 그림 속 침대는 {BED.w}×{BED.h}m, 책상은 {DESK.w}×{DESK.h}m이고 방과 같은 비율이에요. 임대면적에는 부엌과 화장실이 들어 있어서 실제로 남는 바닥은 더 좁아요.</p>
       </section>
 
       <section className="section read">

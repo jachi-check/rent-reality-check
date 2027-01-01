@@ -103,7 +103,7 @@ npm test
 
 | 주소 | title | og:image |
 | --- | --- | --- |
-| `/` | 자취 검산표 \| 한 바퀴 돌면 내 방 평면도, 그 위에 같은 돈의 동네 방 | `/opengraph-image` |
+| `/` | 자취 검산표 \| 내 방 크기면 동네마다 월세가 얼마일까 | `/opengraph-image` |
 | `/ask` | AI 답 718개 중 방 재는 방법을 알려 준 답은 없어요 | `/ask/opengraph-image` |
 | `/gap` | AI가 말한 월세 구간 25가지 중 12가지는 실제 가운데 값에 못 미치고, 1가지는 넘어요 | `/gap/opengraph-image` |
 | `/n/수유동` | 수유동 자취 월세, AI가 말한 금액과 실제 계약 | `/n/수유동/opengraph-image` |

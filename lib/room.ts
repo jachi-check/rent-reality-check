@@ -49,8 +49,8 @@ export type BaseRoom = Pick<KeptRoom, "corners" | "holes" | "high" | "area" | "d
   /** 침대의 머리를 댈 벽. 예시 방에만 놓는다. */
   bed?: number;
 };
-/** 찍은 방이 없을 때 보여 주는 방 */
-const SAMPLE: BaseRoom = { as: "sample", corners: [[-1.4, 2.4], [1.2, 2.4], [1.2, 0.4], [2.6, 0.4], [2.6, -1.5], [-1.4, -1.5]], holes: [{ name: "창", wall: 0, from: 0.5, to: 2.1 }], high: HIGH, area: 12.8, doubt: false, bed: 1 };
+/** 찍은 방이 없을 때 보여 주는 방. 동네마다 계약이 많은 19㎡다. */
+export const SAMPLE: BaseRoom = { as: "sample", corners: [[-1.7, 2.8], [1.7, 2.8], [1.7, 0.3], [3.3, 0.3], [3.3, -1.8], [-1.7, -1.8]], holes: [{ name: "창", wall: 0, from: 0.7, to: 2.3 }], high: HIGH, area: 19, doubt: false, bed: 1 };
 /** 적거나 방금 찍은 넓이(heard)가 있으면 그 방, 없으면 지금 사는 방, 가장 나중에 본 방, 예시 방 차례로 고른다. */
 export function baseRoom(heard: number | null, kept: KeptRoom[]): BaseRoom {
   if (heard === null) return kept.find((r) => r.as === "home") ?? kept.at(-1) ?? SAMPLE;

@@ -9,8 +9,8 @@ import { fitBudget } from "../lib/budget.ts";
 import { gapRows, guLines, guMentions } from "../lib/gap.ts";
 import { START_BUDGET } from "../lib/loan-facts.ts";
 import { Q_JACHI } from "../lib/site-info.ts";
-import { checkRoom } from "../lib/room.ts";
-import { isDong, newestTold, opening, shownDongs } from "../lib/size.ts";
+import { checkRoom, SAMPLE } from "../lib/room.ts";
+import { isDong, newestTold, opening, rentAt, shownDongs, START_MONEY } from "../lib/size.ts";
 import { contractsFor, convertedRent, guRanking, histogram, MIN_CONTRACTS, wolse } from "../lib/verdict.ts";
 import { getAsked, getSite } from "../lib/load.ts";
 import { addDays, ageNote, dayName, keep, monthSpan, period, shorten } from "../lib/words.ts";
@@ -39,7 +39,7 @@ export default async function Home() {
   const dongs = new Set(roomPlaces.filter((p) => isDong(p.place)).map((p) => p.href));
   const picks = told.filter((c) => c.week === (dongs.has(c.placeHref ?? "") ? claim?.week ?? told[0]!.week : told[0]!.week));
   const nearHere = wolse(contractsFor(site.book, site.places.find((p) => p.name === here.name)!.place));
-  const start: Start = { money, claim, here: here.name, there: claim && there ? there.name : null, sizes, hist: histogram(nearHere.map(convertedRent)), check: checkRoom(nearHere, { place: here.name, ...money, area: null }) };
+  const start: Start = { money, claim, here: here.name, there: claim && there ? there.name : null, sizes, area: SAMPLE.area, rents: site.places.map((p) => ({ name: p.name, ...rentAt(contractsFor(site.book, p.place), START_MONEY.house, SAMPLE.area) })), hist: histogram(nearHere.map(convertedRent)), check: checkRoom(nearHere, { place: here.name, ...money, area: null }) };
   const gaps = gapRows(site.claims);
   const mentions = guLines(guMentions(site.places, guRanking(site.book)), site.jachi.reduce((a, w) => a + w.answers.length, 0));
   const places: BudgetPlace[] = site.places

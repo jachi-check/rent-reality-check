@@ -27,7 +27,7 @@
 
 @layer phone {
   /* 20만 원마다 하나씩 */
-  @media screen and (max-width: 1000px) { .axis-num.odd, .gap-head .odd, .gap-head small:last-child { display: none; } }
+  @media screen and (max-width: 1000px) { .axis-num.odd, .ruler .odd, .gap-head .odd, .gap-head small:last-child { display: none; } }
   @media screen and (max-width: 700px) {
     :root { --side: 20px; --top: 56px; --bars: 124px; --band: 72px; --gap-name: 142px; --gap-mid: 52px; }
     .top .in { justify-content: space-between; gap: 12px; }
@@ -156,10 +156,43 @@ time { white-space: nowrap; }
 .section > * + * { margin-top: 18px; }
 .plain { background: var(--pale); margin-top: 80px; padding-bottom: 80px; }
 
-/* 첫 화면. 노란 바탕에 흰 모형 방이 서고, 동네와 월세를 바꾸면 겹친 선이 움직인다. */
+/* 첫 화면. 방 크기를 바꾸면 그 크기의 월세를 단 깃발이 줄자 위를 옮겨 간다. */
+.rents { background: var(--tape); overflow: hidden; }
+.rents > .in { padding-top: 6px; padding-bottom: 36px; }
+.rents .stage { height: clamp(200px, 100svh - 590px, min(360px, 76vw)); margin-block: 4px 0; }
+.resize > div { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.resize button { flex: none; width: 44px; height: 44px; padding: 0 0 3px; border: 2px solid var(--ink); border-radius: 12px; background: none; font-size: 26px; font-weight: 500; line-height: 1; }
+.resize button:disabled { opacity: 0.3; cursor: default; }
+.resize output { min-width: 8.6em; font-size: 18px; font-weight: 500; text-align: center; white-space: nowrap; }
+.resize b { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
+.resize p { margin-top: 6px; font-size: 15px; line-height: 1.5; font-weight: 500; }
+/* 깃발은 층마다 44px이고, 대는 아래 눈금의 윗선까지 내려온다 */
+.ruler { margin-top: 10px; }
+.ruler h2 { margin-bottom: 4px; font: 700 15px/1.4 var(--body); letter-spacing: 0; }
+.flags { position: relative; height: calc(var(--tiers) * 44px + 6px); border-bottom: 3px solid var(--ink); }
+.flags button { position: absolute; bottom: calc(6px + var(--tier) * 44px); height: 44px; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 700; line-height: 1; white-space: nowrap; }
+.flags .left { translate: calc(-100% + 1px) 0; }
+.flags .right { translate: -1px 0; }
+.flags button::after { content: ""; position: absolute; top: 6px; bottom: calc(-6px - var(--tier) * 44px); width: 2px; background: var(--ink); }
+.flags .left::after { right: 0; }
+.flags .right::after { left: 0; }
+.flags span { display: grid; place-items: center; height: 32px; padding: 0 7px; background: var(--wall); }
+.flags [aria-pressed="true"] span { background: var(--ink); color: #fff; }
+.ruler .axis { height: 40px; }
+.ruler .axis span { position: absolute; bottom: 0; translate: -50% 0; font-size: 14px; font-weight: 600; line-height: 1; }
+.ruler .axis span:last-child { translate: -100% 0; }
+.ruler p { margin-top: 10px; font-size: 15px; line-height: 1.5; }
+.rents-basis { margin-top: 12px; font-size: 15px; line-height: 1.5; }
+.rents .basis { font-size: 14px; line-height: 1.5; color: #4a3b00; }
+
+/* 겹쳐 보기. 노란 바탕에 흰 모형 방이 서고, 동네와 월세를 바꾸면 겹친 선이 움직인다. */
 .first { background: var(--tape); overflow: hidden; }
 .first > .in { padding-bottom: 28px; }
-.first h1, .block h2 { font: 800 clamp(36px, 11.4vw, 48px)/1.1 var(--title); letter-spacing: -0.04em; }
+/* 첫 화면과 이어 붙지 않게 바탕을 바꾼다 */
+.first:not(.scan) { background: var(--pale); }
+.first:not(.scan) .basis, .first:not(.scan) .dongs [aria-pressed="false"] { color: var(--soft); }
+.first:not(.scan) > .in { padding-top: 44px; }
+.rents h1, .first h1, .block h2 { font: 800 clamp(36px, 11.4vw, 48px)/1.1 var(--title); letter-spacing: -0.04em; }
 .first-say { margin-top: 6px; }
 .first-say p { margin-top: 10px; font-size: 16px; line-height: 1.5; font-weight: 500; }
 /* 벽 위의 이름표가 윗글에 닿지 않고, 앞쪽 모서리가 아랫글에 닿지 않게 띄운다. */
@@ -178,7 +211,7 @@ time { white-space: nowrap; }
 .line { font-size: 21px; font-weight: 700; line-height: 1.4; letter-spacing: -0.02em; }
 .doubt { margin: 4px 0 8px; font-size: 15px; line-height: 1.5; font-weight: 500; }
 .doubt a { display: inline-block; padding: 2px 0; }
-.suggested h2 { margin-top: 10px; font: 600 15px/1.4 var(--body); letter-spacing: 0; }
+.suggested h3 { margin-top: 10px; font: 600 15px/1.4 var(--body); letter-spacing: 0; }
 .dongs { position: relative; display: flex; gap: 18px; margin: 4px calc(var(--side) * -1) 0; padding: 0 var(--side); overflow-x: auto; scrollbar-width: none; }
 .dongs button { flex: none; min-height: 48px; padding: 0; border: 0; background: none; font-size: 24px; font-weight: 700; letter-spacing: -0.03em; color: #5c4800; }
 .dongs .few { font-weight: 500; }
@@ -253,14 +286,25 @@ time { white-space: nowrap; }
 
 @media (min-width: 1000px) {
   .first > .in {
-    display: grid; grid-template: "again again" auto "say stage" auto "act stage" auto ". stage" 1fr "line stage" auto "doubt stage" auto "dongs stage" auto "basis pay" auto / 38% minmax(0, 1fr);
+    display: grid; grid-template: "say stage" auto "act stage" auto ". stage" 1fr "line stage" auto "doubt stage" auto "dongs stage" auto "basis pay" auto / 38% minmax(0, 1fr);
     min-height: max(700px, calc(100svh - var(--top))); padding-bottom: 32px;
   }
-  .first .again { grid-area: again; justify-self: start; margin: 12px 0 0; }
+  .rents > .in { display: grid; grid-template: "again again" auto "title stage" auto "resize stage" auto "act stage" auto ". stage" 1fr "ruler ruler" auto "say from" auto / minmax(0, 1fr) 56%; column-gap: 40px; min-height: calc(100svh - var(--top)); }
+  .rents .again { grid-area: again; justify-self: start; margin: 12px 0 0; }
+  /* 제목은 그림 틀의 빈 왼쪽 위까지 뻗는다 */
+  .rents h1 { grid-area: title; z-index: 1; width: max-content; max-width: 50vw; margin-top: 40px; pointer-events: none; }
+  .rents .stage { height: clamp(300px, 100svh - 410px, 620px); margin: 0; }
+  .resize { grid-area: resize; margin-top: 28px; }
+  .resize > div { justify-content: start; }
+  .ruler { grid-area: ruler; }
+  .ruler h2 { font-size: 17px; }
+  .flags button { font-size: 17px; }
+  .rents-basis { grid-area: say; max-width: 34em; font-size: 17px; }
+  .rents .basis { grid-area: from; margin-top: 14px; }
   /* 제목은 방의 빈 모서리 위까지 뻗는다 */
   .first-say { grid-area: say; z-index: 1; width: max-content; margin-top: 48px; pointer-events: none; }
   @media (min-height: 821px) { .first:not(.scan) .first-say { margin-top: clamp(32px, 100svh - 868px, 48px); } }
-  .first h1 { font-size: clamp(56px, 6vw, 88px); line-height: 1.06; }
+  .rents h1, .first h1 { font-size: clamp(56px, 6vw, 88px); line-height: 1.06; }
   .first-say p { max-width: min(21em, 34vw); margin-top: 22px; font-size: 20px; }
   /* 방이 월세 막대 위의 빈 자리까지 내려온다. 맨 아래 꼭짓점은 월세 글자보다 오른쪽이라 겹치지 않는다. */
   .stage { --edge: 12px; grid-area: stage; height: auto; margin: 44px -12px -38px -20px; }
@@ -270,7 +314,7 @@ time { white-space: nowrap; }
   .first .line { grid-area: line; margin-top: 24px; font-size: 26px; }
   .doubt { grid-area: doubt; max-width: 440px; }
   .suggested, .scan .dongs { grid-area: dongs; }
-  .suggested h2 { margin-top: 14px; font-size: 17px; }
+  .suggested h3 { margin-top: 14px; font-size: 17px; }
   .dongs { flex-wrap: wrap; gap: 0 26px; width: 440px; margin: 10px 0 0; padding: 0; overflow: visible; }
   .dongs button { font-size: 28px; min-height: 50px; }
   .suggested .dongs { margin-top: 0; }
@@ -287,11 +331,11 @@ time { white-space: nowrap; }
   @media (max-height: 820px) {
     .first > .in { min-height: 0; padding-bottom: 20px; }
     .first-say { margin-top: 8px; }
-    .first h1 { font-size: 56px; }
+    .rents h1, .first h1 { font-size: 56px; }
     .first-say p { margin-top: 12px; font-size: 18px; }
     .first-act, .first .line { margin-top: 16px; }
     .dongs button { min-height: 44px; }
-    .suggested h2 { margin-top: 6px; }
+    .suggested h3 { margin-top: 6px; }
     .dongs { margin-top: 4px; }
     .first .basis { margin-top: 10px; }
   }
@@ -627,6 +671,7 @@ html:has(.scan-live[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .unit { transition: width 0.5s cubic-bezier(0.3, 1.2, 0.5, 1), background-color 0.2s; }
   .unit .who { transition: opacity 0.25s, translate 0.35s; }
+  .flags button { transition: left 0.4s ease-out, bottom 0.4s ease-out; }
   .bar { transform-box: fill-box; transform-origin: bottom; animation: stand 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
   .fit-bar i { transition: width 0.25s ease-out; }
   @keyframes stand { from { transform: scaleY(0); } }

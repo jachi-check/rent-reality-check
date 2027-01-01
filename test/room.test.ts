@@ -70,7 +70,7 @@ test("첫 화면의 바탕 방은 적은 넓이, 지금 사는 방, 가장 나�
   const [home, one, two] = [scan("home", 12), scan(1, 15), scan(2, 18)];
   assert.equal(baseRoom(null, [home, one, two]), home);
   assert.equal(baseRoom(null, [one, two]), two);
-  assert.deepEqual([baseRoom(null, []).as, baseRoom(null, []).area], ["sample", 12.8]);
+  assert.deepEqual([baseRoom(null, []).as, baseRoom(null, []).area], ["sample", 19]);
   // 적은 넓이와 같은 방을 남겨 뒀으면 그 모양이고, 없으면 그 넓이의 네모다. 넓이가 같지 않은 방의 모양은 쓰지 않는다
   assert.equal(baseRoom(15, [home, one, two]), one);
   const square = baseRoom(16, [home, one, two]);
