@@ -5,17 +5,20 @@ import { fonts } from "../lib/card.ts";
 import { type Axes, CEILING } from "../lib/scan/pose.ts";
 import { chancesOf, edgesIn, type Edge, type Frame } from "../lib/scan/frame.ts";
 import { type Guide, guideFor, SECTORS, type Shot as Taken } from "../lib/scan/guide.ts";
-import { type KeptRoom, layOver } from "../lib/scan/kept.ts";
+import { type KeptRoom, layOver, seenRooms } from "../lib/scan/kept.ts";
 import { dimmed, isAskew, lensFrom, USUAL_LENS } from "../lib/scan/lens.ts";
 import { drawFound, drawMap } from "../lib/scan/live-draw.ts";
 import { type Choice, holesOf, type Plan, planFrom, type Shape } from "../lib/scan/outline.ts";
 import { openReader, type Reader } from "../lib/scan/reader.ts";
 import { openCamera, openSample, type Source, type Trouble } from "../lib/scan/source.ts";
+import { saveEvent } from "../lib/ics.ts";
 import { likeRoom, smallFirst } from "../lib/model-room.ts";
+import { NEXT_WORDS, type NextWords } from "../lib/questions.ts";
 import { type Money, readShared, type Shared, sizeOf, type SizeRow } from "../lib/size.ts";
 import type { Place } from "../lib/types.ts";
 import { contractsFor } from "../lib/verdict.ts";
 import { SCAN_WORDS, type ScanWords } from "../lib/words.ts";
+import { CopyMessage } from "./CopyMessage.tsx";
 import { KeepRoom, KeptRooms, type Scanned } from "./KeptRooms.tsx";
 import { PlanModel } from "./PlanModel.tsx";
 import { useBook } from "./useBook.ts";
@@ -188,12 +191,16 @@ const SAMPLE = {
 /** 예시 방의 결과에 겹쳐 볼 방. 카메라가 없는 사람도 겹쳐 볼 수 있게 정해 둔 것이고, 기기에 남기지 않는다. */
 const KEPT_SAMPLE: KeptRoom = { id: "sample", as: 1, day: "2026-12-31", corners: [[-1.6, 2.55], [1.6, 2.55], [1.6, -2.55], [-1.6, -2.55]], holes: [], high: CEILING, area: 16.3, doubt: false, deposit: null, rent: null };
 
+/** next가 없으면 결과 아래에 다음에 할 일을 두지 않는다. */
+type Words = ScanWords & { next?: NextWords };
+const WORDS: Words = { ...SCAN_WORDS, next: NEXT_WORDS };
+
 /** 휴대폰을 들고 한 바퀴 돌면 방의 평면도가 나오는 화면. 잰 방은 신고된 계약의 방 크기와 견준다. */
-export function ScanRoom({ words: mine = SCAN_WORDS, money, dongs, first, places }: { words?: ScanWords; money: Money; /** 견줄 동네를 money로 잰 것 */ dongs: SizeRow[]; /** 먼저 겹쳐 볼 동네 */ first: string; places: { name: string; place: Place }[] }) {
+export function ScanRoom({ words: mine = WORDS, money, dongs, first, places, source: asked }: { words?: Words; money: Money; /** 견줄 동네를 money로 잰 것 */ dongs: SizeRow[]; /** 먼저 겹쳐 볼 동네 */ first: string; places: { name: string; place: Place }[]; /** 견줄 동네를 어디서 골랐는지와 AI 답의 출처 */ source?: React.ReactNode }) {
   const [step, setStep] = useState<Step>({ at: "start" });
   /** 내 방이 아니라 컴퓨터로 그린 예시 방을 찍는지 */
   const [isSample, setIsSample] = useState(false);
-  const words: ScanWords = isSample ? { ...mine, ...mine.example } : mine;
+  const words: Words = isSample ? { ...mine, ...mine.example } : mine;
   const [picked, setPicked] = useState<string | null>(first);
   /** 첫 화면에서 주소의 # 뒤에 들고 온 동네와 돈 */
   const [came, setCame] = useState<Shared | null>(null);
@@ -259,7 +266,7 @@ export function ScanRoom({ words: mine = SCAN_WORDS, money, dongs, first, places
   if (step.at === "live") return <Live words={words} source={step.source} note={isSample ? words.drawn : null} reader={reader.current!} part={part} onDone={(frames) => find(frames, CEILING, {})} onTrouble={fail} onQuit={() => setStep({ at: "start" })} />;
 
   if (step.at === "done") return (
-    <Measured words={words} result={step.result} home={{ ...from, here: picked ?? from.here }} back={isSample ? quit : null} dongs={rows?.filter((d) => d.room) ?? []} picked={at?.room ? at : null} title={title}
+    <Measured words={words} result={step.result} home={{ ...from, here: picked ?? from.here }} back={isSample ? quit : null} dongs={rows?.filter((d) => d.room) ?? []} picked={at?.room ? at : null} title={title} source={asked}
       ask={rows ? (at ? words.wider(at, null) : words.pick) : file.state === "error" ? words.failed : words.waiting} onPick={setPicked} onAgain={() => open(isSample)}
       onHigh={(high) => find(step.result.frames, high, { near: step.result.base })} onShape={(as) => find(step.result.frames, step.result.high, { as })} />
   );
@@ -312,6 +319,7 @@ export function ScanRoom({ words: mine = SCAN_WORDS, money, dongs, first, places
           </div>
           <p><a href={quit}>{words.quit}</a></p>
         </div>
+        {asked && <div className="basis">{asked}</div>}
       </div>
     </section>
     <KeptRooms words={words} />
@@ -319,8 +327,8 @@ export function ScanRoom({ words: mine = SCAN_WORDS, money, dongs, first, places
 }
 
 /** 다 찍은 뒤의 방과 동네 방을 견주는 화면 */
-function Measured({ words, result: { frames, plan, high }, home, back, dongs, picked, ask, title, onPick, onHigh, onShape, onAgain }: {
-  words: ScanWords; result: Result; /** 들고 돌아갈 동네와 돈 */ home: Shared; /** 예시 방이면 넓이를 들고 가지 않고 돌아갈 주소 */ back: string | null; /** 모두 크기를 잰 곳이다. */ dongs: SizeRow[]; picked: SizeRow | null; /** 겹친 동네가 없을 때 하는 말 */ ask: string; title: React.Ref<HTMLHeadingElement>;
+function Measured({ words, result: { frames, plan, high }, home, back, dongs, picked, ask, title, source, onPick, onHigh, onShape, onAgain }: {
+  words: Words; result: Result; /** 들고 돌아갈 동네와 돈 */ home: Shared; /** 예시 방이면 넓이를 들고 가지 않고 돌아갈 주소 */ back: string | null; /** 모두 크기를 잰 곳이다. */ dongs: SizeRow[]; picked: SizeRow | null; /** 겹친 동네가 없을 때 하는 말 */ ask: string; title: React.Ref<HTMLHeadingElement>; source?: React.ReactNode;
   onPick: (name: string | null) => void; onHigh: (high: number) => void; onShape: (as: Choice) => void; onAgain: () => void;
 }) {
   // 첫 화면에 들고 가는 넓이와 같은 숫자로 평수를 적는다
@@ -349,9 +357,12 @@ function Measured({ words, result: { frames, plan, high }, home, back, dongs, pi
           label={laid ? words.laidPicture(words.mine, corners.length, size, laid) : words.picture(corners.length, size, dong && { name: dong.name, size: words.size(dong.room!.area) })} />
         <p className="line" role="status">{laid ? words.laid({ name: words.mine, area, deposit: null, rent: null, ...rooms.find(({ id }) => id === kept) }, laid).map((said) => <span key={said}>{words.keep(said)}</span>) : words.keep(dong ? words.wider(dong, area) : ask)}</p>
         {back === null && <KeepRoom words={words} scanned={scanned} id={kept} onKeep={setKept} />}
-        <div className="dongs" role="group" aria-label={words.places}>
-          {keptRooms.length > 0 && <span>{keptRooms.map(({ id, name }) => <button key={id} type="button" aria-pressed={id === laid?.id} onClick={() => setLaid(id === laid?.id ? null : id)}>{name}</button>)}</span>}
-          {dongs.map(({ name }) => <button key={name} type="button" aria-pressed={name === dong?.name} onClick={() => { setLaid(null); onPick(name === dong?.name ? null : name); }}>{words.name(name)}</button>)}
+        <div className="suggested">
+          <div className="dongs" role="group" aria-label={words.places}>
+            {keptRooms.length > 0 && <span>{keptRooms.map(({ id, name }) => <button key={id} type="button" aria-pressed={id === laid?.id} onClick={() => setLaid(id === laid?.id ? null : id)}>{name}</button>)}</span>}
+            {dongs.map(({ name }) => <button key={name} type="button" aria-pressed={name === dong?.name} onClick={() => { setLaid(null); onPick(name === dong?.name ? null : name); }}>{words.name(name)}</button>)}
+          </div>
+          {source && <div className="basis">{source}</div>}
         </div>
         <div className="pay">
           <label htmlFor="scan-high">{`${words.ceiling} `}<output htmlFor="scan-high">{words.high(tall)}</output></label>
@@ -367,7 +378,27 @@ function Measured({ words, result: { frames, plan, high }, home, back, dongs, pi
           <a className="pick main" href={back ?? words.link({ ...home, mine: { area, doubt: doubt !== "" } })}>{words.compare}</a>
           <button type="button" className="text-button" onClick={onAgain}>{words.again}</button>
         </div>
+        {words.next && <NextSteps words={words.next} seen={seenRooms(rooms).find(({ id }) => id === kept) ?? null} />}
       </div>
     </section>
+  );
+}
+
+/** 방을 찍은 다음에 할 일. 본 방으로 남긴 방이 있으면 보낼 글이 그 방 이야기가 된다. */
+function NextSteps({ words, seen }: { words: NextWords; seen: KeptRoom | null }) {
+  const [day, setDay] = useState(""), message = words.message(seen);
+  return (
+    <div className="after">
+      <h2>{words.title}</h2>
+      <div>
+        {/* 글이 바뀌면 복사했다는 말을 지운다 */}
+        <CopyMessage key={message} words={words} message={message} />
+        <label htmlFor="next-visit">{words.visit}</label>
+        <div className="visit">
+          <input id="next-visit" type="date" max="9999-12-31" value={day} onChange={(e) => setDay(e.target.value)} />
+          <button type="button" className="pick" disabled={!day} onClick={() => saveEvent({ id: `visit-${day}`, day, title: words.event, description: words.note(`${location.origin}/`) })}>{words.add}</button>
+        </div>
+      </div>
+    </div>
   );
 }

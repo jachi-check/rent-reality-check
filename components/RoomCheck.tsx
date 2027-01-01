@@ -15,6 +15,7 @@ import { Building } from "./Building.tsx";
 import { ErrorNotice } from "./ErrorNotice.tsx";
 import { FirstRoom } from "./FirstRoom.tsx";
 import { GenRankSource } from "./GenRankSource.tsx";
+import { SeenRooms } from "./KeptRooms.tsx";
 import { RentTable } from "./RentTable.tsx";
 import { RoomPaper, sheetId } from "./RoomPaper.tsx";
 import { RoomSentence, SendRooms } from "./RoomSize.tsx";
@@ -286,19 +287,19 @@ export function RoomCheck({ places, shown, picks, weeks, answers, basis, contrac
 
   return (
     <>
-      <RentTable words={ROOM_WORDS} base={{ ...base, name: baseName }} area={size} most={areaMax} top={RULER[money.house]} rows={rents ?? (file.state === "error" ? null : hung.current) ?? []} here={here.name}
-        value={!rent ? (file.state === "error" ? "아직 못 쟀어요" : "재고 있어요") : rent.rent ? ROOM_WORDS.table.rent(Math.round(rent.rent.mid)) : ROOM_WORDS.table.none}
-        basis={rent ? <p>{keep(rentLine(money.house, size, rent))}</p> : file.state === "error" ? <ErrorNotice onRetry={load}>방 넓이는 그대로 있어요.</ErrorNotice> : <p>신고된 계약에서 같은 크기의 방을 찾고 있어요.</p>}
+      <RentTable words={ROOM_WORDS} base={{ ...base, name: baseName }} area={size} most={areaMax} top={RULER[money.house]} rows={rents ?? (file.state === "error" ? null : hung.current) ?? []} here={here.name} late={!rents && file.state === "slow"}
+        value={!rent ? (file.state === "error" ? "월세를 못 쟀어요" : "월세 재는 중") : rent.rent ? ROOM_WORDS.table.rent(Math.round(rent.rent.mid)) : ROOM_WORDS.table.none}
+        basis={rent ? <p>{keep(rentLine(money.house, size, rent))}</p> : file.state === "error" ? <ErrorNotice onRetry={load}>방 넓이는 그대로 있어요.</ErrorNotice> : file.state === "slow" ? <SlowNotice>다 받으면 이 크기의 월세가 나와요.</SlowNotice> : <p>신고된 계약에서 같은 크기의 방을 찾고 있어요.</p>}
         note={byScan ? `찍은 넓이에는 화장실이 없고 계약의 넓이에는 있어요. 화장실만큼 늘려 보세요.${doubt && ` ${doubt}`}` : undefined}
         onArea={(area) => setGrown({ of: base, area })} onPlace={(name) => { moveTo(byName.get(name)!); if (name !== there.name) setPicked(there.name); }}
-        notice={(notebook.rooms.length > 0 || scans.length > 0) && (
+        notice={notebook.rooms.length > 0 && (
           <div className="notice again">
-            {scans.length > 0 && <b><a href={`/scan?kept${carried}`}>{SCAN_WORDS.kept.link(scans.length)}</a></b>}
-            {notebook.rooms.length > 0 && <b><a href="#paper">적어 둔 방 {notebook.rooms.length}곳 보기</a></b>}
+            <b><a href="#paper">적어 둔 방 {notebook.rooms.length}곳 보기</a></b>
             {news.length > 0 && <p><a href={genrankQuestion(Q_JACHI)}>GenRank.com</a>에 {dayName(week)} 주 답 {answers[0]}개가 나왔어요. 그중 {keep(news.map(newsLine).join(" "))}</p>}
           </div>
         )}
-        source={<><p>{keep(`동네는 AI 답 ${sum(answers)}개가 많이 추천한 곳부터 ${start.area}㎡ 안팎의 계약이 넉넉한 ${flags.length}곳을 골랐어요.`)}</p>{askedFor}</>}>
+        source={<><p>{keep(`동네는 AI 답 ${sum(answers)}개가 많이 추천한 곳부터 ${start.area}㎡ 안팎의 계약이 넉넉한 ${flags.length}곳을 골랐어요.`)}</p>{askedFor}</>}
+        seen={<SeenRooms words={ROOM_WORDS} kept={SCAN_WORDS} rooms={scans} href={`/scan?kept${carried}`} />}>
         {/* /scan에만 붙는 헤더가 있어서 Link가 아니라 문서를 새로 받는다 */}
         <a className="pick main" href={`/scan${carried}`}>{scanned || scans.length > 0 ? "방 다시 찍기" : "내 방 찍기"}</a>
         <p>한 바퀴 돌면 AI가 내 방 평면도를 그려요.</p>

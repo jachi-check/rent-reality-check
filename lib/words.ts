@@ -209,6 +209,11 @@ export const ROOM_WORDS = {
     /** 줄자의 이름, 줄자에 단 깃발, 줄자 끝의 숫자(만 원) */
     flags: "보증금 1,000만 원일 때 이 크기의 월세", flag: (name: string, mid: number) => `${shortName(name)} ${mid}만`, end: (top: number) => `${top}만`,
     few: (names: string[]) => `${josa(names.map(shortName).join(", "), "은", "는")} 이 크기의 계약이 적어요.`,
+    /** 맨 아래에 찍어 남긴 방을 나란히 적는 표 */
+    seen: {
+      title: (n: number) => `본 방 ${n}곳`, empty: (home: boolean) => `방을 보러 갈 때마다 찍어서 남기면 평수와 월세, 보증금이 ${home ? "지금 사는 방 아래에" : "여기에"} 나란히 적혀요.`,
+      columns: ["방", "크기", "월세", "보증금"], paid: (money: number | null) => (money === null ? "안\u00a0적음" : won(money).replace(/ 원$/, "")),
+    },
   },
   building: {
     title: ["월세가 같아도", "동네마다 방이 달라요"],
@@ -273,7 +278,7 @@ export const SCAN_WORDS = {
   shapes: { 네모: "모양이 달라요? 네모난 방으로 보기", 꺾임: "모양이 달라요? 꺾인 방으로 보기" } satisfies Record<Choice, string>,
   /** high는 어림에 쓴 천장 높이(m) */
   rough: (_high: string) => "화장실처럼 따로 막힌 곳은 빼고 어림한 크기라, 같은 방도 다시 재면 한두 평 달라져요. 천장이 이 높이라고 봤으니, 다르면 밀어서 맞춰 주세요.",
-  compare: "월세 바꿔 가며 비교하기",
+  compare: "이 크기면 동네마다 월세 얼마",
 
   /** 찍은 방을 남기고 겹쳐 볼 때. keptExample은 예시 방에 겹쳐 볼 방의 이름이다. */
   keptExample: "예시로 남겨 둔 방", keptName: (as: KeptRoom["as"]) => (as === "home" ? "지금 사는 방" : `본\u00a0방\u00a0${as}`),

@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { allDayEvent } from "../lib/ics.ts";
-import { brokerMessage, questionsFor, WHEN } from "../lib/questions.ts";
+import { saveEvent } from "../lib/ics.ts";
+import { brokerMessage, NEXT_WORDS, questionsFor, visitNote, WHEN } from "../lib/questions.ts";
 import type { Notebook, RoomCheck, SavedRoom } from "../lib/room.ts";
 import { kakaoMap } from "../lib/site-info.ts";
 import { HOUSE_NAMES, keep, roomLines, shortName, won } from "../lib/words.ts";
 import { WRITER } from "./CheckMemo.tsx";
+import { CopyMessage } from "./CopyMessage.tsx";
 
 export const sheetId = (roomId: string) => `room-${roomId}`;
 const BLANK = "blank";
@@ -65,35 +66,10 @@ type SheetProps = { check: RoomCheck | null; contracted: string; printing: boole
 );
 
 function Sheet({ room, check, contracted, printing, onPrint, onEdit, onRemove }: SheetProps) {
-  const [copied, setCopied] = useState<"yes" | "blocked" | null>(null);
   const ctx = { room, check, contracted };
   const questions = questionsFor(ctx);
-  const message = brokerMessage(ctx);
   const lines = room && check && roomLines(room.place, check);
   const blank = room ? undefined : "print-only";
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(message);
-      setCopied("yes");
-    } catch {
-      setCopied("blocked");
-    }
-  }
-  function addToCalendar() {
-    if (!room?.visit) return;
-    const description = [
-      `보증금 ${won(room.deposit)}에 월세 ${won(room.rent)}`,
-      "",
-      ...questions.filter((q) => q.when === "visit").map((q) => `- ${q.text(ctx)}`),
-      "",
-      `${location.origin}/`,
-    ].join("\n");
-    const url = URL.createObjectURL(new Blob([allDayEvent({ id: room.id, day: room.visit, title: `${room.place} 방 보기`, description })], { type: "text/calendar" }));
-    Object.assign(document.createElement("a"), { href: url, download: `${room.place} 방 보기.ics` }).click();
-    // 바로 지우면 사파리가 파일을 받지 못한다
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  }
 
   return (
     <article className={printing ? "paper printing" : "paper"} id={room ? sheetId(room.id) : undefined} tabIndex={-1} aria-label={room ? `${room.place} 월세 ${won(room.rent)} 방` : "빈 종이"}>
@@ -148,18 +124,12 @@ function Sheet({ room, check, contracted, printing, onPrint, onEdit, onRemove }:
           ))}
         </tbody>
       </table>
-      <div className="picks no-print">
-        <button type="button" className="pick" onClick={copy}>중개사에게 보낼 글 복사</button>
+      <CopyMessage words={NEXT_WORDS} message={brokerMessage(ctx)}>
         {room && <a className="pick" href={kakaoMap(`${shortName(room.place)} 부동산`)}>카카오맵에서 부동산 찾기</a>}
-        {room && <button type="button" className="pick" disabled={!room.visit} onClick={addToCalendar}>달력에 넣기</button>}
+        {room && <button type="button" className="pick" disabled={!room.visit} onClick={() => saveEvent({ id: room.id, day: room.visit!, title: `${room.place} 방 보기`, description: visitNote(ctx, `${location.origin}/`) })}>{NEXT_WORDS.add}</button>}
         <button type="button" className="pick" onClick={onPrint}>인쇄</button>
         {onRemove && <button type="button" className="text-button" onClick={onRemove}>지우기</button>}
-      </div>
-      <p className="no-print" role="status">
-        {copied === "yes" && "복사했어요. 문자나 메신저에 붙여 넣으세요."}
-        {copied === "blocked" && "이 브라우저에서는 복사가 안 돼요. 아래 글을 길게 눌러 복사해 주세요."}
-      </p>
-      {copied === "blocked" && <textarea className="message no-print" readOnly aria-label="중개사에게 보낼 글" rows={9} value={message} onFocus={(e) => e.target.select()} />}
+      </CopyMessage>
     </article>
   );
 }

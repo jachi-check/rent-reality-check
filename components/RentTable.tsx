@@ -22,7 +22,7 @@ function GrownRoom({ words, base, area, most }: { words: RoomWords; base: Base; 
 }
 
 /** 첫 화면. 방 크기를 정해 두고 동네마다 월세가 얼마인지 줄자에 단다. */
-export function RentTable({ words, base, area, most, top, rows, here, value, basis, note, onArea, onPlace, notice, source, children }: {
+export function RentTable({ words, base, area, most, top, rows, here, value, basis, note, onArea, onPlace, late, notice, source, seen, children }: {
   words: RoomWords; base: Base;
   /** 지금 재는 넓이와, 계약 자료에 담긴 가장 넓은 방(㎡) */
   area: number; most: number;
@@ -41,6 +41,10 @@ export function RentTable({ words, base, area, most, top, rows, here, value, bas
   notice?: React.ReactNode;
   /** 동네를 어디서 골랐는지와 AI 답의 출처 */
   source: React.ReactNode;
+  /** rows가 앞서 잰 크기의 것이라 숨긴다. 자리는 그대로 둔다. */
+  late: boolean;
+  /** 찍어서 남겨 둔 방의 표 */
+  seen: React.ReactNode;
   /** 방 찍기 단추 */
   children: React.ReactNode;
 }) {
@@ -61,7 +65,7 @@ export function RentTable({ words, base, area, most, top, rows, here, value, bas
           </div>
           {note && <p>{words.keep(note)}</p>}
         </div>
-        <div className="ruler">
+        <div className={late ? "ruler late" : "ruler"}>
           <h2 id="flags">{words.keep(words.table.flags)}</h2>
           <div className="flags" role="group" aria-labelledby="flags" style={{ "--tiers": flags.length && Math.max(3, ...spots.map(({ tier }) => tier + 1)) } as React.CSSProperties}>
             {flags.map(({ name, label }, i) => (
@@ -77,6 +81,7 @@ export function RentTable({ words, base, area, most, top, rows, here, value, bas
         <div className="rents-basis">{basis}</div>
         <div className="first-act">{children}</div>
         <div className="basis">{source}</div>
+        {seen}
       </div>
     </section>
   );

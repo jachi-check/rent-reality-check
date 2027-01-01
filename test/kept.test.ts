@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dropRoom, type KeptRoom, keepRoom, layOver, readKept, writeKept } from "../lib/scan/kept.ts";
-import { josa, laidLines, SCAN_WORDS } from "../lib/words.ts";
+import { dropRoom, type KeptRoom, keepRoom, layOver, readKept, seenRooms, writeKept } from "../lib/scan/kept.ts";
+import { josa, laidLines, ROOM_WORDS, SCAN_WORDS } from "../lib/words.ts";
 
 const BENT: [number, number][] = [[-1.4, 2.4], [1.2, 2.4], [1.2, 0.4], [2.6, 0.4], [2.6, -1.5], [-1.4, -1.5]];
 const room = (id: string, more: Partial<KeptRoom> = {}) => ({ id, day: "2026-12-31", corners: BENT, holes: [{ name: "창" as const, wall: 0, from: 0.5, to: 2.1 }], high: 2.3, area: 12.8, doubt: false, deposit: 1000, rent: 50, ...more });
@@ -33,6 +33,12 @@ test("지금 사는 방은 하나뿐이라 바꿔 넣고, 본 방은 차례대�
   const without = dropRoom(rooms, "a");
   assert.deepEqual(names(keepRoom(without, room("e"))), ["home d", "2 b", "3 e"]);
   assert.deepEqual(names(keepRoom(without, room("a"), 1)), names(rooms));
+});
+
+test("첫 화면의 본 방 수에는 지금 사는 방을 넣지 않고, 안 적은 돈은 안 적었다고 한다", () => {
+  const { title, paid } = ROOM_WORDS.table.seen, home = keepRoom([], room("h"), "home"), two = keepRoom(keepRoom(home, room("a")), room("b"));
+  assert.deepEqual([[], home, two].map((rooms) => title(seenRooms(rooms).length)), ["본 방 0곳", "본 방 0곳", "본 방 2곳"]);
+  assert.deepEqual([null, 0, 50, 55.5, 1000, 10000, 15000].map((money) => paid(money).replaceAll("\u00a0", " ")), ["안 적음", "0만", "50만", "55.5만", "1,000만", "1억", "1억 5,000만"]);
 });
 
 test("다른 쪽을 보고 찍은 같은 방은 돌려서 완전히 겹친다", () => {

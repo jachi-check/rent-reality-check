@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { smallFirst } from "../lib/model-room.ts";
-import { dropRoom, type KeptRoom, keepRoom, layOver } from "../lib/scan/kept.ts";
-import type { ScanWords } from "../lib/words.ts";
+import { dropRoom, type KeptRoom, keepRoom, layOver, seenRooms } from "../lib/scan/kept.ts";
+import type { RoomWords, ScanWords } from "../lib/words.ts";
 import { PlanModel } from "./PlanModel.tsx";
 import { useKept } from "./useKept.ts";
 
@@ -47,6 +47,26 @@ export function KeepRoom({ words: { kept: words, keep }, scanned, id, onKeep }: 
         </div>
       ))}
       <p>{keep([words.blank, isSaved ? words.only : words.unsaved, ...(swapped ? [words.swapped] : [])].join(" "))}</p>
+    </div>
+  );
+}
+
+/** 첫 화면의 맨 아래에 남겨 둔 방을 나란히 적는 표. 하나도 없을 때도 자리를 보여 준다. */
+export function SeenRooms({ words: { table: { seen }, size, keep }, kept, rooms, href }: { words: RoomWords; kept: Pick<ScanWords, "keptName" | "kept">; rooms: KeptRoom[]; /** 남겨 둔 방을 겹쳐 보는 주소 */ href: string }) {
+  const n = seenRooms(rooms).length;
+  return (
+    <div className="after seen">
+      <div>
+        <h2>{seen.title(n)}</h2>
+        {rooms.length > 0 && <a href={href}>{kept.kept.link(rooms.length)}</a>}
+        {n === 0 && <p>{keep(seen.empty(rooms.length > 0))}</p>}
+      </div>
+      {rooms.length > 0 && (
+        <table>
+          <thead><tr>{seen.columns.map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead>
+          <tbody>{rooms.map(({ id, as, area, rent, deposit }) => <tr key={id}><th scope="row">{kept.keptName(as)}</th><td>{size(area)}</td><td>{seen.paid(rent)}</td><td>{seen.paid(deposit)}</td></tr>)}</tbody>
+        </table>
+      )}
     </div>
   );
 }

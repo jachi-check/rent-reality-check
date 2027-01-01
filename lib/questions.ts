@@ -1,5 +1,6 @@
 import { MAX_DEPOSIT } from "./loan-facts.ts";
 import type { Room, RoomCheck } from "./room.ts";
+import type { KeptRoom } from "./scan/kept.ts";
 import { Q_LOAN } from "./site-info.ts";
 import { CONVERSION_RATES } from "./verdict.ts";
 import { count, HOUSE_NAMES, percent, won } from "./words.ts";
@@ -84,15 +85,32 @@ const QUESTIONS: Question[] = [
 
 export const questionsFor = (ctx: Ctx) => QUESTIONS.filter((q) => q.applies(ctx));
 
-/** 중개사에게 보낼 글. 방을 볼 때 물어볼 것만 담는다. */
-export function brokerMessage(ctx: Ctx): string {
-  const { room } = ctx;
+/** 중개사에게 보낼 글. 방을 볼 때 물어볼 것만 담는다. seen은 찍어서 본 방으로 남긴 방이고, 동네는 모른다. */
+export function brokerMessage(ctx: Ctx, seen: Pick<KeptRoom, "deposit" | "rent"> | null = null): string {
+  const { room } = ctx, paid = room ?? (seen?.rent && seen.deposit !== null ? { deposit: seen.deposit, rent: seen.rent } : null);
   const asks = questionsFor(ctx).flatMap((q) => (q.when === "visit" && q.ask ? q.ask(ctx) : []));
   return [
-    `안녕하세요. ${room ? `${room.place} 보증금 ${won(room.deposit)}에 월세 ${won(room.rent)}인 ` : ""}방을 보러 가기 전에 여쭤볼 것이 있어 연락드렸습니다.`,
+    `안녕하세요. ${room ? `${room.place} ` : ""}${paid ? `보증금 ${won(paid.deposit)}에 월세 ${won(paid.rent)}인 ` : ""}방을 ${seen ? "보고 나서" : "보러 가기 전에"} 여쭤볼 것이 있어 연락드렸습니다.`,
     "",
     ...asks.map((ask, i) => `${i + 1}. ${ask}`),
     "",
     "확인 부탁드립니다. 감사합니다.",
   ].join("\n");
 }
+/** 방 보는 날의 달력에 적을 글. home은 이 사이트의 주소다. */
+export const visitNote = (ctx: Ctx, home: string) => [
+  ...(ctx.room ? [`보증금 ${won(ctx.room.deposit)}에 월세 ${won(ctx.room.rent)}`, ""] : []),
+  ...questionsFor(ctx).filter((q) => q.when === "visit").map((q) => `- ${q.text(ctx)}`),
+  "",
+  home,
+].join("\n");
+
+const BLANK: Ctx = { room: null, check: null, contracted: "" };
+/** 찍은 결과 아래(ScanRoom.tsx)의 다음에 할 일과, 종이의 복사 단추에 나오는 말. 영어 화면은 같은 꼴의 말을 건넨다. */
+export const NEXT_WORDS = {
+  title: "다음에 할 일",
+  copy: "중개사에게 보낼 글 복사", letter: "중개사에게 보낼 글", copied: "복사했어요. 문자나 메신저에 붙여 넣으세요.", blocked: "이 브라우저에서는 복사가 안 돼요. 아래 글을 길게 눌러 복사해 주세요.",
+  message: (seen: KeptRoom | null) => brokerMessage(BLANK, seen),
+  visit: "다음 방 보는 날", add: "달력에 넣기", event: "방 보기", note: (home: string) => visitNote(BLANK, home),
+};
+export type NextWords = typeof NEXT_WORDS;

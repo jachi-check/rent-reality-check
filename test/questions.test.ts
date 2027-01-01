@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { brokerMessage, questionsFor, type Ctx } from "../lib/questions.ts";
+import { brokerMessage, NEXT_WORDS, questionsFor, visitNote, type Ctx } from "../lib/questions.ts";
 import type { Room, RoomCheck } from "../lib/room.ts";
 
 const room = (more: Partial<Room> = {}): Room => ({ place: "봉천동", house: "단독다가구", deposit: 1000, rent: 45, area: null, ...more });
@@ -50,6 +50,21 @@ test("중개사에게 보낼 글에는 방을 볼 때 물어볼 것만 담고, �
 
 확인 부탁드립니다. 감사합니다.`);
   assert.match(brokerMessage({ room: null, check: null, contracted }), /^안녕하세요\. 방을 보러 가기 전에/);
+});
+
+test("본 방으로 남긴 방이 있으면 방을 보고 나서 보내는 글이 되고, 적은 돈이 들어간다", () => {
+  const first = (seen: Parameters<typeof brokerMessage>[1]) => brokerMessage({ room: null, check: null, contracted }, seen).split("\n")[0];
+  const blank = "안녕하세요. 방을 보고 나서 여쭤볼 것이 있어 연락드렸습니다.";
+  assert.equal(first(null), "안녕하세요. 방을 보러 가기 전에 여쭤볼 것이 있어 연락드렸습니다.");
+  assert.equal(first({ deposit: 1000, rent: 50 }), "안녕하세요. 보증금 1,000만 원에 월세 50만 원인 방을 보고 나서 여쭤볼 것이 있어 연락드렸습니다.");
+  // 한쪽만 적었거나 월세가 0이면 돈을 말하지 않는다
+  assert.deepEqual([[null, null], [1000, null], [null, 50], [1000, 0]].map(([deposit, rent]) => first({ deposit: deposit!, rent: rent! })), Array(4).fill(blank));
+});
+
+test("방 보는 날의 달력에는 방을 볼 때 물어볼 것과 주소를 적고, 아는 돈이 있으면 맨 위에 적는다", () => {
+  const asks = (r: Room | null) => questionsFor({ room: r, check: null, contracted }).filter((q) => q.when === "visit").map((q) => `- ${q.text({ room: r, check: null, contracted })}`);
+  assert.equal(visitNote({ room: room(), check: null, contracted }, "https://a.kr/"), ["보증금 1,000만 원에 월세 45만 원", "", ...asks(room()), "", "https://a.kr/"].join("\n"));
+  assert.equal(NEXT_WORDS.note("https://a.kr/"), [...asks(null), "", "https://a.kr/"].join("\n"));
 });
 
 test("같은 돈으로 계약된 방의 4분의 3이 더 넓으면 전용면적인지 묻는다", () => {
