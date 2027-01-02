@@ -267,7 +267,7 @@ export function ScanRoom({ words: mine = WORDS, money, dongs, first, places, sou
 
   if (step.at === "done") return (
     <Measured words={words} result={step.result} home={{ ...from, here: picked ?? from.here }} back={isSample ? quit : null} dongs={rows?.filter((d) => d.room) ?? []} picked={at?.room ? at : null} title={title} source={asked}
-      ask={rows ? (at ? words.wider(at, null) : words.pick) : file.state === "error" ? words.failed : words.waiting} onPick={setPicked} onAgain={() => open(isSample)}
+      ask={rows ? (at ? words.wider(at, null) : words.pick) : file.state === "error" ? words.failed : file.state === "slow" ? words.slow : words.waiting} onReload={!rows && file.state === "error" ? load : null} onPick={setPicked} onAgain={() => open(isSample)}
       onHigh={(high) => find(step.result.frames, high, { near: step.result.base })} onShape={(as) => find(step.result.frames, step.result.high, { as })} />
   );
 
@@ -327,9 +327,9 @@ export function ScanRoom({ words: mine = WORDS, money, dongs, first, places, sou
 }
 
 /** 다 찍은 뒤의 방과 동네 방을 견주는 화면 */
-function Measured({ words, result: { frames, plan, high }, home, back, dongs, picked, ask, title, source, onPick, onHigh, onShape, onAgain }: {
+function Measured({ words, result: { frames, plan, high }, home, back, dongs, picked, ask, title, source, onReload, onPick, onHigh, onShape, onAgain }: {
   words: Words; result: Result; /** 들고 돌아갈 동네와 돈 */ home: Shared; /** 예시 방이면 넓이를 들고 가지 않고 돌아갈 주소 */ back: string | null; /** 모두 크기를 잰 곳이다. */ dongs: SizeRow[]; picked: SizeRow | null; /** 겹친 동네가 없을 때 하는 말 */ ask: string; title: React.Ref<HTMLHeadingElement>; source?: React.ReactNode;
-  onPick: (name: string | null) => void; onHigh: (high: number) => void; onShape: (as: Choice) => void; onAgain: () => void;
+  /** 계약 파일을 못 받았을 때만 있다 */ onReload: (() => void) | null; onPick: (name: string | null) => void; onHigh: (high: number) => void; onShape: (as: Choice) => void; onAgain: () => void;
 }) {
   // 첫 화면에 들고 가는 넓이와 같은 숫자로 평수를 적는다
   const { corners, known, shape } = plan, area = Math.round(plan.area * 10) / 10, holes = useMemo(() => holesOf(plan), [plan]);
@@ -356,6 +356,7 @@ function Measured({ words, result: { frames, plan, high }, home, back, dongs, pi
         <PlanModel corners={corners} high={high} holes={holes} name={floor!.name} written={floor!.size} letters={words.letters} metres={words.metres} other={lines && tag ? { corners: lines, small: tag === me, label: `${tag.name}${words.pause(tag.name)}${tag.size}` } : null}
           label={laid ? words.laidPicture(words.mine, corners.length, size, laid) : words.picture(corners.length, size, dong && { name: dong.name, size: words.size(dong.room!.area) })} />
         <p className="line" role="status">{laid ? words.laid({ name: words.mine, area, deposit: null, rent: null, ...rooms.find(({ id }) => id === kept) }, laid).map((said) => <span key={said}>{words.keep(said)}</span>) : words.keep(dong ? words.wider(dong, area) : ask)}</p>
+        {onReload && !laid && <button type="button" className="pick" onClick={onReload}>{words.reload}</button>}
         {back === null && <KeepRoom words={words} scanned={scanned} id={kept} onKeep={setKept} />}
         <div className="suggested">
           <div className="dongs" role="group" aria-label={words.places}>

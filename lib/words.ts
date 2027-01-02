@@ -271,7 +271,7 @@ export const SCAN_WORDS = {
   slanted: "비스듬한 벽이 있는 방", bent: "한쪽이 꺾인 방", nook: "통로나 움푹한 곳이 있는 방", holes: (name: Opening["name"], n: number) => `${name}\u00a0${n}개`,
   unseen: "벽이 잘 안 보인 곳이 많아서 크게\u00a0틀릴\u00a0수\u00a0있어요.", askew: "사진끼리 잘 이어지지 않아서 크게\u00a0틀릴\u00a0수\u00a0있어요.", noDoor: "문을 위아래로 다 못 봐서 크게\u00a0틀릴\u00a0수\u00a0있어요.",
   picture: (walls: number, size: string, other: { name: string; size: string } | null) => planLine("이\u00a0방", walls, size, other && { ...other, name: `${other.name} 방` }),
-  pick: "동네를 누르면 그 동네 방과 견줘 줘요", failed: "신고된 계약을 받지 못했어요", waiting: "신고된 계약을 찾고 있어요",
+  pick: "동네를 누르면 그 동네 방과 견줘 줘요", failed: "신고된 계약을 받지 못했어요", reload: "다시 받기", waiting: "신고된 계약을 찾고 있어요", slow: "연결이 느려서 신고된 계약을 받는 데 조금 걸려요",
   places: "겹쳐 볼 방", ceiling: "천장 높이", high: (metres: string) => `${metres}m`,
   shapes: { 네모: "모양이 달라요? 네모난 방으로 보기", 꺾임: "모양이 달라요? 꺾인 방으로 보기" } satisfies Record<Choice, string>,
   /** high는 어림에 쓴 천장 높이(m) */

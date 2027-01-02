@@ -234,6 +234,7 @@ time { white-space: nowrap; }
 .stem { position: absolute; width: 3px; margin-left: -1.5px; background: var(--ink); pointer-events: none; }
 .badge { position: absolute; padding: 5px 10px; border-radius: 6px; background: var(--ink); color: var(--tape); font-size: 15px; font-weight: 700; line-height: 1.3; white-space: nowrap; pointer-events: none; }
 .line { font-size: 21px; font-weight: 700; line-height: 1.4; letter-spacing: -0.02em; }
+.line + .pick { margin: 12px 0 10px; }
 .doubt { margin: 4px 0 8px; font-size: 15px; line-height: 1.5; font-weight: 500; }
 .doubt a { display: inline-block; padding: 2px 0; }
 .suggested h3 { margin-top: 10px; font: 600 15px/1.4 var(--body); letter-spacing: 0; }
