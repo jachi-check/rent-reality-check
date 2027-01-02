@@ -6,7 +6,7 @@ import { PlanModel } from "./PlanModel.tsx";
 import { useKept } from "./useKept.ts";
 
 /** 찍어서 나온 방. 남길 때 이름과 날짜와 돈이 붙는다. */
-export type Scanned = Pick<KeptRoom, "corners" | "holes" | "high" | "area" | "doubt">;
+export type Scanned = Pick<KeptRoom, "corners" | "holes" | "high" | "area" | "doubt" | "facing" | "checked">;
 
 /** 찍은 방을 이 기기에 남기는 줄. 남긴 뒤에는 그 자리에서 보증금과 월세를 적거나 지운다. */
 export function KeepRoom({ words: { kept: words, keep }, scanned, id, onKeep }: { words: ScanWords; scanned: Scanned; /** 남긴 방의 id */ id: string | null; onKeep: (id: string) => void }) {
@@ -16,7 +16,7 @@ export function KeepRoom({ words: { kept: words, keep }, scanned, id, onKeep }: 
   /** 만 원에 칸의 숫자가 몇인지 */
   const scale = 10_000 / words.won;
   const edit = (more: Partial<KeptRoom>) => change((now) => now.map((r) => (r.id === id ? { ...r, ...more } : r)));
-  // 천장 높이나 모양을 고치면 남긴 방도 따라 고친다
+  // 천장 높이나 모양을 고치거나 확인한 것을 누르면 남긴 방도 따라 고친다
   useEffect(() => { if (saved) edit(scanned); }, [scanned]);
 
   function put(as?: "home") {
@@ -105,7 +105,7 @@ export function KeptRooms({ words }: { words: ScanWords }) {
               <li key={id}>
                 <button type="button" aria-pressed={on.includes(id)} onClick={() => { const next = on.includes(id) ? on.filter((v) => v !== id) : [...on.slice(0, 1), id]; if (next.length) setPressed(next); }}>
                   <svg viewBox={[(left + right - most) / 2, (-low - top - most) / 2, most, most].join(" ")} aria-hidden="true"><path d={`M${corners.map(([x, y]) => `${x} ${-y}`).join("L")}Z`} /></svg>
-                  <span><b>{words.keptName(as)}</b>{words.pause(words.keptName(as))}{words.size(area)}<small>{words.keep([words.kept.day(day), words.kept.paid(room), ...(doubt ? [words.kept.doubt] : [])].filter(Boolean).join(", "))}</small></span>
+                  <span><b>{words.keptName(as)}</b>{words.pause(words.keptName(as))}{words.size(area)}<small>{words.keep([words.kept.day(day), words.kept.paid(room), ...words.kept.looked(room), ...(doubt ? [words.kept.doubt] : [])].filter(Boolean).join(", "))}</small></span>
                 </button>
                 <button type="button" className="text-button" aria-label={`${words.keptName(as)} ${words.kept.remove}`} onClick={() => { setRemoved(room); change((now) => dropRoom(now, id)); }}>{words.kept.remove}</button>
               </li>

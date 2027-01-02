@@ -2,9 +2,9 @@ const RAD = Math.PI / 180;
 /** 서울시청 언저리의 북위와 동경(도), 세계 표준시보다 빠른 시간. */
 const LATITUDE = 37.55, LONGITUDE = 126.98, ZONE = 9;
 /** 이보다 낮은 해(도)는 앞 건물이나 산에 가린다고 본다. */
-const LOW = 5;
+export const LOW = 5;
 /** 창 정면에서 옆으로 이보다 비껴 난 해(도)는 벽 두께와 창틀에 걸려 방 안까지 거의 못 든다고 본다. */
-const ASIDE = 75;
+export const ASIDE = 75;
 /** 시각을 훑는 간격(분) */
 const STEP = 10;
 
@@ -41,6 +41,6 @@ export function sunlightIn(facing: number, month: number): Sunlight[] {
 }
 
 /** 0도부터 45도마다 */
-const SIDES = ["북쪽", "북동쪽", "동쪽", "남동쪽", "남쪽", "남서쪽", "서쪽", "북서쪽"] as const;
+export const SIDES = ["북쪽", "북동쪽", "동쪽", "남동쪽", "남쪽", "남서쪽", "서쪽", "북서쪽"] as const;
 /** 진짜 북쪽에서 시계 방향으로 잰 도(0~360)의 이름 */
 export const sideOf = (facing: number) => SIDES[Math.round(facing / 45) % 8]!;

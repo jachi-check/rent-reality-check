@@ -1,4 +1,5 @@
-import { sideOf, sunlightIn } from "./sun.ts";
+import type { Topic } from "./asked.ts";
+import { sideOf, SIDES, sunlightIn } from "./sun.ts";
 import type { PlaceNews, RoomCheck } from "./room.ts";
 import type { KeptRoom } from "./scan/kept.ts";
 import type { Choice, Opening } from "./scan/outline.ts";
@@ -230,8 +231,8 @@ export const SCAN_WORDS = {
   /** 월세 화면의 주소. link는 거기에 동네와 돈을 실은 것이고, linkName은 그 주소에 적히는 동네 이름이다. */
   start: "/", home: "/rent", linkName: (name: string) => name, link: (shared: Shared) => `/rent${shareHash(shared)}`,
 
-  title: ["한 바퀴 돌면", "내 방 평면도"],
-  lead: "방 가운데 서서 휴대폰을 세워 들고 천천히 도세요. AI가 벽과 천장, 창과 문을 찾아 평면도를 그려요.",
+  title: ["한 바퀴 돌면서", "비춰 주세요"],
+  lead: "방 가운데 서서 휴대폰을 세워 들고 천천히 도세요. AI가 창과 문, 벽과 천장을 찾아 확인할 것을 붙이고 평면도를 그려요.",
   sample: "한쪽이 꺾인 방 가운데에서 오른쪽으로 한 바퀴 도는 그림",
   open: "방 찍기", opening: "카메라를 켜고 있어요", again: "다시 찍기", quit: "재지 않고 돌아가기", typeIn: "방 넓이를 알면 직접 넣기",
   privacy: "카메라 화면은 휴대폰 안에서만 읽고 밖으로 보내지 않아요. 처음 한 번 AI 모델 35MB를 받으니 와이파이에서 해 주세요.",
@@ -261,6 +262,17 @@ export const SCAN_WORDS = {
     start: "제자리에서 천천히 도세요", keep: "그대로 천천히 도세요", slower: "조금만 천천히 도세요",
     lift: "조금 위로 들어 주세요", good: "좋아요, 그대로 도세요", lower: "조금 아래로 숙여 주세요", upright: "조금 세워 주세요",
     right: "오른쪽을 더 비춰 주세요", left: "왼쪽을 더 비춰 주세요", door: "문을 천장부터 바닥까지 비춰 주세요", over: "다 봤어요, 멈춰도 돼요",
+  },
+
+  /** 결과 아래에서 고르는 두 가지 */
+  tabs: { label: "찍은 방으로 할 일", check: "확인할 것", compare: "동네 방과 견주기" },
+  /** 찍은 방에서 확인할 것(CheckList.tsx) */
+  checks: {
+    sides: SIDES as readonly string[], facing: "창이 보는 쪽", unknown: "골라 주세요", pick: "고르면 해 드는 시각을 알려 줘요",
+    sun: (facing: number, month: number) => `${month}월엔 ${sunHours(facing, month)}`,
+    felt: "휴대폰 나침반으로 찾았어요. 다르면 바꿔 주세요.", blind: "앞 건물과 날씨는 몰라서 빼고 계산했어요.",
+    done: (n: number, all: number) => `확인할 것 ${all}개 중 ${n}개 봤어요`, order: "창부터 방을 한 바퀴 도는 차례예요",
+    basis: (answers: number) => `횟수는 방 구할 때 묻는 질문에 AI가 한 답 ${answers}개에서 셌어요. 보는 방법은 이 사이트가 적었어요.`,
   },
 
   /** mine은 방금 찍은 방의 이름이다. 보러 간 방일 수도 있어서 내 방이라고 하지 않는다. */
@@ -294,6 +306,8 @@ export const SCAN_WORDS = {
     unsaved: "이 브라우저가 저장을 막고 있어서 이 화면을 떠나면 사라져요.",
     title: "남겨 둔 방", list: "겹쳐 볼 방 두 개", more: "하나 더 누르면 겹쳐 봐요", alone: "하나 더 찍어 남기면 겹쳐 봐요",
     paid: ({ deposit, rent }: Pick<KeptRoom, "deposit" | "rent">) => [deposit === null ? "" : `보증금 ${won(deposit)}`, rent === null ? "" : `월세 ${won(rent)}`].filter(Boolean).join(", "),
+    /** 창이 보는 쪽과 확인한 것의 수 */
+    looked: ({ facing, checked }: Pick<KeptRoom, "facing" | "checked">) => [...(facing === null ? [] : [`${sideOf(facing)} 창`]), ...(checked.length ? [`${checked.length}개 확인함`] : [])],
     day: (iso: string) => `${dayName(iso)}에 찍음`, doubt: "크게\u00a0틀릴\u00a0수\u00a0있어요",
     /** 월세 화면에서 남겨 둔 방으로 가는 링크 */
     link: (n: number) => (n > 1 ? `찍어 둔 방 ${n}개 겹쳐 보기` : "찍어 둔 방 보기"),
@@ -324,13 +338,19 @@ export const LOOK_WORDS = {
   basis: (answers: number) => `방 구할 때 묻는 질문에 AI가 한 답 ${answers}개에서 확인하라고 한 것을 셌어요.`,
   sun: (facing: number, month: number) => `${sideOf(facing)} 창이라 ${month}월엔 ${sunHours(facing, month)}`,
   facing: (answers: number, facing: number) => `AI 답 ${answers}개 중 창이 어느 쪽인지 보라고 한 답은 ${facing}개예요. 방을 비추면 나침반으로 찾아요.`,
-  tips: {
-    mold: "천장 구석의 벽지가 들뜨거나 얼룩졌는지 보세요",
-    size: "한 바퀴 비추면 나와요. 이 방은 약 3.9평이에요",
-    lock: "문을 직접 잠가 보고 공동현관도 확인하세요",
-    night: "집에서 역까지 밤에 한 번 걸어 보세요",
-    noise: "옆집 쪽 벽에 붙어서 1분만 조용히 들어 보세요",
-  },
+  size: "한 바퀴 비추면 나와요. 이 방은 약 3.9평이에요",
+};
+/** 방에서 볼 수 있는 것을 어떻게 볼지. AI가 한 말이 아니라 이 사이트가 적은 것이다. */
+export const CHECK_TIPS: Partial<Record<Topic, string>> = {
+  sun: "커튼을 걷고 불을 끈 채로 얼마나 밝은지 보세요",
+  air: "창을 열어 보고 화장실에도 창이나 환풍기가 있는지 보세요",
+  mold: "천장 구석의 벽지가 들뜨거나 얼룩졌는지 보세요",
+  noise: "옆집 쪽 벽에 붙어서 1분만 조용히 들어 보세요",
+  lock: "문을 직접 잠가 보고 공동현관도 확인하세요",
+  night: "집에서 역까지 밤에 한 번 걸어 보세요",
+  water: "세면대와 샤워기를 같이 틀고 물이 잘 빠지나 보세요",
+  option: "에어컨과 세탁기를 켜 보고 누구 것인지 물어보세요",
+  heat: "보일러를 켜고 더운물이 나올 때까지 기다려 보세요",
 };
 
 /** 주소에 적힌 동네 이름. 깨진 주소면 null */

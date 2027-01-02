@@ -10,7 +10,7 @@ import { SAMPLE } from "../lib/room.ts";
 import { Q_JACHI } from "../lib/site-info.ts";
 import { flagDongs, rentAt, shownDongs, START_MONEY } from "../lib/size.ts";
 import { contractsFor } from "../lib/verdict.ts";
-import { dayName, HOUSE_NAMES, keep, LOOK_WORDS, period, pyeong } from "../lib/words.ts";
+import { CHECK_TIPS, dayName, HOUSE_NAMES, keep, LOOK_WORDS, period, pyeong } from "../lib/words.ts";
 
 export const revalidate = 3600;
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -23,7 +23,7 @@ export default async function Home() {
   const tags = (Object.keys(SPOTS) as (keyof typeof SPOTS)[]).map((id): LookTag => {
     const { name, answers, quote } = total.said.find((s) => s.topic === id)!;
     return {
-      id, name, at: SPOTS[id], count: LOOK_WORDS.count(answers), tip: keep(id === "sun" ? LOOK_WORDS.sun(WINDOW_FACING, month) : LOOK_WORDS.tips[id]),
+      id, name, at: SPOTS[id], count: LOOK_WORDS.count(answers), tip: keep(id === "sun" ? LOOK_WORDS.sun(WINDOW_FACING, month) : id === "size" ? LOOK_WORDS.size : CHECK_TIPS[id]!),
       quote: id === "sun" ? <p>{keep(LOOK_WORDS.facing(total.answers, total.facing))}</p> : quote && <blockquote>{keep(`“${quote.text}” ${modelName(quote.modelId)}, ${dayName(quote.week)} 주`)}</blockquote>,
     };
   });
