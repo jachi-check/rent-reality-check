@@ -272,7 +272,7 @@ export function ScanRoom({ words: mine = WORDS, checks, answers, money, dongs, f
   if (step.at === "live") return <Live words={words} checks={checks} source={step.source} note={isSample ? words.drawn : null} reader={reader.current!} part={part} onDone={(frames) => find(frames, CEILING, {}, step.source.north())} onTrouble={fail} onQuit={() => setStep({ at: "start" })} />;
 
   if (step.at === "done") return (
-    <Measured words={words} checks={checks} answers={answers} isComparing={came !== null} result={step.result} home={{ ...from, here: picked ?? from.here }} back={isSample ? quit : null} dongs={rows?.filter((d) => d.room) ?? []} picked={at?.room ? at : null} title={title} source={asked}
+    <Measured words={words} checks={checks} answers={answers} isComparing={came !== null} result={step.result} home={{ ...from, here: picked ?? from.here }} back={isSample ? (came ? quit : words.rents) : null} dongs={rows?.filter((d) => d.room) ?? []} picked={at?.room ? at : null} title={title} source={asked}
       ask={rows ? (at ? words.wider(at, null) : words.pick) : file.state === "error" ? words.failed : file.state === "slow" ? words.slow : words.waiting} onReload={!rows && file.state === "error" ? load : null} onPick={setPicked} onAgain={() => open(isSample)}
       onHigh={(high) => find(step.result.frames, high, { near: step.result.base }, step.result.north)} onShape={(as) => find(step.result.frames, step.result.high, { as }, step.result.north)} />
   );

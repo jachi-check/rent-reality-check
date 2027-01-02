@@ -229,7 +229,7 @@ export const SCAN_WORDS = {
   /** 고른 동네와 찍은 방(㎡)을 견준 한 줄 */
   wider: (at: SizeRow, area: number | null) => widerLine(at, area === null ? null : { label: "이\u00a0방", area, mine: true }),
   /** 월세 화면의 주소. link는 거기에 동네와 돈을 실은 것이고, linkName은 그 주소에 적히는 동네 이름이다. */
-  start: "/", home: "/rent", linkName: (name: string) => name, link: (shared: Shared) => `/rent${shareHash(shared)}`,
+  start: "/", home: "/rent", rents: "/rent", linkName: (name: string) => name, link: (shared: Shared) => `/rent${shareHash(shared)}`,
 
   title: ["한 바퀴 돌면서", "비춰 주세요"],
   lead: "방 가운데 서서 휴대폰을 세워 들고 천천히 도세요. AI가 창과 문, 벽과 천장을 찾아 확인할 것을 붙이고 평면도를 그려요.",
