@@ -66,7 +66,7 @@ test("덜 적힌 옛 방은 빈칸으로 채우고, 바뀐 동네 이름은 지�
 });
 
 test("첫 화면의 바탕 방은 적은 넓이, 지금 사는 방, 가장 나중에 본 방, 예시 방 차례로 고른다", () => {
-  const scan = (as: KeptRoom["as"], area: number): KeptRoom => ({ id: String(as), as, day: "2026-12-31", corners: [[0, area / 3], [3, area / 3], [3, 0], [0, 0]], holes: [], high: 2.4, area, doubt: true, deposit: null, rent: null });
+  const scan = (as: KeptRoom["as"], area: number): KeptRoom => ({ id: String(as), as, day: "2026-12-31", corners: [[0, area / 3], [3, area / 3], [3, 0], [0, 0]], holes: [], high: 2.4, area, doubt: true, facing: null, checked: [], deposit: null, rent: null });
   const [home, one, two] = [scan("home", 12), scan(1, 15), scan(2, 18)];
   assert.equal(baseRoom(null, [home, one, two]), home);
   assert.equal(baseRoom(null, [one, two]), two);

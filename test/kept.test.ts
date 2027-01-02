@@ -4,7 +4,7 @@ import { dropRoom, type KeptRoom, keepRoom, layOver, readKept, seenRooms, writeK
 import { josa, laidLines, ROOM_WORDS, SCAN_WORDS } from "../lib/words.ts";
 
 const BENT: [number, number][] = [[-1.4, 2.4], [1.2, 2.4], [1.2, 0.4], [2.6, 0.4], [2.6, -1.5], [-1.4, -1.5]];
-const room = (id: string, more: Partial<KeptRoom> = {}) => ({ id, day: "2026-12-31", corners: BENT, holes: [{ name: "창" as const, wall: 0, from: 0.5, to: 2.1 }], high: 2.3, area: 12.8, doubt: false, deposit: 1000, rent: 50, ...more });
+const room = (id: string, more: Partial<KeptRoom> = {}) => ({ id, day: "2026-12-31", corners: BENT, holes: [{ name: "창" as const, wall: 0, from: 0.5, to: 2.1 }], high: 2.3, area: 12.8, doubt: false, facing: 225, checked: ["sun"], deposit: 1000, rent: 50, ...more });
 const names = (rooms: KeptRoom[]) => rooms.map(({ as, id }) => `${as} ${id}`);
 
 test("남긴 방을 적은 그대로 읽는다", () => {
@@ -22,6 +22,9 @@ test("아직 없거나 글이 깨졌으면 남긴 방이 없는 것이고, 한 �
   assert.deepEqual(readKept(JSON.stringify([...broken, good])), [good]);
   // 돈만 이상하면 돈만 비우고, 틀릴 수 있다는 표시가 깨졌으면 틀릴 수 있다고 본다
   assert.deepEqual(readKept(JSON.stringify([{ ...good, deposit: -1, rent: "50", doubt: undefined }])), [{ ...good, deposit: null, rent: null, doubt: true }]);
+  // 창 방향과 확인한 것을 적기 전에 남긴 방도 그대로 읽는다
+  const { facing: _, checked: __, ...old } = good;
+  assert.deepEqual(readKept(JSON.stringify([old, { ...good, facing: 360, checked: [3, "mold"] }])), [{ ...good, facing: null, checked: [] }, { ...good, facing: null, checked: ["mold"] }]);
 });
 
 test("지금 사는 방은 하나뿐이라 바꿔 넣고, 본 방은 차례대로 번호를 붙인다", () => {

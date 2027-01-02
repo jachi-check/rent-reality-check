@@ -48,7 +48,7 @@ const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
 
 const LAST = "jachi-last";
 
-/** 첫 화면. 고른 동네와 돈 하나를 월세 깃발, 겹친 방, 문장 칸, 월세 줄자가 같이 쓴다. 넣은 숫자는 서버로 보내지 않는다. */
+/** 월세 화면. 고른 동네와 돈 하나를 월세 깃발, 겹친 방, 문장 칸, 월세 줄자가 같이 쓴다. 넣은 숫자는 서버로 보내지 않는다. */
 export function RoomCheck({ places, shown, picks, weeks, answers, basis, contracted, areaMax, next, asked, start, children }: {
   places: RoomPlace[];
   /** 겹쳐 볼 수 있는 동네. 계약 파일을 받기 전에도 월세를 밀 수 있게 미리 재 둔 것이다. */
@@ -84,7 +84,7 @@ export function RoomCheck({ places, shown, picks, weeks, answers, basis, contrac
   const [area, setArea] = useState("");
   /** /scan에서 잰 방. 칸의 숫자가 이 넓이면 본 방이 아니라 내 방이다. */
   const [measured, setMeasured] = useState<Mine | null>(null);
-  /** 첫 화면에서 넓이를 바꾼 방. 바탕 방이 바뀌면 그 방의 넓이로 돌아간다. */
+  /** 월세 화면에서 넓이를 바꾼 방. 바탕 방이 바뀌면 그 방의 넓이로 돌아간다. */
   const [grown, setGrown] = useState<{ of: BaseRoom; area: number } | null>(null);
   const { file, load } = useBook();
   const { notebook, change, kept } = useNotebook(placeNames);
@@ -146,7 +146,7 @@ export function RoomCheck({ places, shown, picks, weeks, answers, basis, contrac
   const heard = Number(area) > 0 ? Number(area) : null;
   const scanned = heard !== null && heard === measured?.area ? measured : null;
   const mineName = scanned ? "내\u00a0방" : "본\u00a0방";
-  /** 첫 화면에서 동네 방을 겹칠 방과 그 이름 */
+  /** 월세 화면에서 동네 방을 겹칠 방과 그 이름 */
   const base = useMemo(() => baseRoom(heard, scans), [heard, scans]), baseName = heard !== null ? mineName : base.as === "home" || typeof base.as === "number" ? SCAN_WORDS.keptName(base.as) : SCAN_WORDS.example.mine;
   const byScan = scanned !== null || (heard === null && base.as !== "sample"), size = grown?.of === base ? grown.area : base.area;
   const doubt = (heard === null ? base : scanned)?.doubt ? `${baseName}\u00a0넓이는 크게\u00a0틀릴\u00a0수\u00a0있어요.` : "";

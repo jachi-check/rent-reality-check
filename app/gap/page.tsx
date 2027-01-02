@@ -37,13 +37,13 @@ export default async function Gap() {
       <div className="in">
         {source}
         <p className="read">{keep(`계약은 ${period(site.book.from, site.book.to)} 맺고 신고한 새 월세 계약이에요. ${ageNote(site.book.to, site.week)}`)}</p>
-        <p style={{ marginTop: 8 }}><a href="/">내가 본 방도 대 보기</a></p>
+        <p style={{ marginTop: 8 }}><a href="/rent">내가 본 방도 대 보기</a></p>
       </div>
 
       <section className="in section">
         <h2>{keep(noArea)}</h2>
         <p className="read">{keep(`${areaCount} 같은 돈으로 몇 ㎡를 빌릴 수 있는지는 신고된 계약으로 재 볼 수 있어요.`)}</p>
-        <p><a href="/">내 돈으로 방 크기 재 보기</a></p>
+        <p><a href="/rent">내 돈으로 방 크기 재 보기</a></p>
         {source}
       </section>
 

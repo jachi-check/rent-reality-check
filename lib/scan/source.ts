@@ -1,4 +1,5 @@
 import type { ScanWords } from "../words.ts";
+import { openCompass } from "./compass.ts";
 import { type Axes, rotation } from "./pose.ts";
 
 export type Trouble = keyof ScanWords["troubles"];
@@ -12,8 +13,13 @@ export type Source = {
   start: (view: HTMLVideoElement, onPose: (axes: Axes) => void, onTrouble: (trouble: Trouble) => void) => () => void;
   /** 화면을 그릴 때마다 부른다. */
   keepPace: (view: HTMLVideoElement, pace: Pace) => void;
+  /** 찍기가 끝났을 때 부른다. 자세의 땅에서 y 쪽이 진짜 북쪽에서 시계 방향으로 몇 도 돌아가 있는지이고, 나침반이 없거나 흔들렸으면 null이다. */
+  north: () => number | null;
   close: () => void;
 };
+
+/** 아이폰의 나침반 값(도). 다른 기기에는 없다. */
+type Heading = { webkitCompassHeading?: number | null; webkitCompassAccuracy?: number | null };
 
 const askTilt = async () => {
   // 아이폰은 단추를 누른 바로 그때 물어야 센서를 쓰게 해 준다. 묻지 않는 기기는 그냥 된다
@@ -28,24 +34,34 @@ export async function openCamera(): Promise<Source | Trouble> {
   } catch (e) {
     return (e as Error).name === "NotAllowedError" ? "denied" : "noCamera";
   }
+  let compass = openCompass();
   return {
     late: 80,
     start(view, onPose, onTrouble) {
-      let felt = false;
-      const feel = ({ alpha, beta, gamma }: DeviceOrientationEvent) => {
+      // 센서를 다시 켜면 자세의 땅도 새로 정해진다
+      compass = openCompass();
+      let felt: Axes | null = null;
+      const feel = ({ alpha, beta, gamma, webkitCompassHeading: heading, webkitCompassAccuracy: accuracy }: DeviceOrientationEvent & Heading) => {
         if (beta === null || gamma === null) return;
-        felt = true;
-        onPose(rotation(alpha ?? 0, beta, gamma));
+        felt = rotation(alpha ?? 0, beta, gamma);
+        onPose(felt);
+        if (typeof heading === "number" && typeof accuracy === "number") compass.addHeading(felt, heading, accuracy);
+      };
+      // 안드로이드는 나침반까지 쓴 자세를 따로 알려 준다
+      const point = ({ absolute, alpha, beta, gamma }: DeviceOrientationEvent) => {
+        if (felt && absolute && alpha !== null && beta !== null && gamma !== null) compass.addPose(felt, rotation(alpha, beta, gamma));
       };
       view.srcObject = stream;
       void view.play().catch(() => {});
       addEventListener("deviceorientation", feel);
+      addEventListener("deviceorientationabsolute", point);
       // 전화가 오거나 다른 앱이 카메라를 가져가면 화면이 멈춘 채 센서만 돈다
       stream.getVideoTracks()[0]!.onended = () => onTrouble("noCamera");
       const quiet = setTimeout(() => { if (!felt) onTrouble("noTilt"); }, 1500);
-      return () => { clearTimeout(quiet); removeEventListener("deviceorientation", feel); };
+      return () => { clearTimeout(quiet); removeEventListener("deviceorientation", feel); removeEventListener("deviceorientationabsolute", point); };
     },
     keepPace: () => {},
+    north: () => compass.north(),
     close: () => stream.getTracks().forEach((track) => track.stop()),
   };
 }
@@ -57,6 +73,8 @@ export type Path = {
   hold: [from: number, to: number];
   /** 그린 방의 넓이(㎡) */
   area: number;
+  /** 방의 y 쪽(창이 난 쪽)이 진짜 북쪽에서 시계 방향으로 돌아가 있는 각도(도) */
+  north: number;
   turns: [alpha: number, beta: number, gamma: number][];
 };
 /** 예시 방을 비추는 사람이 지금 할 일. AI가 밀리면 기다리고, 한 바퀴를 다 봤으면 문 앞에서 멈춘다. 컴퓨터가 잠깐 멈춘 사이에 문을 지나쳤으면 돌아간다. 다 못 봤으면 영상이 되풀이돼서 못 본 쪽이 다시 나온다. */
@@ -69,7 +87,7 @@ export function moveOf({ isLoading, unread, round, over }: Pace, time: number, [
 export async function openSample(): Promise<Source | Trouble> {
   const path = await fetch("/sample-room.json").then((res) => (res.ok ? (res.json() as Promise<Path>) : null)).catch(() => null);
   if (!path) return "sample";
-  const { fps, hold, turns } = path;
+  const { fps, hold, north, turns } = path;
   return {
     late: 0,
     start(view, onPose, onTrouble) {
@@ -95,6 +113,7 @@ export async function openSample(): Promise<Source | Trouble> {
       if (move === "turn" && view.paused) void view.play().catch(() => {});
       if (move !== "turn" && !view.paused) view.pause();
     },
+    north: () => north,
     close: () => {},
   };
 }

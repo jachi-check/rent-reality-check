@@ -13,6 +13,10 @@ export type KeptRoom = {
   corners: Point[]; holes: Hole[]; high: number; area: number;
   /** 크게 틀릴 수 있다고 알린 방인지 */
   doubt: boolean;
+  /** 창이 보는 쪽(진짜 북쪽에서 시계 방향으로 잰 도). 모르면 null */
+  facing: number | null;
+  /** 그 방에서 확인한 것(asked.ts의 Topic) */
+  checked: string[];
   /** 만 원. 안 적었으면 null */
   deposit: number | null; rent: number | null;
 };
@@ -20,13 +24,13 @@ export type KeptRoom = {
 const isNumber = (v: unknown): v is number => Number.isFinite(v);
 const isPoint = (v: unknown): v is Point => Array.isArray(v) && v.length === 2 && v.every(isNumber);
 function readRoom(raw: unknown): KeptRoom | null {
-  const { id, as, day, corners, holes, high, area, doubt, deposit, rent } = (raw ?? {}) as Partial<Record<keyof KeptRoom, unknown>>;
+  const { id, as, day, corners, holes, high, area, doubt, facing, checked, deposit, rent } = (raw ?? {}) as Partial<Record<keyof KeptRoom, unknown>>;
   if (typeof id !== "string" || !(as === "home" || (Number.isInteger(as) && Number(as) > 0)) || !isDay(day)) return null;
   // 그려 낼 수 있는 방 가운데 가장 많이 꺾인 방의 모서리가 14개다
   if (!Array.isArray(corners) || corners.length < 4 || corners.length > 14 || !corners.every(isPoint)) return null;
   const isHole = (v: Partial<Record<keyof Hole, unknown>> | null): v is Hole => (v?.name === "창" || v?.name === "문") && Number.isInteger(v.wall) && corners[v.wall as number] !== undefined && isNumber(v.from) && isNumber(v.to);
   if (!Array.isArray(holes) || !holes.every(isHole) || !isNumber(high) || high <= 0 || !isNumber(area) || area < MINE_FROM || area > MINE_TO) return null;
-  return { id, as: as as KeptRoom["as"], day, corners, holes, high, area, doubt: doubt !== false, deposit: isAmount(deposit) ? deposit : null, rent: isAmount(rent) ? rent : null };
+  return { id, as: as as KeptRoom["as"], day, corners, holes, high, area, doubt: doubt !== false, facing: isNumber(facing) && facing >= 0 && facing < 360 ? facing : null, checked: Array.isArray(checked) ? checked.filter((t) => typeof t === "string") : [], deposit: isAmount(deposit) ? deposit : null, rent: isAmount(rent) ? rent : null };
 }
 /** 저장된 글을 읽는다. 깨진 방만 버린다. */
 export function readKept(text: string | null): KeptRoom[] {

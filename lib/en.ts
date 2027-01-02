@@ -1,12 +1,14 @@
+import type { Topic } from "./asked.ts";
 import { areaLines } from "./gap.ts";
 import { NEXT_WORDS, type NextWords } from "./questions.ts";
 import type { RoomCheck } from "./room.ts";
 import { englishPlace } from "./romanize.ts";
+import { sunlightIn } from "./sun.ts";
 import { ENOUGH, type Money, opening, type Opening, type Rank, NEAR_AREA, type RentRow, shareHash, type Shared, type SizeRow } from "./size.ts";
 import type { House, Verdict } from "./types.ts";
 import { MIN_CONTRACTS } from "./verdict.ts";
 import type { Checked, PlacePage, Site } from "./view.ts";
-import type { Laid, Other, RoomWords, ScanWords } from "./words.ts";
+import type { Laid, LOOK_WORDS, Other, RoomWords, ScanWords } from "./words.ts";
 
 /** 영어 화면과 에이전트 답에 쓰는 말. 안에서 쓰는 단위는 만 원이고, 밖으로는 원으로 적는다. */
 export const wonOf = (man: number) => Math.round(man * 10) * 1000;
@@ -156,24 +158,71 @@ export const linkName = (name: string) => name.replace(",", "");
 /** 동네와 돈을 담은 영어 화면 주소. 읽는 쪽은 RoomCheckEn.tsx와 ScanRoom.tsx다. */
 export const linkEn = (shared: Shared, to = "/en") => `${to}${shareHash({ ...shared, here: linkName(shared.here), there: linkName(shared.there) })}`;
 
+/** 방에서 확인할 것의 이름. 카메라 화면의 이름표에도 들어가게 짧게 적는다. 한국어는 asked.ts의 TOPICS다. */
+export const TOPICS_EN: Record<Topic, string> = {
+  sun: "Daylight", air: "Ventilation", lock: "Locks and entry", night: "Streets at night", noise: "Noise", mold: "Mold and leaks", size: "Room size",
+  water: "Water and drains", option: "Appliances", heat: "Heating",
+  fee: "Maintenance fee", deed: "Property register", insurance: "Deposit return insurance", illegal: "Illegal building work", movein: "Move-in registration",
+};
+/** 어떻게 볼지. 한국어와 같이 AI가 한 말이 아니라 이 사이트가 적은 것이다(words.ts의 CHECK_TIPS). */
+export const CHECK_TIPS_EN: Partial<Record<Topic, string>> = {
+  sun: "Open the curtains, turn off the lights and see how bright it is",
+  air: "Open the window, and see if the bathroom has a window or a fan",
+  mold: "Look for stains or loose wallpaper in the ceiling corners",
+  noise: "Stand by the neighbor’s wall and listen quietly for a minute",
+  lock: "Lock the door yourself, and check the building entrance too",
+  night: "Walk from the station to the building once at night",
+  water: "Run the sink and shower together and see if the water drains well",
+  option: "Turn on the air conditioner and washer, and ask who owns them",
+  heat: "Turn on the boiler and wait for the water to run hot",
+};
+
+const SIDES_EN = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
+const sideEn = (facing: number) => SIDES_EN[Math.round(facing / 45) % 8]!;
+const monthEn = (month: number) => new Date(Date.UTC(2027, month - 1)).toLocaleDateString("en-US", { timeZone: "UTC", month: "long" });
+const clock = (hour: number) => (hour === 12 ? "noon" : `${hour % 12}\u00a0${hour < 12 ? "a.m." : "p.m."}`);
+const hoursEn = (from: number, to: number) => `${from < 12 === to < 12 || from === 12 ? clock(from).replace(/\u00a0.*/, "") : clock(from)}\u00a0to\u00a0${clock(to)}`;
+/** 그 쪽을 보는 창에 그 달에 해가 바로 드는 시각들. 시간 단위로 줄이는 법은 words.ts의 sunHours와 같다. */
+const sunEn = (facing: number, month: number) => sunlightIn(facing, month).map(({ from, to }) => [Math.ceil(from / 60), Math.floor(to / 60)] as const).filter(([from, to]) => to > from).map(([from, to]) => hoursEn(from, to)).join(" and ");
+
+/** 첫 화면에서 방을 둘러볼 때. 한국어는 words.ts의 LOOK_WORDS다. */
+export const LOOK_WORDS_EN: typeof LOOK_WORDS = {
+  title: ["Scan a room and", "see what to check"], open: "Scan my room",
+  look: { view: "A computer-drawn sample room", drag: "Drag to look around", turn: "Turn your phone to look around", spots: "Things to check in a room" },
+  count: (answers) => `${answers} AI answers`,
+  basis: (answers) => `We counted what ${answers} AI answers about finding a room said to check. The quotes are the AIs’ own words. The advice in English is ours.`,
+  sun: (facing, month) => { const hours = sunEn(facing, month); return `A ${sideEn(facing)} window gets ${hours ? `${monthEn(month)} sun from ${hours}` : `no direct sun in ${monthEn(month)}`}`; },
+  facing: (answers, facing) => `${facing} of ${answers} AI answers said to check its direction. A scan finds it by compass.`,
+  size: `One turn measures it. This room is about ${sizeEn(12.8)}`,
+};
+
 const HOLES = { 창: "window", 문: "door" };
+/** 중개사에게 보낼 글의 영어. 묻는 것과 차례는 한국어(questions.ts의 brokerMessage)와 같다. */
+export const askEn = (seen: Parameters<NextWords["message"]>[0]) => `Hello. I have a few questions ${seen ? "after seeing" : "before I come to see"} ${seen?.rent && seen.deposit !== null ? `the room with a ${money(seen.deposit)} deposit and ${money(seen.rent)} a month` : "the room"}.
+
+1. How much is the maintenance fee, and what does it cover?
+2. Could I see the property register and the building register in advance?
+3. Can this home get deposit return insurance, and can I register my move-in there?
+4. If I raise the deposit by ${money(500)}, how much lower could the rent be?
+
+Thank you.`;
 /** 찍은 결과 아래의 다음에 할 일. 받는 사람은 한국 중개사라 한국어 글을 그대로 보내고, 무슨 말인지 알게 같은 뜻의 영어를 아래에 붙인다. */
 export const NEXT_WORDS_EN: NextWords = {
   title: "What to do next",
   copy: "Copy a message for the agent", letter: "Message for the agent, in Korean and English", copied: "Copied. It’s in Korean with the English below, ready to paste into a text or chat.", blocked: "This browser can’t copy. Press and hold the text below to copy it.",
-  message: (seen) => `${NEXT_WORDS.message(seen)}\n\n(English)\nHello. I have a few questions ${seen ? "after seeing" : "before I come to see"} ${seen?.rent && seen.deposit !== null ? `the room with a ${money(seen.deposit)} deposit and ${money(seen.rent)} a month` : "the room"}.\n\n1. How much is the maintenance fee, and what does it cover?\n2. If I raise the deposit by ${money(500)}, how much lower could the rent be?\n\nThank you.`,
+  message: (seen) => `${NEXT_WORDS.message(seen)}\n\n(English)\n${askEn(seen)}`,
   visit: "Next room visit", add: "Add to calendar", event: "See a room",
-  note: (home) => ["- Ask how much the maintenance fee is and what it covers. Reported rents leave it out.", "- Ask how much the rent drops if you raise the deposit.", "- Turn around once with your phone to measure the room.", "", `${home}en/scan`].join("\n"),
+  note: (home) => ["- Ask how much the maintenance fee is and what it covers. Reported rents leave it out.", "- Ask to see the property register and the building register. They show debts on the home and any illegal building work.", "- Ask if the home can get deposit return insurance and if you can register your move-in.", "- Ask how much the rent drops if you raise the deposit.", "- Turn around once with your phone to measure the room.", "", `${home}en/scan`].join("\n"),
 };
 
 /** 방 찍기(ScanRoom.tsx)에 나오는 말. 한국어는 words.ts의 SCAN_WORDS다. */
 export const SCAN_WORDS_EN: ScanWords = {
   keep: (line) => keepEn(line), name: shortEn, size: ROOM_WORDS_EN.size, metres: metresEn, basis: basisLineEn,
   wider: (at, area) => widerLineEn(at, area === null ? null : { label: "This room", area, mine: true }),
-  home: "/en", linkName, link: (shared) => linkEn(shared),
+  start: "/en", home: "/en", rents: "/en#rents", linkName, link: (shared) => linkEn(shared),
 
-  title: ["Turn around once.", "Get a floor plan."],
-  lead: "Stand in the middle of the room, hold your phone upright and turn slowly. AI finds the walls, ceiling, windows and doors, and draws the plan.",
+  title: ["Turn around once", "with your phone"],
+  lead: "Stand in the middle of the room, hold your phone upright and turn slowly. AI finds the windows, doors, walls and ceiling, and tags what to check. It draws a floor plan too.",
   sample: "An arrow turning right, all the way around, in the middle of an L-shaped room",
   open: "Scan my room", opening: "Turning on the camera", again: "Scan again", quit: "Go back without measuring", typeIn: "Type the size if you know it",
   privacy: "Camera images stay on your phone. The first time, a 35 MB AI model is downloaded, so use Wi-Fi.",
@@ -202,11 +251,21 @@ export const SCAN_WORDS_EN: ScanWords = {
     right: "Show more to the right", left: "Show more to the left", door: "Show a door from ceiling to floor", over: "All done, you can stop",
   },
 
+  tabs: { label: "What to do with this scan", check: "What to check", compare: "Compare rooms" },
+  checks: {
+    sides: SIDES_EN, facing: "The window faces", unknown: "pick one", pick: "Pick a side to see when the sun comes in",
+    // 카메라 화면의 이름표에도 쓰는 말이라 짧게 적는다
+    sun: (facing, month) => { const hours = sunEn(facing, month); return hours ? `${monthEn(month)} sun, ${hours}` : `No direct sun in ${monthEn(month)}`; },
+    felt: "Found with your phone’s compass. Change it if it’s wrong.", blind: "Buildings in front and the weather aren’t counted.",
+    done: (n, all) => `${n} of ${all} checked`, order: "In order around the room, starting at the window",
+    basis: (answers) => `The numbers come from ${answers} AI answers about finding a room. This site wrote how to check.`,
+  },
+
   about: (size) => `About ${size}`, mine: "This room", letters: { mine: 56, size: 95 }, exact: (area) => `${sqft(area)} sq ft`,
   slanted: "one slanted wall", bent: "L-\u2060shaped", nook: "a hallway or nook", holes: (name, n) => `${n}\u00a0${HOLES[name]}${n === 1 ? "" : "s"}`,
   unseen: "Many walls were hard to see, so this could be far off.", askew: "Neighboring photos didn’t line up, so this could be far off.", noDoor: "No door was seen from top to bottom, so this could be far off.",
   picture: (walls, size, other) => planLineEn("This room", walls, size, dongRoom(other)),
-  pick: "Tap a neighborhood to compare its rooms", failed: "The reported contracts did not load.", waiting: "Looking up the reported contracts.",
+  pick: "Tap a neighborhood to compare its rooms", failed: "The reported contracts did not load.", reload: "Try again", waiting: "Looking up the reported contracts.", slow: "The connection is slow, so the reported contracts are taking a while.",
   places: "Room to lay on top", ceiling: "Ceiling height", high: (metres) => `${metres} m`,
   shapes: { 네모: "Wrong shape? Make it a rectangle", 꺾임: "Wrong shape? Make it L-shaped" },
   rough: (high) => `This is an estimate, and scanning the same room again can change it by 35 to 70 sq ft. Closed-off spaces like the bathroom are left out. It assumes a ${high}\u00a0m ceiling, so move the slider if yours is different.`,
@@ -225,6 +284,7 @@ export const SCAN_WORDS_EN: ScanWords = {
     unsaved: "This browser blocks saving, so it’ll be gone when you leave this page.",
     title: "Saved rooms", list: "Two rooms to compare", more: "Tap one more to lay it on top.", alone: "Scan and save one more to lay it on top.",
     paid: ({ deposit, rent }) => [deposit === null ? "" : `${money(deposit)} deposit`, rent === null ? "" : `${money(rent)} a month`].filter(Boolean).join(", "),
+    looked: ({ facing, checked }) => [...(facing === null ? [] : [`${sideEn(facing)} window`]), ...(checked.length ? [`${checked.length} checked`] : [])],
     day: (iso) => `Scanned ${weekEn(iso).replace(" ", "\u00a0")}`, doubt: "could\u00a0be\u00a0far\u00a0off",
     link: (n) => (n > 1 ? `Compare ${n} saved rooms` : "See your saved room"),
   },
@@ -298,6 +358,6 @@ export function verdictLines(place: string, v: Verdict): [string, string] {
 }
 export const verdictSentence = (place: string, v: Verdict) => verdictLines(place, v).join(" ").trim();
 
-/** "Nowon-gu", "108 sq ft", "10 m²", "3.6 m", "13 years"가 가운데에서 줄을 바꾸지 않게 한다. */
+/** "Nowon-gu", "108 sq ft", "10 m²", "3.6 m", "13 years", "December 27, 2026"이 가운데에서 줄을 바꾸지 않게 한다. */
 export const keepEn = (line: string) => line.replace(/-(?=(?:gu|dong|ga)\b)/g, "-\u2060")
-  .replace(/(\d) (?=sq|m\b|years?\b)/g, "$1\u00a0").replace(/sq ft/g, "sq\u00a0ft").replace(/ × /g, "\u00a0×\u00a0").replace(/m² (?=\(\d)/g, "m²\u00a0");
+  .replace(/(\d) (?=sq|m\b|years?\b)/g, "$1\u00a0").replace(/sq ft/g, "sq\u00a0ft").replace(/ × /g, "\u00a0×\u00a0").replace(/m² (?=\(\d)/g, "m²\u00a0").replace(/([A-Z][a-z]{2,}) (\d{1,2})(, \d{4})?\b/g, (_, month, day, year = "") => `${month}\u00a0${day}${year.replace(" ", "\u00a0")}`);

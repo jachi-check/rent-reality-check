@@ -59,11 +59,11 @@ export function widest(rows: SizeRow[], except: string): SizeRow | undefined {
   return measured.find((r) => r.n >= ENOUGH) ?? measured[0];
 }
 
-/** 첫 화면에서 미는 월세(만 원). 보증금과 집 종류는 START_MONEY와 같다. */
+/** 월세 화면에서 미는 월세(만 원). 보증금과 집 종류는 START_MONEY와 같다. */
 export const RENTS = [30, 35, 40, 45, 50, 55, 60, 65, 70];
 /** 동네 하나를 RENTS마다 잰 것 */
 export type Sized = { name: string; by: Size[] };
-/** 첫 화면에 그리는 동 12곳. AI가 많이 말한 곳부터 보고, 같은 돈 계약이 넉넉한 월세가 네 칸은 되는 곳만 고른다. */
+/** 월세 화면에 그리는 동 12곳. AI가 많이 말한 곳부터 보고, 같은 돈 계약이 넉넉한 월세가 네 칸은 되는 곳만 고른다. */
 export function shownDongs({ places, book }: Pick<Site, "places" | "book">): Sized[] {
   const shown: Sized[] = [];
   for (const { name, place } of places) {
@@ -74,7 +74,7 @@ export function shownDongs({ places, book }: Pick<Site, "places" | "book">): Siz
   }
   return shown;
 }
-/** 첫 화면의 월세 줄자에 늘 다는 동네 다섯 곳. names의 차례대로 보고, 같은 크기의 계약이 50건은 되는 곳만 고른다. */
+/** 월세 화면의 월세 줄자에 늘 다는 동네 다섯 곳. names의 차례대로 보고, 같은 크기의 계약이 50건은 되는 곳만 고른다. */
 export const flagDongs = (rents: RentRow[], names: string[]) => names.filter((name) => rents.some((r) => r.name === name && r.n >= 50)).slice(0, 5);
 /** 겹쳐 볼 동네. AI가 가장 많이 말한 first와 견주고, first를 보고 있거나 거기 계약이 적으면 방이 가장 넓은 동네와 견준다. */
 export const rivalOf = (rows: SizeRow[], here: string, first: string): SizeRow | undefined =>

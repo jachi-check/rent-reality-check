@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { areaLineEn, basisLineEn, doubtEn, keepEn, laidLinesEn, linkEn, linkName, NEXT_WORDS_EN, rankLineEn, rentLineEn, ROOM_WORDS_EN, SCAN_WORDS_EN, widerLineEn } from "../lib/en.ts";
+import { TOPICS } from "../lib/asked.ts";
+import { areaLineEn, basisLineEn, CHECK_TIPS_EN, doubtEn, keepEn, laidLinesEn, linkEn, linkName, LOOK_WORDS_EN, NEXT_WORDS_EN, rankLineEn, rentLineEn, ROOM_WORDS_EN, SCAN_WORDS_EN, TOPICS_EN, widerLineEn } from "../lib/en.ts";
+import { NEXT_WORDS } from "../lib/questions.ts";
 import { readShared, RENTS, type SizeRow } from "../lib/size.ts";
-import { laidLines } from "../lib/words.ts";
+import { CHECK_TIPS, laidLines, LOOK_WORDS, SCAN_WORDS } from "../lib/words.ts";
 
 test("순위는 가까운 쪽 끝에서 세고, 1등이면 숫자를 쓰지 않는다", () => {
   assert.equal(rankLineEn("Bongcheon-dong", { narrow: 3, wide: 23, of: 25 }, true),
@@ -108,4 +110,32 @@ test("중개사에게 보낼 글은 한국어와 영어가 같은 수의 질문�
     assert.match(english, /₩5,000,000/);
     assert.equal(english.includes("₩10,000,000 deposit and ₩500,000 a month"), room !== null);
   }
+});
+
+test("첫 화면과 방 찍기의 말은 한국어와 같은 칸이 모두 영어로 차 있다", () => {
+  /** 두 벌의 말을 같이 훑어 영어 쪽에 빠졌거나 한글이 남은 칸을 찾는다 */
+  const gaps = (korean: unknown, english: unknown, at: string): string[] => {
+    if (korean && typeof korean === "object") return Object.keys(korean).flatMap((key) => gaps(korean[key as never], (english as Record<string, unknown> | undefined)?.[key], `${at}.${key}`));
+    return typeof english === typeof korean && !(typeof english === "string" && (!english.trim() && korean || /[가-힣]/.test(english))) ? [] : [at];
+  };
+  const names = Object.fromEntries(Object.entries(TOPICS).map(([topic, { name }]) => [topic, name]));
+  assert.deepEqual([...gaps(names, TOPICS_EN, "TOPICS"), ...gaps(CHECK_TIPS, CHECK_TIPS_EN, "CHECK_TIPS"), ...gaps(LOOK_WORDS, LOOK_WORDS_EN, "LOOK"), ...gaps(SCAN_WORDS, SCAN_WORDS_EN, "SCAN"), ...gaps({ ...NEXT_WORDS }, NEXT_WORDS_EN, "NEXT")], []);
+  const bullets = (note: string) => note.match(/^- /gm)?.length;
+  assert.equal(bullets(NEXT_WORDS_EN.note("/")), bullets(NEXT_WORDS.note("/")));
+  assert.deepEqual(SCAN_WORDS_EN.kept.looked({ facing: 225, checked: ["sun", "mold"] }), ["southwest window", "2 checked"]);
+  assert.equal(LOOK_WORDS_EN.facing(718, 4).startsWith("4 of 718 AI answers"), true);
+});
+
+test("창에 해 드는 시각은 어느 쪽, 어느 달이든 한국어와 같은 시각이다", () => {
+  const plain = (text: string) => text.replaceAll("\u00a0", " ");
+  const read = (text: string) => [...plain(text).matchAll(/(\d+|noon)(?: ([ap])\.m\.)? to (\d+|noon)(?: ([ap])\.m\.)?/g)].map(([, from, a, to, b]) => {
+    const hour = (v: string, half?: string) => (v === "noon" ? 12 : Number(v) + (half === "p" ? 12 : 0));
+    return `${hour(from!, a ?? b)}~${hour(to!, b)}`;
+  });
+  for (let side = 0; side < 8; side++) for (let month = 1; month <= 12; month++) {
+    const korean = SCAN_WORDS.checks.sun(side * 45, month).replaceAll("\u2060", "").match(/\d+~\d+/g) ?? [];
+    for (const say of [SCAN_WORDS_EN.checks.sun, LOOK_WORDS_EN.sun]) assert.deepEqual(read(say(side * 45, month)), korean, `${side * 45}도 ${month}월 ${say(side * 45, month)}`);
+  }
+  assert.equal(plain(SCAN_WORDS_EN.checks.sun(0, 1)), "No direct sun in January");
+  assert.equal(plain(LOOK_WORDS_EN.sun(225, 1)), "A southwest window gets January sun from 11 a.m. to 5 p.m.");
 });

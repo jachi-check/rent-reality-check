@@ -6,7 +6,7 @@ import { PlanModel } from "./PlanModel.tsx";
 import { useKept } from "./useKept.ts";
 
 /** 찍어서 나온 방. 남길 때 이름과 날짜와 돈이 붙는다. */
-export type Scanned = Pick<KeptRoom, "corners" | "holes" | "high" | "area" | "doubt">;
+export type Scanned = Pick<KeptRoom, "corners" | "holes" | "high" | "area" | "doubt" | "facing" | "checked">;
 
 /** 찍은 방을 이 기기에 남기는 줄. 남긴 뒤에는 그 자리에서 보증금과 월세를 적거나 지운다. */
 export function KeepRoom({ words: { kept: words, keep }, scanned, id, onKeep }: { words: ScanWords; scanned: Scanned; /** 남긴 방의 id */ id: string | null; onKeep: (id: string) => void }) {
@@ -16,7 +16,7 @@ export function KeepRoom({ words: { kept: words, keep }, scanned, id, onKeep }: 
   /** 만 원에 칸의 숫자가 몇인지 */
   const scale = 10_000 / words.won;
   const edit = (more: Partial<KeptRoom>) => change((now) => now.map((r) => (r.id === id ? { ...r, ...more } : r)));
-  // 천장 높이나 모양을 고치면 남긴 방도 따라 고친다
+  // 천장 높이나 모양을 고치거나 확인한 것을 누르면 남긴 방도 따라 고친다
   useEffect(() => { if (saved) edit(scanned); }, [scanned]);
 
   function put(as?: "home") {
@@ -51,7 +51,7 @@ export function KeepRoom({ words: { kept: words, keep }, scanned, id, onKeep }: 
   );
 }
 
-/** 첫 화면의 맨 아래에 남겨 둔 방을 나란히 적는 표. 하나도 없을 때도 자리를 보여 준다. */
+/** 월세 화면의 맨 아래에 남겨 둔 방을 나란히 적는 표. 하나도 없을 때도 자리를 보여 준다. */
 export function SeenRooms({ words: { table: { seen }, size, keep }, kept, rooms, href }: { words: RoomWords; kept: Pick<ScanWords, "keptName" | "kept">; rooms: KeptRoom[]; /** 남겨 둔 방을 겹쳐 보는 주소 */ href: string }) {
   const n = seenRooms(rooms).length;
   return (
@@ -77,7 +77,7 @@ export function KeptRooms({ words }: { words: ScanWords }) {
   /** 누른 방. 아직 안 눌렀으면 맨 앞의 방과 가장 나중에 본 방을 겹쳐 둔다 */
   const [pressed, setPressed] = useState<string[] | null>(null);
   const box = useRef<HTMLElement>(null), shown = rooms.length > 0;
-  // 첫 화면의 링크로 왔으면 여기까지 내려온다. 남겨 둔 방은 화면이 열린 뒤에 읽으므로 주소의 #로는 못 온다
+  // 월세 화면의 링크로 왔으면 여기까지 내려온다. 남겨 둔 방은 화면이 열린 뒤에 읽으므로 주소의 #로는 못 온다
   useEffect(() => { if (shown && new URLSearchParams(location.search).has("kept")) box.current!.scrollIntoView(); }, [shown]);
 
   const picked = rooms.filter(({ id }) => pressed?.includes(id)), pair = picked.length ? picked : [...rooms.slice(0, 1), ...rooms.slice(1).slice(-1)];
@@ -105,7 +105,7 @@ export function KeptRooms({ words }: { words: ScanWords }) {
               <li key={id}>
                 <button type="button" aria-pressed={on.includes(id)} onClick={() => { const next = on.includes(id) ? on.filter((v) => v !== id) : [...on.slice(0, 1), id]; if (next.length) setPressed(next); }}>
                   <svg viewBox={[(left + right - most) / 2, (-low - top - most) / 2, most, most].join(" ")} aria-hidden="true"><path d={`M${corners.map(([x, y]) => `${x} ${-y}`).join("L")}Z`} /></svg>
-                  <span><b>{words.keptName(as)}</b>{words.pause(words.keptName(as))}{words.size(area)}<small>{words.keep([words.kept.day(day), words.kept.paid(room), ...(doubt ? [words.kept.doubt] : [])].filter(Boolean).join(", "))}</small></span>
+                  <span><b>{words.keptName(as)}</b>{words.pause(words.keptName(as))}{words.size(area)}<small>{words.keep([words.kept.day(day), words.kept.paid(room), ...words.kept.looked(room), ...(doubt ? [words.kept.doubt] : [])].filter(Boolean).join(", "))}</small></span>
                 </button>
                 <button type="button" className="text-button" aria-label={`${words.keptName(as)} ${words.kept.remove}`} onClick={() => { setRemoved(room); change((now) => dropRoom(now, id)); }}>{words.kept.remove}</button>
               </li>

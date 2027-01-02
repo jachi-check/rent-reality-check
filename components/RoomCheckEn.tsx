@@ -14,7 +14,7 @@ import { contractsFor, convertedRent, histogram, wolse } from "../lib/verdict.ts
 import type { Other } from "../lib/words.ts";
 import { FirstRoom } from "./FirstRoom.tsx";
 import { SeenRooms } from "./KeptRooms.tsx";
-import { RentTable } from "./RentTable.tsx";
+import { RentTableEn } from "./RentTableEn.tsx";
 import { digitsOf, RoomSentenceEn, WonInput, type Paid } from "./RoomSizeEn.tsx";
 import { ScanClip } from "./ScanClip.tsx";
 import { Tape, type Mark } from "./Tape.tsx";
@@ -26,7 +26,7 @@ export type EnglishClaim = { id: string; place: string; rent: number | null; sai
 /** said = 이 동네를 말한 AI 답 수, claim = 이 동네 월세를 말한 가장 새 답 */
 export type EnglishPlace = { name: string; place: Place; said: number; claim: EnglishClaim | null };
 /** 계약 파일을 받기 전에 보여 줄 처음 화면. claim이 있으면 AI가 말한 월세로 잰 것이다. */
-export type EnglishStart = { money: Money; claim: EnglishClaim | null; here: string; there: string | null; sizes: SizeRow[]; /** 첫 화면의 방 크기(m²)와, 그 크기로 잰 동네별 월세 */ area: number; rents: RentRow[]; hist: number[]; check: RoomCheck };
+export type EnglishStart = { money: Money; claim: EnglishClaim | null; here: string; there: string | null; sizes: SizeRow[]; /** 처음 보여 주는 방 크기(m²)와, 그 크기로 잰 동네별 월세 */ area: number; rents: RentRow[]; hist: number[]; check: RoomCheck };
 
 /** YOUTH_RATES와 같은 순서 */
 const INCOMES = [20, 40, 60, 75].map((million) => `Up to ₩${million} million`);
@@ -40,7 +40,7 @@ const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
 const LAST = "jachi-last-en";
 const TAPE_NOTE = "70 on the tape is ₩700,000 a month, and the last bar holds everything from ₩1,200,000 up.";
 
-/** 영어 첫 화면. 순서와 셈은 한국어 첫 화면(RoomCheck.tsx)과 같다. children은 월세 줄자와 보증금 셈 사이에 들어간다. */
+/** 영어 화면의 월세. 순서와 셈은 한국어 월세 화면(RoomCheck.tsx)과 같다. children은 월세 줄자와 보증금 셈 사이에 들어간다. */
 export function RoomCheckEn({ places, shown, picks, week, weeks, answers, collected, covers, asked, areaMax, source, start, children }: {
   places: EnglishPlace[];
   /** 방에 겹칠 동네. 계약 파일을 받기 전에도 월세를 밀 수 있게 미리 재 둔 것이다. */
@@ -75,7 +75,7 @@ export function RoomCheckEn({ places, shown, picks, week, weeks, answers, collec
   const [area, setArea] = useState("");
   /** /en/scan에서 잰 방. 칸의 숫자가 이 넓이면 본 방이 아니라 내 방이다. */
   const [myRoom, setMyRoom] = useState<Mine | null>(null);
-  /** 첫 화면에서 넓이를 바꾼 방. 바탕 방이 바뀌면 그 방의 넓이로 돌아간다. */
+  /** 월세 줄자에서 넓이를 바꾼 방. 바탕 방이 바뀌면 그 방의 넓이로 돌아간다. */
   const [grown, setGrown] = useState<{ of: BaseRoom; area: number } | null>(null);
   const { file, load } = useBook();
   const { rooms: scans } = useKept();
@@ -98,6 +98,8 @@ export function RoomCheckEn({ places, shown, picks, week, weeks, answers, collec
       pay({ house: shared.house, deposit: shared.deposit, rent: shared.rent });
       setText(textsOf(shared));
       setPicked(other && other !== asked && dongs.includes(other.name) ? other.name : null);
+      // 월세는 첫 화면 아래에 있어서, 방이 적힌 주소로 왔으면 거기로 내려간다. 새로 고쳐서 되찾은 자리는 그대로 둔다
+      if (shared === sent && scrollY === 0) document.getElementById("rents")!.scrollIntoView();
     } else restore(typed);
     const mine = (shared ?? last)?.mine;
     setMyRoom(mine ?? null);
@@ -126,7 +128,7 @@ export function RoomCheckEn({ places, shown, picks, week, weeks, answers, collec
   const heard = Number(area) > 0 ? Number(area) : null;
   const scanned = heard !== null && heard === myRoom?.area ? myRoom : null;
   const mineName = scanned ? "Your room" : "The room you saw";
-  /** 첫 화면의 그림에서 동네 방을 겹칠 방과 그 이름. 고르는 규칙은 한국어 첫 화면과 같다 */
+  /** 동네 방을 겹칠 방과 그 이름. 고르는 규칙은 한국어 월세 화면과 같다 */
   const base = useMemo(() => baseRoom(heard, scans), [heard, scans]), baseName = heard !== null ? mineName : base.as === "home" || typeof base.as === "number" ? SCAN_WORDS_EN.keptName(base.as) : SCAN_WORDS_EN.example.mine;
   const byScan = scanned !== null || (heard === null && base.as !== "sample"), size = grown?.of === base ? grown.area : base.area;
   const doubt = (heard === null ? base : scanned)?.doubt ? doubtEn(baseName) : "";
@@ -255,7 +257,7 @@ export function RoomCheckEn({ places, shown, picks, week, weeks, answers, collec
 
   return (
     <>
-      <RentTable words={ROOM_WORDS_EN} base={{ ...base, name: baseName }} area={size} most={areaMax} top={RULER[money.house]} rows={rents ?? (file.state === "error" ? null : hung.current) ?? []} here={here.name} late={!rents && file.state === "slow"}
+      <RentTableEn base={{ ...base, name: baseName }} area={size} most={areaMax} top={RULER[money.house]} rows={rents ?? (file.state === "error" ? null : hung.current) ?? []} here={here.name} late={!rents && file.state === "slow"}
         value={!rent ? (file.state === "error" ? "didn’t load" : "is being measured") : rent.rent ? ROOM_WORDS_EN.table.rent(Math.round(rent.rent.mid)) : ROOM_WORDS_EN.table.none}
         basis={rent ? <p>{keepEn(rentLineEn(money.house, size, rent))}</p> : file.state === "error" ? failed : file.state === "slow" ? slow : <p>Looking for rooms of this size in the reported contracts.</p>}
         note={byScan ? `A scan leaves out the bathroom, and contracts count it. Add about that much.${doubt && ` ${doubt}`}` : undefined}
@@ -266,7 +268,7 @@ export function RoomCheckEn({ places, shown, picks, week, weeks, answers, collec
         <a className="pick main" href={toScan}>{scanned || scans.length > 0 ? "Scan again" : "Scan my room"}</a>
         <p>Turn around once and AI draws your floor plan.</p>
         <ScanClip words={ROOM_WORDS_EN.clip} />
-      </RentTable>
+      </RentTableEn>
       <FirstRoom words={ROOM_WORDS_EN} dongs={drawn.rows} here={drawn.there} base={{ ...base, name: baseName }} rent={money.rent} basis={`${drawn.basis}${byScan ? ` ${leftOutEn(baseName)}` : ""}`} line={late || widerLineEn(there, { label: baseName, area: base.area, mine: true })} doubt={(areaLine || doubt) && <>{areaLine} {doubt && <>{keepEn(doubt)} <a href={toScan}>Measure again</a></>}</>} most={Math.max(...shown.flatMap(({ by }) => by.map(({ room }) => room?.area ?? 0)))}
         onPlace={compare} onRent={(rent) => { write("rent", textOf(rent)); compare(there.name); }}
         source={<><p><a href="#mine">Change the deposit or house type</a></p><p>{`These ${shown.length}, picked from ${answers} AI answers, have enough contracts to measure.`}</p>{askedFor}</>} />
@@ -281,7 +283,7 @@ export function RoomCheckEn({ places, shown, picks, week, weeks, answers, collec
           <div className="field heard">
             <label htmlFor="room-area">Size of a room you saw (m²)</label>
             <input id="room-area" type="number" placeholder="e.g. 20" inputMode="decimal" min={1} max={areaMax} step="any" value={area} onChange={(e) => setArea(e.target.value)} />
-            <p role="status">{areaLine ?? "Type a size and the room at the top changes to match it."}{scanned && doubt && ` ${doubt}`}</p>
+            <p role="status">{areaLine ?? "Type a size and the rooms above change to match it."}{scanned && doubt && ` ${doubt}`}</p>
           </div>
         </div>
         <div className="tune-result">
@@ -379,7 +381,7 @@ function Raise({ money }: { money: Money }) {
       <h2>What if you raise the deposit?</h2>
       <p className="read">In Seoul a bigger deposit usually means a lower rent. The youth Beotimmok loan (버팀목) lends money for that deposit from a public housing fund, mainly to renters aged 19 to 34. This adds the loan interest to the new rent, so you can see the whole month.</p>
       <p className="read">The government <a href={YOUTH_LOAN_2027.source}>said on December 22, 2026</a> that the age limit will rise to {YOUTH_LOAN_2027.age} in 2027. We haven’t found a start date yet.</p>
-      <p className="read">Starting from the top of the page: {wonEn(money.deposit)} deposit, {wonEn(money.rent)} a month, {HOUSE_EN[money.house].toLowerCase()}.</p>
+      <p className="read">Starting from the money you set above: {wonEn(money.deposit)} deposit, {wonEn(money.rent)} a month, {HOUSE_EN[money.house].toLowerCase()}.</p>
       <fieldset className="fields" aria-label="Deposit and loan">
         <div className="field">
           <label htmlFor="new-deposit">New deposit</label>

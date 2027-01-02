@@ -3,6 +3,7 @@ export const EnglishHeader = () => (
     <div className="in">
       <a href="/en" className="name">Rent Reality Check</a>
       <nav aria-label="Main menu">
+        <a href="/en#rents" className="wide">Rents</a>
         <a href="/en#assistant">Assistant</a>
         <a href="/en#counts" className="wide">How it counts</a>
         <a href="/" lang="ko">한국어</a>

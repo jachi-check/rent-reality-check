@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fonts } from "../lib/card.ts";
+import type { Check } from "../lib/scan/checks.ts";
+import { facingOf } from "../lib/scan/compass.ts";
 import { type Axes, CEILING } from "../lib/scan/pose.ts";
 import { chancesOf, edgesIn, type Edge, type Frame } from "../lib/scan/frame.ts";
 import { type Guide, guideFor, SECTORS, type Shot as Taken } from "../lib/scan/guide.ts";
 import { type KeptRoom, layOver, seenRooms } from "../lib/scan/kept.ts";
 import { dimmed, isAskew, lensFrom, USUAL_LENS } from "../lib/scan/lens.ts";
-import { drawFound, drawMap } from "../lib/scan/live-draw.ts";
+import { type Backed, backedBy, drawFound, drawMap } from "../lib/scan/live-draw.ts";
 import { type Choice, holesOf, type Plan, planFrom, type Shape } from "../lib/scan/outline.ts";
 import { openReader, type Reader } from "../lib/scan/reader.ts";
 import { openCamera, openSample, type Source, type Trouble } from "../lib/scan/source.ts";
@@ -18,6 +20,7 @@ import { type Money, readShared, type Shared, sizeOf, type SizeRow } from "../li
 import type { Place } from "../lib/types.ts";
 import { contractsFor } from "../lib/verdict.ts";
 import { SCAN_WORDS, type ScanWords } from "../lib/words.ts";
+import { CheckList } from "./CheckList.tsx";
 import { CopyMessage } from "./CopyMessage.tsx";
 import { KeepRoom, KeptRooms, type Scanned } from "./KeptRooms.tsx";
 import { PlanModel } from "./PlanModel.tsx";
@@ -27,8 +30,8 @@ import { useKept } from "./useKept.ts";
 /** 찍지 못했을 때 다시 해 볼 수 있는지 */
 const RETRY: Record<Trouble, boolean> = { denied: true, noCamera: true, tiltDenied: true, download: true, sample: true, noTilt: false, run: false };
 
-/** 찍은 방. base는 천장 높이를 바꿔도 같은 모양 근처에서 다시 찾게 하는 처음 모양이다. */
-type Result = { frames: Frame[]; plan: Plan; base: Shape; high: number };
+/** 찍은 방. base는 천장 높이를 바꿔도 같은 모양 근처에서 다시 찾게 하는 처음 모양이고, north는 방의 y 쪽이 진짜 북쪽에서 돌아간 도(모르면 null)다. */
+type Result = { frames: Frame[]; plan: Plan; base: Shape; high: number; north: number | null };
 type Step =
   | { at: "start" }
   /** 카메라와 센서를 써도 되는지 묻는 동안 */
@@ -66,7 +69,7 @@ function board(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
 }
 
 /** 카메라를 들고 한 바퀴 도는 동안의 화면. 다 돌면 사진을 읽은 결과를 건넨다. 카메라 화면은 기기 밖으로 나가지 않는다. */
-function Live({ words, source, note, reader, part, onDone, onTrouble, onQuit }: { words: ScanWords; source: Source; /** 진짜 방이 아닐 때 화면에 적어 둘 말 */ note: string | null; reader: Reader; /** 모델을 받은 비율. 다 준비되면 null이다. */ part: { current: number | null }; onDone: (frames: Frame[]) => void; onTrouble: (trouble: Trouble) => void; onQuit: () => void }) {
+function Live({ words, checks, source, note, reader, part, onDone, onTrouble, onQuit }: { words: ScanWords; checks: Check[]; source: Source; /** 진짜 방이 아닐 때 화면에 적어 둘 말 */ note: string | null; reader: Reader; /** 모델을 받은 비율. 다 준비되면 null이다. */ part: { current: number | null }; onDone: (frames: Frame[]) => void; onTrouble: (trouble: Trouble) => void; onQuit: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null), video = useRef<HTMLVideoElement>(null), marks = useRef<HTMLCanvasElement>(null), map = useRef<HTMLCanvasElement>(null), tag = useRef<HTMLParagraphElement>(null);
   const [talk, setTalk] = useState(QUIET);
 
@@ -76,7 +79,7 @@ function Live({ words, source, note, reader, part, onDone, onTrouble, onQuit }: 
     /** 조금 전까지 휴대폰이 향한 쪽 */
     let poses: Pose[] = [];
     let first: number | null = null, aim: number | null = null, doorSince: number | null = null, hurry = 0, guide: Guide | null = null;
-    let lens = USUAL_LENS, edges: Edge[] = [], plan: Plan | null = null, next = 0;
+    let lens = USUAL_LENS, edges: Edge[] = [], plan: Plan | null = null, backed: Backed = [], north: number | null = null, next = 0;
     const shots: Shot[] = [], frames: Frame[] = [];
 
     const feel = (axes: Axes) => {
@@ -106,6 +109,9 @@ function Live({ words, source, note, reader, part, onDone, onTrouble, onQuit }: 
         edges = frames.flatMap(edgesIn);
         // shortcut: 모양을 처음부터 찾는 열두 번째와 열여덟 번째에는 이 PC에서도 화면이 0.5초쯤 멈춘다, 휴대폰에서 거슬리면 planFrom도 워커로 옮긴다
         plan = frames.length < 8 ? null : planFrom(frames, CEILING, { near: plan && ![12, 18].includes(frames.length) ? plan.shape : undefined });
+        // 문을 보려고 더 찍은 사진은 휴대폰을 든 높이가 달라서 견주지 않는다
+        if (plan) backed = backedBy(plan, frames.flatMap((f) => (f.extra ? [] : edgesIn(f))));
+        north = source.north();
       }
       // 다 봤다는 말을 읽을 틈을 준다
       await wait(500);
@@ -134,7 +140,7 @@ function Live({ words, source, note, reader, part, onDone, onTrouble, onQuit }: 
       source.keepPace(view, { isLoading: part.current !== null, unread: shots.length - next, round: guide.round, over: guide.over });
 
       const { clientWidth: width, clientHeight: height } = over;
-      drawFound(board(over), { axes: pose.axes, focal: lens * view.videoHeight * Math.max(width / view.videoWidth, height / view.videoHeight), width, height, top: tag.current ? tag.current.getBoundingClientRect().bottom + 25 : 104 }, edges, plan, face, words);
+      drawFound(board(over), { axes: pose.axes, focal: lens * view.videoHeight * Math.max(width / view.videoWidth, height / view.videoHeight), width, height, top: tag.current ? tag.current.getBoundingClientRect().bottom + 25 : 104, bottom: height - (guide.round && !guide.over ? 40 : 250) }, edges, plan, backed, face, words, checks, (wall) => (north === null ? null : words.checks.sun(facingOf(plan!, wall, north), new Date().getMonth() + 1)));
       drawMap(board(small), small.clientWidth, { seen: guide.round ? guide.seen.map(() => true) : guide.seen, plan, first, turned });
       // 도는 동안의 숫자는 고리와 같은 것(둘러본 쪽)을 세고, 다 돌면 남은 사진을 읽은 만큼을 센다
       const [doing, share] = part.current !== null ? [words.loading, part.current] : guide.over ? [words.drawing, frames.length / shots.length] : [words.seen, guide.round ? 1 : guide.seen.filter(Boolean).length / SECTORS];
@@ -189,20 +195,20 @@ const SAMPLE = {
 };
 
 /** 예시 방의 결과에 겹쳐 볼 방. 카메라가 없는 사람도 겹쳐 볼 수 있게 정해 둔 것이고, 기기에 남기지 않는다. */
-const KEPT_SAMPLE: KeptRoom = { id: "sample", as: 1, day: "2026-12-31", corners: [[-1.6, 2.55], [1.6, 2.55], [1.6, -2.55], [-1.6, -2.55]], holes: [], high: CEILING, area: 16.3, doubt: false, deposit: null, rent: null };
+const KEPT_SAMPLE: KeptRoom = { id: "sample", as: 1, day: "2026-12-31", corners: [[-1.6, 2.55], [1.6, 2.55], [1.6, -2.55], [-1.6, -2.55]], holes: [], high: CEILING, area: 16.3, doubt: false, facing: null, checked: [], deposit: null, rent: null };
 
 /** next가 없으면 결과 아래에 다음에 할 일을 두지 않는다. */
 type Words = ScanWords & { next?: NextWords };
 const WORDS: Words = { ...SCAN_WORDS, next: NEXT_WORDS };
 
 /** 휴대폰을 들고 한 바퀴 돌면 방의 평면도가 나오는 화면. 잰 방은 신고된 계약의 방 크기와 견준다. */
-export function ScanRoom({ words: mine = WORDS, money, dongs, first, places, source: asked }: { words?: Words; money: Money; /** 견줄 동네를 money로 잰 것 */ dongs: SizeRow[]; /** 먼저 겹쳐 볼 동네 */ first: string; places: { name: string; place: Place }[]; /** 견줄 동네를 어디서 골랐는지와 AI 답의 출처 */ source?: React.ReactNode }) {
+export function ScanRoom({ words: mine = WORDS, checks, answers, money, dongs, first, places, source: asked }: { words?: Words; /** 방에서 확인할 것과, 그것을 센 AI 답의 수 */ checks: Check[]; answers: number; money: Money; /** 견줄 동네를 money로 잰 것 */ dongs: SizeRow[]; /** 먼저 겹쳐 볼 동네 */ first: string; places: { name: string; place: Place }[]; /** 견줄 동네를 어디서 골랐는지와 AI 답의 출처 */ source?: React.ReactNode }) {
   const [step, setStep] = useState<Step>({ at: "start" });
   /** 내 방이 아니라 컴퓨터로 그린 예시 방을 찍는지 */
   const [isSample, setIsSample] = useState(false);
   const words: Words = isSample ? { ...mine, ...mine.example } : mine;
   const [picked, setPicked] = useState<string | null>(first);
-  /** 첫 화면에서 주소의 # 뒤에 들고 온 동네와 돈 */
+  /** 월세 화면에서 주소의 # 뒤에 들고 온 동네와 돈 */
   const [came, setCame] = useState<Shared | null>(null);
   const { file, load } = useBook();
   const source = step.at === "live" ? step.source : null;
@@ -228,7 +234,7 @@ export function ScanRoom({ words: mine = WORDS, money, dongs, first, places, sou
     scrollTo(0, 0);
   }, [step.at]);
 
-  const from = came ?? { ...money, here: first, there: "-" }, quit = came ? words.link(came) : words.home;
+  const from = came ?? { ...money, here: first, there: "-" }, quit = came ? words.link(came) : words.start;
   // 들고 온 동네를 맨 앞에 세우고 들고 온 돈으로 다시 잰다. 계약 파일은 찍는 동안 받는다
   const rows = useMemo((): SizeRow[] | null => {
     if (!came) return dongs;
@@ -258,17 +264,17 @@ export function ScanRoom({ words: mine = WORDS, money, dongs, first, places, sou
     setStep({ at: "live", source: opened });
   }
   /** 찍은 사진에서 방을 다시 찾는다. */
-  function find(frames: Frame[], high: number, by: { near?: Shape; as?: Choice }) {
+  function find(frames: Frame[], high: number, by: { near?: Shape; as?: Choice }, north: number | null) {
     const plan = planFrom(frames, high, by);
-    setStep(plan ? { at: "done", result: { frames, plan, base: by.near ?? plan.shape, high } } : { at: "lost" });
+    setStep(plan ? { at: "done", result: { frames, plan, base: by.near ?? plan.shape, high, north } } : { at: "lost" });
   }
 
-  if (step.at === "live") return <Live words={words} source={step.source} note={isSample ? words.drawn : null} reader={reader.current!} part={part} onDone={(frames) => find(frames, CEILING, {})} onTrouble={fail} onQuit={() => setStep({ at: "start" })} />;
+  if (step.at === "live") return <Live words={words} checks={checks} source={step.source} note={isSample ? words.drawn : null} reader={reader.current!} part={part} onDone={(frames) => find(frames, CEILING, {}, step.source.north())} onTrouble={fail} onQuit={() => setStep({ at: "start" })} />;
 
   if (step.at === "done") return (
-    <Measured words={words} result={step.result} home={{ ...from, here: picked ?? from.here }} back={isSample ? quit : null} dongs={rows?.filter((d) => d.room) ?? []} picked={at?.room ? at : null} title={title} source={asked}
-      ask={rows ? (at ? words.wider(at, null) : words.pick) : file.state === "error" ? words.failed : words.waiting} onPick={setPicked} onAgain={() => open(isSample)}
-      onHigh={(high) => find(step.result.frames, high, { near: step.result.base })} onShape={(as) => find(step.result.frames, step.result.high, { as })} />
+    <Measured words={words} checks={checks} answers={answers} isComparing={came !== null} result={step.result} home={{ ...from, here: picked ?? from.here }} back={isSample ? (came ? quit : words.rents) : null} dongs={rows?.filter((d) => d.room) ?? []} picked={at?.room ? at : null} title={title} source={asked}
+      ask={rows ? (at ? words.wider(at, null) : words.pick) : file.state === "error" ? words.failed : file.state === "slow" ? words.slow : words.waiting} onReload={!rows && file.state === "error" ? load : null} onPick={setPicked} onAgain={() => open(isSample)}
+      onHigh={(high) => find(step.result.frames, high, { near: step.result.base }, step.result.north)} onShape={(as) => find(step.result.frames, step.result.high, { as }, step.result.north)} />
   );
 
   if (step.at === "lost" || step.at === "unable") {
@@ -326,24 +332,27 @@ export function ScanRoom({ words: mine = WORDS, money, dongs, first, places, sou
   </>;
 }
 
-/** 다 찍은 뒤의 방과 동네 방을 견주는 화면 */
-function Measured({ words, result: { frames, plan, high }, home, back, dongs, picked, ask, title, source, onPick, onHigh, onShape, onAgain }: {
-  words: Words; result: Result; /** 들고 돌아갈 동네와 돈 */ home: Shared; /** 예시 방이면 넓이를 들고 가지 않고 돌아갈 주소 */ back: string | null; /** 모두 크기를 잰 곳이다. */ dongs: SizeRow[]; picked: SizeRow | null; /** 겹친 동네가 없을 때 하는 말 */ ask: string; title: React.Ref<HTMLHeadingElement>; source?: React.ReactNode;
-  onPick: (name: string | null) => void; onHigh: (high: number) => void; onShape: (as: Choice) => void; onAgain: () => void;
+/** 다 찍은 뒤에 그 방에서 확인할 것을 보거나 동네 방과 견주는 화면 */
+function Measured({ words, checks, answers, isComparing, result: { frames, plan, high, north }, home, back, dongs, picked, ask, title, source, onReload, onPick, onHigh, onShape, onAgain }: {
+  words: Words; checks: Check[]; answers: number; /** 월세 화면에서 견주려고 왔는지 */ isComparing: boolean; result: Result; /** 들고 돌아갈 동네와 돈 */ home: Shared; /** 예시 방이면 넓이를 들고 가지 않고 돌아갈 주소 */ back: string | null; /** 모두 크기를 잰 곳이다. */ dongs: SizeRow[]; picked: SizeRow | null; /** 겹친 동네가 없을 때 하는 말 */ ask: string; title: React.Ref<HTMLHeadingElement>; source?: React.ReactNode;
+  /** 계약 파일을 못 받았을 때만 있다 */ onReload: (() => void) | null; onPick: (name: string | null) => void; onHigh: (high: number) => void; onShape: (as: Choice) => void; onAgain: () => void;
 }) {
-  // 첫 화면에 들고 가는 넓이와 같은 숫자로 평수를 적는다
+  // 월세 화면에 들고 가는 넓이와 같은 숫자로 평수를 적는다
   const { corners, known, shape } = plan, area = Math.round(plan.area * 10) / 10, holes = useMemo(() => holesOf(plan), [plan]);
   const wide = (axis: 0 | 1) => { const list = corners.map((p) => p[axis]); return words.metres(Math.max(...list) - Math.min(...list)); };
   const kind = shape.awayA ? words.slanted : shape.deepA ? words.nook : corners.length > 4 ? words.bent : "", as: Choice = corners.length > 4 ? "네모" : "꺾임";
   const parts = (["창", "문"] as const).flatMap((name) => { const n = holes.filter((h) => h.name === name).length; return n ? [words.holes(name, n)] : []; });
   const size = words.size(area), tall = high.toFixed(2).replace(/0$/, ""), summary = [words.exact(area), `${wide(0)}\u00a0×\u00a0${wide(1)}`, ...(kind ? [kind] : []), ...parts].join(", ");
   const askew = useMemo(() => isAskew(frames), [frames]), doubt = known < 0.6 ? words.unseen : askew ? words.askew : plan.door ? "" : words.noDoor;
+  const [tab, setTab] = useState<"check" | "compare">(isComparing ? "compare" : "check"), [checked, setChecked] = useState<string[]>([]), [turned, setTurned] = useState<number | null>(null);
+  // 창이 여럿이면 가장 넓은 창으로 본다
+  const pane = holes.filter(({ name }) => name === "창").reduce<(typeof holes)[number] | null>((a, b) => (a && a.to - a.from >= b.to - b.from ? a : b), null), felt = pane && north !== null ? facingOf(plan, pane.wall, north) : null, facing = turned ?? felt;
   /** 이 방을 남긴 것의 id와, 겹쳐 본 남겨 둔 방의 id */
   const [kept, setKept] = useState<string | null>(null), [laidId, setLaid] = useState<string | null>(null), { rooms } = useKept();
-  const scanned = useMemo((): Scanned => ({ corners, holes, high, area, doubt: doubt !== "" }), [plan, high]);
+  const scanned = useMemo((): Scanned => ({ corners, holes, high, area, doubt: doubt !== "", facing, checked }), [plan, high, facing, checked]);
   const keptRooms = (back === null ? rooms.filter(({ id }) => id !== kept) : [KEPT_SAMPLE]).map((room) => ({ ...room, name: back === null ? words.keptName(room.as) : words.keptExample, size: words.size(room.area) }));
   // 남겨 둔 방을 누르면 동네 방 대신 겹친다. 다시 누르면 보던 동네 방으로 돌아온다
-  const laid = keptRooms.find(({ id }) => id === laidId), dong = laid ? null : picked;
+  const isCompare = tab === "compare", laid = isCompare ? keptRooms.find(({ id }) => id === laidId) : undefined, dong = laid || !isCompare ? null : picked;
   const me = { name: words.mine, area, size }, over = laid ?? (dong && { name: words.name(dong.name), area: dong.room!.area, size: words.size(dong.room!.area) });
   const [floor, tag] = smallFirst(over ? [me, over] : [me]), lines = useMemo(() => (laid ? layOver(corners, laid.corners) : dong && likeRoom(corners, dong.room!.area / area)), [corners, area, laid?.id, dong]);
   return (
@@ -355,15 +364,20 @@ function Measured({ words, result: { frames, plan, high }, home, back, dongs, pi
         </div>
         <PlanModel corners={corners} high={high} holes={holes} name={floor!.name} written={floor!.size} letters={words.letters} metres={words.metres} other={lines && tag ? { corners: lines, small: tag === me, label: `${tag.name}${words.pause(tag.name)}${tag.size}` } : null}
           label={laid ? words.laidPicture(words.mine, corners.length, size, laid) : words.picture(corners.length, size, dong && { name: dong.name, size: words.size(dong.room!.area) })} />
-        <p className="line" role="status">{laid ? words.laid({ name: words.mine, area, deposit: null, rent: null, ...rooms.find(({ id }) => id === kept) }, laid).map((said) => <span key={said}>{words.keep(said)}</span>) : words.keep(dong ? words.wider(dong, area) : ask)}</p>
+        <div className="tabs" role="group" aria-label={words.tabs.label}>
+          {(["check", "compare"] as const).map((key) => <button key={key} type="button" aria-pressed={key === tab} onClick={() => setTab(key)}>{words.tabs[key]}</button>)}
+        </div>
+        {!isCompare && <CheckList words={words} checks={checks} checked={checked} facing={facing} isFelt={turned === null && back === null} answers={answers} onCheck={setChecked} onFacing={setTurned} />}
+        {isCompare && <p className="line" role="status">{laid ? words.laid({ name: words.mine, area, deposit: null, rent: null, ...rooms.find(({ id }) => id === kept) }, laid).map((said) => <span key={said}>{words.keep(said)}</span>) : words.keep(dong ? words.wider(dong, area) : ask)}</p>}
+        {isCompare && onReload && !laid && <button type="button" className="pick" onClick={onReload}>{words.reload}</button>}
         {back === null && <KeepRoom words={words} scanned={scanned} id={kept} onKeep={setKept} />}
-        <div className="suggested">
+        {isCompare && <div className="suggested">
           <div className="dongs" role="group" aria-label={words.places}>
             {keptRooms.length > 0 && <span>{keptRooms.map(({ id, name }) => <button key={id} type="button" aria-pressed={id === laid?.id} onClick={() => setLaid(id === laid?.id ? null : id)}>{name}</button>)}</span>}
             {dongs.map(({ name }) => <button key={name} type="button" aria-pressed={name === dong?.name} onClick={() => { setLaid(null); onPick(name === dong?.name ? null : name); }}>{words.name(name)}</button>)}
           </div>
           {source && <div className="basis">{source}</div>}
-        </div>
+        </div>}
         <div className="pay">
           <label htmlFor="scan-high">{`${words.ceiling} `}<output htmlFor="scan-high">{words.high(tall)}</output></label>
           <input id="scan-high" type="range" autoComplete="off" min={2.1} max={3} step={0.05} value={high} aria-valuetext={words.high(high.toFixed(2))} onChange={(e) => onHigh(Number(e.target.value))} />

@@ -1,10 +1,21 @@
 /* 영어 화면. 색과 글꼴은 site.css의 것을 쓴다. */
 .en { overflow-wrap: break-word; }
 .top[lang="en"] nav a { min-width: 44px; text-align: right; }
-/* 첫 화면. "₩560,000 a month"가 320px에서도 한 줄에 들어오는 크기 */
-.en .rents h1 { font-size: clamp(28px, 9.4vw, 46px); }
+/* 첫 화면. 영어는 두 줄이 많아서 이름을 바꿔 눌러도 단추가 덜 움직이게 말 자리를 넓히고, 그만큼 방을 낮춘다 */
+@media (max-width: 999px) { .en .look-say { min-height: 119px; } .en .look { height: clamp(200px, 100svh - 471px, 440px); } }
+/* 가장 작은 휴대폰에서는 단추까지 한 화면에 들어오게 줄인 자리를 그대로 쓴다 */
+@media (max-width: 359px) { .en .look-say { min-height: 98px; } }
+.en .look-say p:first-child { text-wrap: balance; }
+/* 작은 휴대폰에서 천장의 긴 이름이 창의 이름표와 겹치지 않게 더 내려 단다 */
+@container (max-height: 270px) { .en .look-tag.hang { padding-top: 44px; } .en .look-tag.hang::before { height: 38px; } }
+/* 월세 줄자. 첫 화면 아래에 있어서 제목이 h2고, site.css가 h1과 h2에 준 규칙을 한 단씩 내려 준다. 글자는 "₩560,000 a month"가 320px에서도 한 줄에 들어오는 크기다 */
+.en .rents > .in { padding-top: 44px; }
+.en .rents > .in > h2 { font: 800 clamp(28px, 9.4vw, 46px)/1.1 var(--title); letter-spacing: -0.04em; }
+.en .ruler h3 { margin-bottom: 4px; font: 700 15px/1.4 var(--body); letter-spacing: 0; }
 /* 눈금의 금액이 길어서 가장 좁은 화면에서는 끝의 둘이 붙는다 */
 @media (max-width: 359px) { .en .axis span { font-size: 12.5px; letter-spacing: -0.03em; } .en .flags button { font-size: 13px; letter-spacing: -0.03em; } }
+/* 방에서 안 보이는 것. 영어 이름이 길어서 줄을 바꾼다 */
+.en .mentions tbody th { white-space: normal; font-size: 18px; }
 /* 겹쳐 보기와 방 찍기 */
 .en .first h1 { font-size: clamp(30px, 10vw, 48px); }
 @media (max-width: 999px) { .en .first:not(.scan) .stage { height: clamp(min(260px, 72vw), 100svh - 580px, min(440px, 80vw)); } }
@@ -34,13 +45,15 @@
 /* 잴 수 없을 때도 긴 동네 이름이 잘리지 않게 한다 */
 @media (max-width: 999px) { .en .say p:has(.few) select { font-size: max(16px, 0.7em); } }
 @media (max-width: 700px) { .en .say p:nth-child(n + 3) { font-size: 0.82em; } }
-@media (min-width: 1200px) { .en .dongs { display: grid; grid-template-columns: repeat(4, max-content); justify-items: start; } .en .dongs > span { grid-column: 1 / -1; } }
+@media (min-width: 1200px) { .en .dongs { display: grid; grid-template-columns: repeat(4, max-content); justify-items: start; } .en .dongs > span { grid-column: 1 / -1; } .en .hero .dongs { grid-template-columns: repeat(3, max-content); } }
 /* 이름 아래에 금액을 둔다. 금액은 가운데에서 줄을 바꾸지 않는다. */
 .en .told { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .en .told .pick { width: 100%; padding-inline: 8px; }
 .en .told span { display: block; white-space: nowrap; }
 @media (min-width: 1000px) {
-  .en .rents h1 { font-size: clamp(44px, 5.3vw, 80px); }
+  .en .rents > .in { padding-top: 6px; }
+  .en .rents > .in > h2 { grid-area: title; z-index: 1; width: max-content; max-width: 50vw; margin-top: 40px; font-size: clamp(44px, 5.3vw, 80px); line-height: 1.06; pointer-events: none; }
+  .en .ruler h3 { font-size: 17px; }
   .en .first h1 { font-size: clamp(44px, 4.7vw, 72px); }
   .en .first-say { margin-top: 28px; }
   .en .first-say p { max-width: min(23em, 34vw); margin-top: 16px; }
@@ -51,6 +64,8 @@
   .en .first .basis { margin-top: 10px; }
   .en .dongs { width: min(500px, 36vw); gap: 0 20px; }
   .en .dongs button { min-height: 44px; font-size: 20px; }
+  .en .hero .dongs button { font-size: 24px; }
+  .en .hero .first-act { margin-top: 24px; }
   .en .first .basis { max-width: min(500px, 36vw); }
   .en .first-act .pick.main { padding-inline: 24px; white-space: nowrap; }
   /* 영상 옆의 글이 단추보다 좁게 꺾이지 않게 */
@@ -65,7 +80,7 @@
 }
 /* 낮은 노트북 화면에서도 월세 눈금까지 들어오게 더 줄인다 */
 @media (min-width: 1000px) and (max-height: 820px) {
-  .en .rents h1 { font-size: min(56px, 5.3vw); }
+  .en .rents > .in > h2 { font-size: min(56px, 5.3vw); }
   .en .first h1 { font-size: 50px; }
   .en .first-say { margin-top: 8px; }
   .en .first-say p { margin-top: 10px; }
@@ -171,3 +186,10 @@ main:has(> .en > .scan) + .foot { margin-top: 0; }
   .top[lang="en"] nav { gap: 4px; }
   .en .told span { display: inline-block; }
 }
+/* 중개사에게 보낼 글 아래의 말은 글과 왼쪽을 맞추고, 좁은 화면에서는 단추 글이 한 줄에 들어오게 단추를 넓힌다 */
+.en .letter .note { margin: 8px 0 0 12%; }
+@media (max-width: 359px) { .en .letter .picks, .en .letter .note { margin-left: 0; } }
+@media (min-width: 701px) { .en .mentions.asked-table th:last-child { width: 68%; } }
+@media (min-width: 1000px) { .en .letter .note { margin-left: 0; } }
+/* 작은 휴대폰에서 결과의 두 단추 글이 한 줄에 들어오게 한다 */
+@media (max-width: 359px) { .en .tabs button { padding-inline: 4px; font-size: 16px; } }

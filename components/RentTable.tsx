@@ -21,7 +21,7 @@ function GrownRoom({ words, base, area, most }: { words: RoomWords; base: Base; 
     other={null} name={base.name} written={words.size(area)} letters={words.letters} label={words.picture(base.name, base.corners.length, words.size(area), null)} />;
 }
 
-/** 첫 화면. 방 크기를 정해 두고 동네마다 월세가 얼마인지 줄자에 단다. */
+/** 월세 화면. 방 크기를 정해 두고 동네마다 월세가 얼마인지 줄자에 단다. */
 export function RentTable({ words, base, area, most, top, rows, here, value, basis, note, onArea, onPlace, late, notice, source, seen, children }: {
   words: RoomWords; base: Base;
   /** 지금 재는 넓이와, 계약 자료에 담긴 가장 넓은 방(㎡) */
