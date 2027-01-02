@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { YOUTH_LOAN_CHECKED, YOUTH_LOAN_SOURCE } from "../../lib/loan-facts.ts";
 import { genrankQuestion, Q_JACHI, Q_LOAN } from "../../lib/site-info.ts";
 import { BED, DESK, ENOUGH, NEAR, NEAR_AREA, RENTS, shownDongs } from "../../lib/size.ts";
+import { ASIDE, LOW } from "../../lib/sun.ts";
 import { CONVERSION_RATES, contractsFor, MIN_CONTRACTS, wolse } from "../../lib/verdict.ts";
 import { getAsked, getSite } from "../../lib/load.ts";
 import { ageNote, count, period } from "../../lib/words.ts";
@@ -9,7 +10,7 @@ import { ageNote, count, period } from "../../lib/words.ts";
 export const revalidate = 3600;
 export const metadata: Metadata = {
   title: "계산 방법과 한계",
-  description: "AI가 말한 월세를 어떤 계약과 어떻게 맞춰 보는지, 무엇이 빠져 있는지, 언제 새로 읽는지 적었어요.",
+  description: "AI가 확인하라고 한 것을 어떻게 세는지, 창에 해 드는 시각과 동네 월세를 어떻게 계산하는지, 무엇이 빠져 있는지 적었어요.",
   alternates: { canonical: "/how" },
 };
 
@@ -27,6 +28,19 @@ export default async function How() {
       </section>
 
       <section className="section read">
+        <h2 id="checks">확인할 것은 이렇게 붙여요</h2>
+        <p>방을 비추면 휴대폰 안의 AI가 벽, 천장, 바닥, 창, 문을 찾아요. 이름표는 그 자리에 맞춰 붙여요. 창에는 채광, 천장 구석에는 곰팡이와 누수, 창과 문이 없는 긴 벽에는 소음과 방음이 붙어요. 문이 하나면 도어락과 현관이 붙고, 여럿이면 어느 것이 현관인지 몰라서 붙이지 않아요.</p>
+        <p>이름표는 어디를 봐야 하는지 알려 줄 뿐이에요. 곰팡이가 있는지, 시끄러운지는 카메라로 알 수 없어서 직접 보고 눌러야 해요.</p>
+        <p>AI가 몇 번 말했는지는 GenRank.com 질문 {asked.length}가지의 답에서 세요. “관리비”처럼 살펴볼 것과 “확인하세요”처럼 하라는 말이 한 문장에 같이 있는 답을 세요. <a href="/ask">센 결과와 문장 보기</a></p>
+      </section>
+
+      <section className="section read">
+        <h2 id="sun">창에 해 드는 시각은 이렇게 계산해요</h2>
+        <p>창이 보는 쪽은 휴대폰 나침반으로 찾고, 틀리면 직접 고를 수 있어요. 쇠로 된 문이나 가전 옆에서는 나침반이 어긋날 수 있어요.</p>
+        <p>서울에서 그 달 15일에 해가 있는 쪽과 높이를 10분마다 계산해요. 해가 {LOW}도보다 높고 창 정면에서 옆으로 {ASIDE}도 안쪽에 있으면 바로 든다고 봐요. 앞 건물, 처마, 날씨는 몰라서 빼고 계산해요. 그래서 실제로는 더 짧을 수 있어요.</p>
+      </section>
+
+      <section className="section read">
         <h2 id="rent">동네 월세는 이렇게 재요</h2>
         <p>집 종류가 같고 임대면적이 월세 화면의 방과 {NEAR_AREA}㎡ 안쪽으로 차이 나는 계약을 모아요. 보증금이 저마다 달라서 모두 1,000만 원으로 맞춘 월세로 바꾸고, 줄 세운 가운데 값을 적어요. 그런 계약이 {MIN_CONTRACTS}건보다 적으면 월세를 적지 않아요.</p>
         <p>줄자에 늘 다는 동네는 AI가 많이 말한 곳부터 보고, 예시 방과 크기가 같은 계약이 50건 이상인 앞의 5곳이에요. 깃발은 그 동네의 월세가 가리키는 눈금에 서요.</p>
@@ -38,11 +52,6 @@ export default async function How() {
         <p>보증금을 1,000만 원으로 맞춘 월세가 내 월세와 {NEAR}만 원 안쪽으로 차이 나고 집 종류가 같은 계약을 같은 돈으로 봐요. 그 계약들의 임대면적을 줄 세운 가운데 값이 방 크기예요. 지은 해도 가운데 값이에요. 그런 계약이 {MIN_CONTRACTS}건보다 적으면 재지 않아요.</p>
         <p>처음에는 AI가 가장 최근에 월세를 말한 동네와, AI가 가장 많이 말한 동네를 그 월세로 재요. 낙성대와 서울대입구처럼 동 안에 있는 이름은 그 동을 말한 것으로 세요. 역 이름만 적은 답은 빠질 수 있어요. 구간으로 말했으면 가운데 금액을 쓰고, 보증금은 1,000만 원으로 둬요. 겹쳐 볼 수 있는 동네 {shownDongs(site).length}곳은 AI가 많이 말한 곳부터 보고, 월세를 {RENTS[0]}만 원부터 {RENTS.at(-1)}만 원까지 5만 원씩 바꿔 가며 재서 같은 돈 계약이 {ENOUGH}건 이상인 때가 네 번은 되는 동만 골랐어요. 동네나 돈을 바꾸면 AI가 가장 많이 말한 동네와 견주고, 그 동네를 보고 있으면 그린 곳 중 같은 돈으로 방이 가장 넓은 동네와 견줘요. 몇 건에 휘둘리지 않게 그런 계약이 {ENOUGH}건 이상인 동네에서 먼저 골라요. {site.book.areaMax}㎡보다 넓은 방은 자료에서 빼서, 실제 차이는 이와 다를 수 있어요.</p>
         <p>같은 돈에 방이 넓으면 오래된 집일 때가 많아서 지은 해를 늘 같이 적어요. 역까지 거리, 햇빛, 옵션은 신고 자료에 없어요. 가로와 세로도 없어서 겹쳐 보는 동네 방은 내 방과 같은 모양으로, 친구에게 보내는 그림은 정사각형으로 그렸어요. 보내는 그림 속 침대는 {BED.w}×{BED.h}m, 책상은 {DESK.w}×{DESK.h}m이고 방과 같은 비율이에요. 임대면적에는 부엌과 화장실이 들어 있어서 실제로 남는 바닥은 더 좁아요.</p>
-      </section>
-
-      <section className="section read">
-        <h2>AI가 살펴보라고 한 것은 이렇게 세요</h2>
-        <p>방을 구할 때 물을 만한 GenRank.com 질문 {asked.length}가지의 답을 모아, “관리비”처럼 살펴볼 것과 “확인하세요”처럼 하라는 말이 한 문장에 같이 있는 답을 세요. <a href="/ask">센 결과와 문장 보기</a></p>
       </section>
 
       <section className="section read">
