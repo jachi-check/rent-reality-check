@@ -3,13 +3,14 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { askedLine, askedTotal, type Asked } from "../lib/asked.ts";
 import { areaLines, gapHeadline, gapRows, side } from "../lib/gap.ts";
+import { seenHere } from "../lib/scan/checks.ts";
 import { CEILING } from "../lib/scan/pose.ts";
 import { checkRoom, SAMPLE, type Room } from "../lib/room.ts";
 import { flagDongs, isDong, newestTold, opening, rankOf, rentAt, shownDongs, START_MONEY, startSizes } from "../lib/size.ts";
 import type { ContractBook, GenRankSnapshot } from "../lib/types.ts";
 import { contractsFor, convertedRent, histogram, wolse } from "../lib/verdict.ts";
 import { build } from "../lib/view.ts";
-import { count, dayName, josa, percent, roomLines } from "../lib/words.ts";
+import { count, dayName, josa, percent, roomLines, sunHours } from "../lib/words.ts";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const book = JSON.parse(read("public/rent/seoul.json")) as ContractBook;
@@ -25,6 +26,14 @@ test("README의 살펴보라고 한 답 수는 저장본을 다시 센 값과 �
   has(`질문 ${asked.length}가지의 ${asked[0]!.weeks.length}주 답 ${total.answers}개`);
   has(`관리비가 ${first!.answers}개로 가장 많고 등기부등본이 ${second!.answers}개입니다. 방 크기를 보라고 한 답은 ${size.answers}개이고`);
   has(`| ${askedLine(total)} |`);
+  // 확인하라고 한 것을 방에서 보이는 것과 안 보이는 것으로 나눈 수
+  const times = (of: typeof total.said) => of.reduce((n, s) => n + s.answers, 0), hidden = total.said.filter((s) => s.spot === "질문"), seen = seenHere(total.said).toSorted((a, b) => b.answers - a.answers).slice(0, 4);
+  has(`확인하라고 한 ${times(total.said)}번 가운데 ${times(hidden)}번은`);
+  has(`${total.said.length}가지로 나눠 세면 모두 ${times(total.said)}번이고, 그중 ${times(hidden)}번은 ${hidden.map((s) => s.name).join(", ")}입니다`);
+  has(`방에서 볼 수 있는 것은 ${seen.map((s) => `${s.name} ${s.answers}번`).join(", ")} 차례`);
+  has(`방에서 볼 것 ${seenHere(total.said).length}가지`);
+  has(`창이 어느 쪽인지 보라고 한 답은 ${total.facing}개입니다.** 채광을 확인하라고 한 답이 ${total.said.find((s) => s.topic === "sun")!.answers}개`);
+  has(`남서쪽 창이면 "1월엔 ${sunHours(225, 1).replaceAll("\u2060", "")}"입니다`);
 });
 
 test("README의 숫자는 저장본을 다시 센 값과 같다", () => {
@@ -96,7 +105,7 @@ test("줄자는 1만 원마다 한 칸이고 120만 원 이상은 마지막 칸�
 
 test("README에 옮긴 안내 글과 스타일은 코드에 있는 그대로다", () => {
   const rows = readme.split("\n").filter((l) => l.includes("docs/screenshots/state-"));
-  assert.equal(rows.length, 6);
+  assert.equal(rows.length, 10);
   for (const row of rows) {
     const [, , said, file] = row.split("|");
     // 빈 결과의 글은 부르는 동네 화면에 있다
