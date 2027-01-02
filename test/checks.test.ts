@@ -54,11 +54,11 @@ function ceilingOf(room: Point[], held: number): Edge[] {
     return { kind: "ceiling", turn, reach: far / (CEILING - held), sure: 1, door: false, across: 0, tall: 0, front: turn };
   });
 }
-/** 휴대폰을 세워 들고 turn 쪽을 볼 때 화면에 적히는 글 */
-function written(room: Plan, turn: number, edges = ceilingOf(room.corners, room.held)) {
+/** turn 쪽을 볼 때 화면에 적히는 글. lift는 휴대폰을 위로 든 각도(라디안) */
+function written(room: Plan, turn: number, { edges = ceilingOf(room.corners, room.held), sunny = null as string | null, lift = 0 } = {}) {
   const texts: string[] = [], g = new Proxy({}, { get: (_, key) => (key === "fillText" ? (text: string) => void texts.push(text) : key === "measureText" ? (text: string) => ({ width: text.length * 12 }) : () => {}), set: () => true });
-  const axes = { right: [Math.cos(turn), -Math.sin(turn), 0], up: [0, 0, 1], ahead: [Math.sin(turn), Math.cos(turn), 0] } as View["axes"];
-  drawFound(g as CanvasRenderingContext2D, { axes, focal: 600, width: 390, height: 844, top: 130, bottom: 594 }, [], room, backedBy(room, edges), (size) => `${size}px`, SCAN_WORDS, pinsOf(room).map(({ topic }) => ({ topic, name: topic, count: "", tip: "" })));
+  const axes = { right: [Math.cos(turn), -Math.sin(turn), 0], up: [-Math.sin(turn) * Math.sin(lift), -Math.cos(turn) * Math.sin(lift), Math.cos(lift)], ahead: [Math.sin(turn) * Math.cos(lift), Math.cos(turn) * Math.cos(lift), Math.sin(lift)] } as View["axes"];
+  drawFound(g as CanvasRenderingContext2D, { axes, focal: 600, width: 390, height: 844, top: 130, bottom: 594 }, [], room, backedBy(room, edges), (size) => `${size}px`, SCAN_WORDS, pinsOf(room).map(({ topic }) => ({ topic, name: topic, count: "39번", tip: "" })), () => sunny);
   return texts.filter(Boolean);
 }
 
@@ -71,6 +71,18 @@ test("찍는 화면에는 지금 보는 쪽의 이름표만 뜨고, 창에는 �
   assert.ok(!written(room, -Math.PI / 2).includes("sun"));
 });
 
+test("창 이름표에는 해 드는 시각을 적고, 창이 보는 쪽을 모르면 AI가 말한 횟수를 적는다", () => {
+  const room = plan([at("창", 0.05)]), sunny = "11시부터";
+  assert.ok(written(room, 0, { sunny }).includes(sunny));
+  assert.ok(!written(room, 0, { sunny }).includes("39번"));
+  assert.ok(written(room, 0).includes("39번"));
+  assert.ok(!written(room, -Math.PI / 2, { sunny }).includes(sunny));
+});
+
+test("천장을 보려고 20도 들고 돌아도 창 이름표가 아래의 평면도에 가리지 않는다", () => {
+  assert.ok(written(plan([at("창", 0.05)]), 0, { lift: Math.PI / 9 }).includes("sun"));
+});
+
 test("꺾인 방을 네모로 잘못 짐작하는 동안에는 없는 구석과 벽에 아무것도 붙이지 않는다", () => {
   const bent: Point[] = [[-2, -1.5], [-2, 1.5], [0.6, 1.5], [0.6, 0.2], [2, 0.2], [2, -1.5]], guess = plan([]), edges = ceilingOf(bent, 1.45), backed = backedBy(guess, edges);
   // 네모의 오른쪽 위 구석은 꺾인 벽 뒤에 있어서 안 보인다
@@ -79,9 +91,9 @@ test("꺾인 방을 네모로 잘못 짐작하는 동안에는 없는 구석과 
   assert.ok(backed[0]!.every(Boolean) && backed[3]!.every(Boolean));
   const corner = Math.atan2(2, 1.5), wall = SCAN_WORDS.wall(3);
   assert.ok(written(guess, corner).includes("mold"));
-  assert.ok(!written(guess, corner, edges).includes("mold"));
+  assert.ok(!written(guess, corner, { edges }).includes("mold"));
   assert.ok(written(guess, Math.PI / 2).includes(wall));
-  assert.ok(!written(guess, Math.PI / 2, edges).includes(wall));
+  assert.ok(!written(guess, Math.PI / 2, { edges }).includes(wall));
 });
 
 test("아직 안 본 쪽은 맞는지 어긋나는지 정하지 않는다", () => {

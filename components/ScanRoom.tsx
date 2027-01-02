@@ -79,7 +79,7 @@ function Live({ words, checks, source, note, reader, part, onDone, onTrouble, on
     /** 조금 전까지 휴대폰이 향한 쪽 */
     let poses: Pose[] = [];
     let first: number | null = null, aim: number | null = null, doorSince: number | null = null, hurry = 0, guide: Guide | null = null;
-    let lens = USUAL_LENS, edges: Edge[] = [], plan: Plan | null = null, backed: Backed = [], next = 0;
+    let lens = USUAL_LENS, edges: Edge[] = [], plan: Plan | null = null, backed: Backed = [], north: number | null = null, next = 0;
     const shots: Shot[] = [], frames: Frame[] = [];
 
     const feel = (axes: Axes) => {
@@ -111,6 +111,7 @@ function Live({ words, checks, source, note, reader, part, onDone, onTrouble, on
         plan = frames.length < 8 ? null : planFrom(frames, CEILING, { near: plan && ![12, 18].includes(frames.length) ? plan.shape : undefined });
         // 문을 보려고 더 찍은 사진은 휴대폰을 든 높이가 달라서 견주지 않는다
         if (plan) backed = backedBy(plan, frames.flatMap((f) => (f.extra ? [] : edgesIn(f))));
+        north = source.north();
       }
       // 다 봤다는 말을 읽을 틈을 준다
       await wait(500);
@@ -139,7 +140,7 @@ function Live({ words, checks, source, note, reader, part, onDone, onTrouble, on
       source.keepPace(view, { isLoading: part.current !== null, unread: shots.length - next, round: guide.round, over: guide.over });
 
       const { clientWidth: width, clientHeight: height } = over;
-      drawFound(board(over), { axes: pose.axes, focal: lens * view.videoHeight * Math.max(width / view.videoWidth, height / view.videoHeight), width, height, top: tag.current ? tag.current.getBoundingClientRect().bottom + 25 : 104, bottom: height - (guide.round && !guide.over ? 40 : 250) }, edges, plan, backed, face, words, checks);
+      drawFound(board(over), { axes: pose.axes, focal: lens * view.videoHeight * Math.max(width / view.videoWidth, height / view.videoHeight), width, height, top: tag.current ? tag.current.getBoundingClientRect().bottom + 25 : 104, bottom: height - (guide.round && !guide.over ? 40 : 250) }, edges, plan, backed, face, words, checks, (wall) => (north === null ? null : words.checks.sun(facingOf(plan!, wall, north), new Date().getMonth() + 1)));
       drawMap(board(small), small.clientWidth, { seen: guide.round ? guide.seen.map(() => true) : guide.seen, plan, first, turned });
       // 도는 동안의 숫자는 고리와 같은 것(둘러본 쪽)을 세고, 다 돌면 남은 사진을 읽은 만큼을 센다
       const [doing, share] = part.current !== null ? [words.loading, part.current] : guide.over ? [words.drawing, frames.length / shots.length] : [words.seen, guide.round ? 1 : guide.seen.filter(Boolean).length / SECTORS];

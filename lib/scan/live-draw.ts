@@ -11,6 +11,7 @@ type Spot = [x: number, y: number];
 export type View = { axes: Axes; focal: number; width: number; height: number; top: number; bottom: number };
 type Font = (size: number) => string;
 type Words = Pick<ScanWords, "wall" | "hole">;
+type Sunny = (wall: number) => string | null;
 
 const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** 휴대폰에서 본 자리가 화면의 어디에 오는지. nearest보다 가깝거나 뒤에 있으면 null이다. */
@@ -39,10 +40,10 @@ export function backedBy({ corners, walls, tilt, held }: Plan, edges: Edge[]): B
   });
 }
 
-/** AI가 찾은 선을 카메라 화면의 제자리에 그린다. 방을 찾기 전에는 점, 찾은 뒤에는 방의 모서리와 벽의 길이, 확인할 것의 이름표다. */
-export function drawFound(g: CanvasRenderingContext2D, view: View, edges: Edge[], plan: Plan | null, backed: Backed, font: Font, words: Words, checks: Check[]) {
+/** AI가 찾은 선을 카메라 화면의 제자리에 그린다. 방을 찾기 전에는 점, 찾은 뒤에는 방의 모서리와 벽의 길이, 확인할 것의 이름표다. sunny는 그 벽의 창에 해 드는 시각이고, 창이 보는 쪽을 모르면 null이다. */
+export function drawFound(g: CanvasRenderingContext2D, view: View, edges: Edge[], plan: Plan | null, backed: Backed, font: Font, words: Words, checks: Check[], sunny: Sunny) {
   g.clearRect(0, 0, view.width, view.height);
-  if (plan) return drawWalls(g, view, plan, backed, font, words, checks);
+  if (plan) return drawWalls(g, view, plan, backed, font, words, checks, sunny);
   for (const { kind, turn, reach, sure } of edges) {
     const at = onScreen(view, [Math.sin(turn), Math.cos(turn), (kind === "ceiling" ? 1 : -1) / reach], 0.05);
     if (!at) continue;
@@ -55,7 +56,7 @@ export function drawFound(g: CanvasRenderingContext2D, view: View, edges: Edge[]
   g.globalAlpha = 1;
 }
 
-function drawWalls(g: CanvasRenderingContext2D, view: View, plan: Plan, backed: Backed, font: Font, words: Words, checks: Check[]) {
+function drawWalls(g: CanvasRenderingContext2D, view: View, plan: Plan, backed: Backed, font: Font, words: Words, checks: Check[], sunny: Sunny) {
   const { corners, walls, openings, tilt, held } = plan;
   const [ax, ay] = view.axes.ahead, flat = Math.hypot(ax, ay) || 1;
   const put = ([x, y]: Point, z: number) => { const [u, v] = turnBack(tilt, [x, y]); return onScreen(view, [u - (REACH * ax) / flat, v - (REACH * ay) / flat, z - held], 0.12); };
@@ -91,7 +92,7 @@ function drawWalls(g: CanvasRenderingContext2D, view: View, plan: Plan, backed: 
     g.fillText(text, x, y + 1);
   };
   /** 첫 화면의 방에 붙은 것과 같은 이름표. 점 위에 서고, 천장에 붙은 것은 점 아래로 매달린다 */
-  const pin = ({ name, count }: Check, [x, y]: Spot, hangs: boolean) => {
+  const pin = (name: string, count: string, [x, y]: Spot, hangs: boolean) => {
     const wide = Math.max(...([[name, 17], [count, 14]] as const).map(([text, size]) => { g.font = font(size); return g.measureText(text).width; })) + 22, top = hangs ? y + 16 : y - 75, left = Math.max(8, Math.min(view.width - wide - 8, x - wide / 2));
     if (!isFree(left, Math.min(top, y - 7), left + wide, Math.max(top + 52, y + 7))) return;
     g.fillStyle = INK;
@@ -130,7 +131,7 @@ function drawWalls(g: CanvasRenderingContext2D, view: View, plan: Plan, backed: 
     if (p.topic === "mold" ? !isCorner(p.wall) : p.topic === "noise" && !backed[p.wall]![CUTS / 2]) continue;
     const check = checks.find(({ topic }) => topic === p.topic), hangs = p.high === "천장", at = put(p.at, p.high === "천장" ? tops[p.wall]! : p.high);
     // 화면 위의 안내와 아래의 평면도에 가리지 않는 곳에만 단다
-    if (check && at && at[0] > 20 && at[0] < view.width - 20 && at[1] > view.top - (hangs ? 20 : -72) && at[1] < view.bottom - (hangs ? 72 : 0)) pin(check, at, hangs);
+    if (check && at && at[0] > 20 && at[0] < view.width - 20 && at[1] > view.top - (hangs ? 20 : -72) && at[1] < view.bottom - (hangs ? 72 : 0)) pin(check.name, (p.topic === "sun" && sunny(p.wall)) || check.count, at, hangs);
   }
   for (const { a, b, top, isWhole } of sides) {
     const long = Math.hypot(a[0] - b[0], a[1] - b[1]);

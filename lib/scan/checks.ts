@@ -16,7 +16,7 @@ export function pinsOf(plan: Plan): Pin[] {
   const on = (wall: number, far: number): Point => { const [x, y] = corners[wall]!, [u, v] = corners[(wall + 1) % n]!, long = Math.hypot(u - x, v - y); return [x + ((u - x) * far) / long, y + ((v - y) * far) / long]; };
   // 문이 여럿이면 어느 것이 현관인지 모른다
   const isOnlyDoor = holes.filter(({ name }) => name === "문").length === 1;
-  for (const { name, wall, from, to } of holes) if (name === "창" || isOnlyDoor) pins.push({ topic: name === "창" ? "sun" : "lock", at: on(wall, (from + to) / 2), wall, high: name === "창" ? 1.45 : 1.1 });
+  for (const { name, wall, from, to } of holes) if (name === "창" || isOnlyDoor) pins.push({ topic: name === "창" ? "sun" : "lock", at: on(wall, (from + to) / 2), wall, high: name === "창" ? 1.9 : 1.1 });
   corners.forEach((a, wall) => {
     const b = corners[(wall + 1) % n]!, before = corners[(wall + n - 1) % n]!, long = Math.hypot(b[0] - a[0], b[1] - a[1]);
     // 방 안으로 튀어나온 모서리는 구석이 아니다
