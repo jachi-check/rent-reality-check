@@ -20,10 +20,10 @@ const has = (text: string) => assert.ok(readme.includes(text), `README에 없는
 test("README의 살펴보라고 한 답 수는 저장본을 다시 센 값과 같다", () => {
   const asked = JSON.parse(read("data/asked.json")) as Asked[];
   const total = askedTotal(asked.flatMap((q) => q.weeks));
-  const [first, second] = total.said, last = total.said.at(-1)!;
-  assert.deepEqual([first!.name, second!.name, last.name, total.how], ["관리비", "등기부등본", "방 크기", 0], "README의 이 문단을 다시 써야 한다");
+  const [first, second] = total.said, size = total.said.find((s) => s.topic === "size")!;
+  assert.deepEqual([first!.name, second!.name, total.how], ["관리비", "등기부등본", 0], "README의 이 문단을 다시 써야 한다");
   has(`질문 ${asked.length}가지의 ${asked[0]!.weeks.length}주 답 ${total.answers}개`);
-  has(`관리비가 ${first!.answers}개로 가장 많고 등기부등본이 ${second!.answers}개입니다. 방 크기를 보라고 한 답은 ${last.answers}개로 가장 적고`);
+  has(`관리비가 ${first!.answers}개로 가장 많고 등기부등본이 ${second!.answers}개입니다. 방 크기를 보라고 한 답은 ${size.answers}개이고`);
   has(`| ${askedLine(total)} |`);
 });
 

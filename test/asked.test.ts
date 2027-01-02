@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { ASKED, askedLine, askedTotal, countWeek, type Asked } from "../lib/asked.ts";
+import { ASKED, askedLine, askedTotal, countWeek, type Asked, type Topic } from "../lib/asked.ts";
 import { Q_JACHI } from "../lib/site-info.ts";
 import type { GenRankSnapshot } from "../lib/types.ts";
 
@@ -26,6 +26,39 @@ test("재는 방법을 말한 답을 놓치지 않고, 헛걸음과 첫걸음은
   const how = ["줄자를 가져가서 벽 길이를 재세요.", "방 가로와 세로를 걸음으로 재면 돼요.", "침대가 들어가는지 확인하세요.", "방을 직접 재 보세요."];
   assert.equal(week(...how).how.length, how.length);
   assert.equal(week("헛걸음 보상제를 운영해요.", "첫걸음으로 좋은 앱이에요.", "골목길 가로등을 확인하세요.").how.length, 0);
+});
+
+test("새 항목은 살펴보라는 말만 세고, 낱말만 겹친 말은 세지 않는다", () => {
+  const cases: [Topic, yes: string, no: string][] = [
+    ["sun", "낮에 방문해 채광을 확인하세요.", "직방은 3D 단지 투어, 일조량 확인 등 시각화 기능이 강점이에요."],
+    ["air", "투어 때는 방의 환기를 살펴보세요.", "공기청정기를 확인하세요."],
+    ["lock", "개인 방마다 도어락이 설치되어 있는지 확인하세요.", "현관문을 나서서 회사까지 40분 이내로 동네를 정하세요."],
+    ["mold", "장롱 뒤에 곰팡이 자국이 없는지 살펴보세요.", "장롱 뒤를 살펴보세요."],
+    ["water", "수압과 배수 상태를 살펴보세요.", "수도료를 확인하세요."],
+    ["option", "옵션(세탁기, 냉장고 등)의 작동 여부를 확인하세요.", "풀옵션 여부에 따라 관리비가 달라지니 총비용으로 비교하세요."],
+    ["option", "세탁기·냉장고 같은 옵션을 확인하세요.", "구조, 옵션, 주차 여부를 조건으로 설정하세요."],
+    ["heat", "오래된 건물은 난방 상태를 살펴보세요.", "관리비에 수도, 난방 비용이 포함되는지 확인하세요."],
+    ["heat", "보일러가 작동하는지 확인하세요.", "겨울철 난방비가 추가되는지 확인하세요."],
+    ["illegal", "건축물대장으로 위반건축물 여부를 확인하세요.", "등기부등본과 건축물대장을 컨설턴트와 함께 살펴보는 서비스예요."],
+    ["movein", "전입신고 가능 여부를 확인하세요.", "전입신고 당일에 등기부등본을 다시 확인하세요."],
+  ];
+  for (const [topic, yes, no] of cases) assert.deepEqual([week(yes).said[topic], week(no).said[topic]], [1, 0], `${topic}: ${yes} / ${no}`);
+});
+
+test("창 방향과 낮밤은 따로 센다", () => {
+  const { facing, twice } = week("창문 방향이 북향인지 남향인지 꼭 체크하세요.", "시세 동향을 확인하세요.", "낮과 밤에 각각 방문해 보세요.", "낮뿐만 아니라 밤늦은 시간에 직접 걸어 보세요.", "신길동은 낮과 밤 분위기가 달라요.", "[낮과 밤에 방문해 본 후기](https://example.com)");
+  assert.deepEqual(facing.map((q) => q.modelId), ["m0"]);
+  assert.equal(twice, 2);
+});
+
+test("대표 문장은 다 끝난 짧은 문장이고, 가장 새 주의 것을 쓴다", () => {
+  const at = (day: string, ...texts: string[]) => ({ ...week(...texts), week: day });
+  const long = "방을 볼 때는 낮과 밤에 각각 방문해 채광을 확인하고 창문도 살펴보세요.", short = "낮에 한 번 더 방문해 채광을 확인하세요.";
+  assert.deepEqual(week(long, short, "채광과 밤길과 소음을 직접 체크하기", "채광을 확인하세요.").quotes.sun, { modelId: "m1", text: short });
+  assert.ok(!("sun" in week("채광을 확인하세요.").quotes), "20자가 안 되면 남기지 않는다");
+  const of = (topic: Topic) => askedTotal([at("2026-12-13", short), at("2026-12-20", long), at("2026-12-27", "관리비를 확인하세요.")]).said.find((s) => s.topic === topic)!;
+  assert.deepEqual(of("sun").quote, { modelId: "m0", text: long, week: "2026-12-20" });
+  assert.deepEqual([of("sun").spot, of("heat").quote], ["창", null]);
 });
 
 const asked = read("data/asked.json") as Asked[];
