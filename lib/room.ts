@@ -42,7 +42,7 @@ export function checkRoom(contracts: Contract[], room: Room): RoomCheck {
 
 export const sameRoom = (a: Room, b: Room) => a.place === b.place && a.house === b.house && a.deposit === b.deposit && a.rent === b.rent && a.area === b.area;
 
-/** 첫 화면에서 동네 방을 겹쳐 볼 바탕 방 */
+/** 월세 화면에서 동네 방을 겹쳐 볼 바탕 방 */
 export type BaseRoom = Pick<KeptRoom, "corners" | "holes" | "high" | "area" | "doubt"> & {
   /** 어느 방의 모양인지. 남겨 둔 방이면 그 자리고, 넓이만 알아서 네모로 그리면 null이다. */
   as: KeptRoom["as"] | "sample" | null;

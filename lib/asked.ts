@@ -76,9 +76,13 @@ const TWICE = /^(?!\[).*낮(?:과|·|뿐만? 아니라|에만 보지 말고,)\s*
 const sentences = (text: string) => text.split(/(?<=[.!?])\s+|\n+/).map((s) => s.replace(/\*\*|`|^[\s*#>|-]+|\s*\[[\d, ]+\]/g, "").trim()).filter(Boolean);
 const told = (said: RegExp, s: string) => said.test(s) && LOOK.test(s) && !FEATURE.test(s);
 const tells = (topic: Topic) => (s: string) => told(TOPICS[topic].said, s) && !NOT[topic]?.test(s);
-/** 대표 문장이 될 만한 20~80자의 다 끝난 문장. 짧을수록 그 항목만 말해서 짧은 것을 먼저 쓴다 */
+/** 대표 문장이 될 만한 20~80자의 다 끝난 문장 */
 const WHOLE = /^.{18,78}[가-힣]\.$/;
-const shorter = (a: Quote, b: Quote) => a.text.length - b.text.length;
+/** 여럿이 같이 사는 집이나 앱의 검색 조건에만 맞는 말은 대표로 삼지 않는다 */
+const APART = /공용|공유|청소|개인 방|개인실|여성 전용|함께 [사살]|외부인|식사|기숙|고시원|원룸텔|[셰쉐]어|코리빙|지점|필터|앱/;
+/** 한 문장이 살펴볼 것을 몇 가지나 말하는지. 하나만 말한 문장이 그 항목을 가장 잘 보여 준다 */
+const width = ({ text }: Quote) => topics.filter((t) => TOPICS[t].said.test(text)).length;
+const byFocus = (a: Quote, b: Quote) => width(a) - width(b) || a.text.length - b.text.length;
 
 export function countWeek({ week, answers }: QuestionWeek): AskedWeek {
   const split = answers.map(({ modelId, text }) => ({ modelId, lines: sentences(text) }));
@@ -86,7 +90,7 @@ export function countWeek({ week, answers }: QuestionWeek): AskedWeek {
     const text = lines.find(test);
     return text ? [{ modelId, text }] : [];
   });
-  const best = (t: Topic) => split.flatMap(({ modelId, lines }) => lines.filter((s) => WHOLE.test(s) && tells(t)(s)).map((text) => ({ modelId, text }))).sort(shorter)[0];
+  const best = (t: Topic) => split.flatMap(({ modelId, lines }) => lines.filter((s) => WHOLE.test(s) && !APART.test(s) && tells(t)(s)).map((text) => ({ modelId, text }))).sort(byFocus)[0];
   return {
     week,
     answers: answers.length,
@@ -103,10 +107,10 @@ export function countWeek({ week, answers }: QuestionWeek): AskedWeek {
 export const askedLine = ({ answers, how }: AskedTotal) => `AI 답 ${answers}개 중 방 재는 방법을 알려 준 답은 ${how ? `${how}개예요` : "없어요"}`;
 
 export type AskedTotal = { answers: number; how: number; facing: number; twice: number; said: { topic: Topic; name: string; spot: Spot; answers: number; quote: (Quote & { week: string }) | null }[] };
-/** 많이 말한 것부터. quote는 대표 문장이 있는 가장 새 주의 것 */
+/** 많이 말한 것부터. quote는 그 항목만 말한 문장이고, 그런 문장이 여러 주에 있으면 가장 새 주의 것 */
 export function askedTotal(weeks: AskedWeek[]): AskedTotal {
   const sum = (of: (w: AskedWeek) => number) => weeks.reduce((a, w) => a + of(w), 0);
-  const newest = (t: Topic) => weeks.flatMap(({ week, quotes: { [t]: q } }) => (q ? [{ ...q, week }] : [])).sort((a, b) => b.week.localeCompare(a.week) || shorter(a, b))[0] ?? null;
+  const newest = (t: Topic) => weeks.flatMap(({ week, quotes: { [t]: q } }) => (q ? [{ ...q, week }] : [])).sort((a, b) => width(a) - width(b) || b.week.localeCompare(a.week))[0] ?? null;
   return {
     answers: sum((w) => w.answers),
     how: sum((w) => w.how.length),

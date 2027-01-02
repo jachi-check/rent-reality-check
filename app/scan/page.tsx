@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default async function Scan() {
   const site = await getSite();
-  // 첫 화면에서 들고 온 것이 없으면 첫 화면이 처음 보여 주는 돈과 동네로 견준다
+  // 월세 화면에서 들고 온 것이 없으면 월세 화면이 처음 보여 주는 돈과 동네로 견준다
   const { money, sizes, here } = opening(site, newestTold(site.claims)), shown = new Set(shownDongs(site).map(({ name }) => name));
   return <ScanRoom money={money} dongs={sizes.filter((d) => shown.has(d.name))} first={here.name} places={site.places.map(({ name, place }) => ({ name, place }))}
     source={<><p>{keep(`견줄 동네는 AI 답 ${site.jachi.reduce((n, { answers }) => n + answers.length, 0)}개가 추천한 곳이에요.`)}</p><GenRankSource since={site.weeks.at(-1)} week={site.week} question={Q_JACHI} /></>} />;

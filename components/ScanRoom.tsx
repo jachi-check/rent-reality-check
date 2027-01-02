@@ -202,7 +202,7 @@ export function ScanRoom({ words: mine = WORDS, money, dongs, first, places, sou
   const [isSample, setIsSample] = useState(false);
   const words: Words = isSample ? { ...mine, ...mine.example } : mine;
   const [picked, setPicked] = useState<string | null>(first);
-  /** 첫 화면에서 주소의 # 뒤에 들고 온 동네와 돈 */
+  /** 월세 화면에서 주소의 # 뒤에 들고 온 동네와 돈 */
   const [came, setCame] = useState<Shared | null>(null);
   const { file, load } = useBook();
   const source = step.at === "live" ? step.source : null;
@@ -228,7 +228,7 @@ export function ScanRoom({ words: mine = WORDS, money, dongs, first, places, sou
     scrollTo(0, 0);
   }, [step.at]);
 
-  const from = came ?? { ...money, here: first, there: "-" }, quit = came ? words.link(came) : words.home;
+  const from = came ?? { ...money, here: first, there: "-" }, quit = came ? words.link(came) : words.start;
   // 들고 온 동네를 맨 앞에 세우고 들고 온 돈으로 다시 잰다. 계약 파일은 찍는 동안 받는다
   const rows = useMemo((): SizeRow[] | null => {
     if (!came) return dongs;
@@ -331,7 +331,7 @@ function Measured({ words, result: { frames, plan, high }, home, back, dongs, pi
   words: Words; result: Result; /** 들고 돌아갈 동네와 돈 */ home: Shared; /** 예시 방이면 넓이를 들고 가지 않고 돌아갈 주소 */ back: string | null; /** 모두 크기를 잰 곳이다. */ dongs: SizeRow[]; picked: SizeRow | null; /** 겹친 동네가 없을 때 하는 말 */ ask: string; title: React.Ref<HTMLHeadingElement>; source?: React.ReactNode;
   /** 계약 파일을 못 받았을 때만 있다 */ onReload: (() => void) | null; onPick: (name: string | null) => void; onHigh: (high: number) => void; onShape: (as: Choice) => void; onAgain: () => void;
 }) {
-  // 첫 화면에 들고 가는 넓이와 같은 숫자로 평수를 적는다
+  // 월세 화면에 들고 가는 넓이와 같은 숫자로 평수를 적는다
   const { corners, known, shape } = plan, area = Math.round(plan.area * 10) / 10, holes = useMemo(() => holesOf(plan), [plan]);
   const wide = (axis: 0 | 1) => { const list = corners.map((p) => p[axis]); return words.metres(Math.max(...list) - Math.min(...list)); };
   const kind = shape.awayA ? words.slanted : shape.deepA ? words.nook : corners.length > 4 ? words.bent : "", as: Choice = corners.length > 4 ? "네모" : "꺾임";

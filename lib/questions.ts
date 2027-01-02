@@ -39,6 +39,16 @@ const QUESTIONS: Question[] = [
     ask: () => "관리비가 얼마이고 무엇이 포함돼 있는지 알려 주실 수 있을까요?",
   },
   {
+    id: "papers", when: "visit", applies: always,
+    text: () => "등기부등본과 건축물대장을 보여 달라고 하세요. 집에 걸린 빚과 위반건축물인지가 나와요.",
+    ask: () => "등기부등본과 건축물대장을 미리 볼 수 있을까요?",
+  },
+  {
+    id: "insured", when: "visit", applies: always,
+    text: () => "보증금 반환 보증에 가입할 수 있는 집인지, 전입신고가 되는지 물어보세요.",
+    ask: () => "보증금 반환 보증에 가입할 수 있고 전입신고도 되는 집인가요?",
+  },
+  {
     id: "cheap", when: "visit", applies: (ctx) => (rentOf(ctx)?.share ?? 1) <= 0.25,
     text: (ctx) => `이 동네 ${rentOf(ctx)!.of}계약 중 ${percent(rentOf(ctx)!.share)}만 이보다 싸요. 반지하나 옥탑인지, 월세가 이 금액인 까닭이 있는지 물어보세요.`,
     ask: () => "방이 반지하나 옥탑인지, 월세가 이 금액인 까닭이 있는지 여쭤봐도 될까요?",

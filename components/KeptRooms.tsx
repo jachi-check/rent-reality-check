@@ -51,7 +51,7 @@ export function KeepRoom({ words: { kept: words, keep }, scanned, id, onKeep }: 
   );
 }
 
-/** 첫 화면의 맨 아래에 남겨 둔 방을 나란히 적는 표. 하나도 없을 때도 자리를 보여 준다. */
+/** 월세 화면의 맨 아래에 남겨 둔 방을 나란히 적는 표. 하나도 없을 때도 자리를 보여 준다. */
 export function SeenRooms({ words: { table: { seen }, size, keep }, kept, rooms, href }: { words: RoomWords; kept: Pick<ScanWords, "keptName" | "kept">; rooms: KeptRoom[]; /** 남겨 둔 방을 겹쳐 보는 주소 */ href: string }) {
   const n = seenRooms(rooms).length;
   return (
@@ -77,7 +77,7 @@ export function KeptRooms({ words }: { words: ScanWords }) {
   /** 누른 방. 아직 안 눌렀으면 맨 앞의 방과 가장 나중에 본 방을 겹쳐 둔다 */
   const [pressed, setPressed] = useState<string[] | null>(null);
   const box = useRef<HTMLElement>(null), shown = rooms.length > 0;
-  // 첫 화면의 링크로 왔으면 여기까지 내려온다. 남겨 둔 방은 화면이 열린 뒤에 읽으므로 주소의 #로는 못 온다
+  // 월세 화면의 링크로 왔으면 여기까지 내려온다. 남겨 둔 방은 화면이 열린 뒤에 읽으므로 주소의 #로는 못 온다
   useEffect(() => { if (shown && new URLSearchParams(location.search).has("kept")) box.current!.scrollIntoView(); }, [shown]);
 
   const picked = rooms.filter(({ id }) => pressed?.includes(id)), pair = picked.length ? picked : [...rooms.slice(0, 1), ...rooms.slice(1).slice(-1)];

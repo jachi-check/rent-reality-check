@@ -2,14 +2,16 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { gapAxis, gapHeadline, type GapRow } from "./gap.ts";
+import { LOOK, spotOn } from "./look.ts";
 import { areaOf, drawPlan, layPlan, likeRoom, smallFirst, type Shape } from "./model-room.ts";
 import { baseRoom } from "./room.ts";
 import { SITE_NAME, TAPE_MAX } from "./site-info.ts";
+import type { Vec } from "./scan/pose.ts";
 import type { Money, SizeRow } from "./size.ts";
 import type { ContractBook } from "./types.ts";
 import { contractsFor, histogram, wolse } from "./verdict.ts";
 import type { Checked } from "./view.ts";
-import { count, percent, ROOM_WORDS, SCAN_WORDS } from "./words.ts";
+import { count, LOOK_WORDS, percent, ROOM_WORDS, SCAN_WORDS } from "./words.ts";
 
 export const ogSize = { width: 1200, height: 630 };
 
@@ -78,7 +80,7 @@ const ROOMS = {
   paid: ({ deposit, rent }: Money) => [`보증금 ${deposit}에 월세 ${rent}인 방`],
   letters: { title: 82, badge: 40, name: 40, size: 95, gap: 8 },
 };
-/** 첫 화면처럼 예시 방 위에 같은 돈으로 계약된 동네 방을 겹친 그림 */
+/** 월세 화면처럼 예시 방 위에 같은 돈으로 계약된 동네 방을 겹친 그림 */
 export async function roomsImage(money: Money, here: SizeRow, words: typeof ROOMS = ROOMS) {
   const base = baseRoom(null, []), mine = areaOf(base.corners), area = here.room!.area, plan = layPlan(base.corners, base.high, base.holes);
   const [floor, tag] = smallFirst([{ name: words.sample, area: mine, size: words.size(base.area) }, { name: words.name(here.name), area, size: words.size(area) }]);
@@ -107,6 +109,33 @@ export async function roomsImage(money: Money, here: SizeRow, words: typeof ROOM
           {words.paid(money).map((line) => <div key={line}>{line}</div>)}
           <div style={{ fontSize: 50, marginTop: words.letters.gap }}>{words.site}</div>
         </div>
+      </div>
+    ),
+    await options(),
+  );
+}
+
+/** 첫 화면의 예시 방과 이름표. 그림(app/look-room.jpg)은 첫 화면을 660×630으로 연 것이라 이름표가 같은 자리에 붙는다. */
+export async function lookImage(tags: { name: string; count: string; at: Vec }[], words: { title: string[]; open: string; site: string } = { ...LOOK_WORDS, site: SITE_NAME }) {
+  const wide = 660, high = ogSize.height, room = await readFile(join(process.cwd(), "app/look-room.jpg"), "base64");
+  return new ImageResponse(
+    (
+      <div style={{ ...sheet, background: TAPE }}>
+        {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
+        <img width={wide} height={high} src={`data:image/jpeg;base64,${room}`} style={{ position: "absolute", right: 0, top: 0 }} />
+        {tags.flatMap(({ name, count, at }) => {
+          // 천장에 붙은 것은 점 아래로 매달린다
+          const [right, down] = spotOn(LOOK.yaw, LOOK.pitch, at)!, x = 1200 - wide / 2 + (right * high) / 100, y = high / 2 + (down * high) / 100, hang = at[2] > 0.8;
+          return [
+            <div key={`${name} 대`} style={{ position: "absolute", left: x - 2, top: hang ? y : y - 32, width: 4, height: 32, background: INK }} />,
+            <div key={`${name} 점`} style={{ position: "absolute", left: x - 11, top: y - 11, width: 22, height: 22, borderRadius: 11, border: `4px solid ${INK}`, background: TAPE }} />,
+            <div key={name} style={{ position: "absolute", left: x - 160, width: 320, ...(hang ? { top: y + 30 } : { bottom: high - y + 30 }), display: "flex", justifyContent: "center" }}>
+              <div style={{ display: "flex", flexDirection: "column", padding: "10px 18px 12px", borderRadius: 12, background: INK, color: "#fff", fontSize: 34, lineHeight: 1.2 }}>{name}<div style={{ color: TAPE, fontSize: 25 }}>{count}</div></div>
+            </div>,
+          ];
+        })}
+        <div style={{ position: "absolute", left: SIDE, top: 60, display: "flex", flexDirection: "column", fontSize: 62, lineHeight: 1.18 }}>{words.title.map((line) => <div key={line}>{line}</div>)}</div>
+        <div style={{ position: "absolute", left: SIDE, bottom: 52, fontSize: 50, lineHeight: 1 }}>{words.site}</div>
       </div>
     ),
     await options(),

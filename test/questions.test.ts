@@ -10,7 +10,7 @@ const ids = (r: Room | null, check: RoomCheck | null = null) => questionsFor({ r
 const text = (id: string, ctx: Ctx) => questionsFor(ctx).find((q) => q.id === id)!.text(ctx);
 
 test("빈 종이에는 숫자를 몰라도 되는 물어볼 것이 모두 나온다", () => {
-  assert.deepEqual(ids(null), ["fee", "swap", "measure", "registry", "refund", "report", "movein"]);
+  assert.deepEqual(ids(null), ["fee", "papers", "insured", "swap", "measure", "registry", "refund", "report", "movein"]);
   assert.match(text("report", { room: null, check: null, contracted }), /넘거나 .* 넘으면/);
 });
 
@@ -45,8 +45,10 @@ test("중개사에게 보낼 글에는 방을 볼 때 물어볼 것만 담고, �
   assert.equal(brokerMessage({ room: room({ rent: 70 }), check: share(0.8), contracted }), `안녕하세요. 봉천동 보증금 1,000만 원에 월세 70만 원인 방을 보러 가기 전에 여쭤볼 것이 있어 연락드렸습니다.
 
 1. 관리비가 얼마이고 무엇이 포함돼 있는지 알려 주실 수 있을까요?
-2. 2025년 10월부터 12월까지 맺고 신고한 이 동네 월세 계약을 찾아보니, 보증금을 1,000만 원으로 맞췄을 때 가운데 값은 월 52만 원이고 이 방은 월 45만 원이었습니다. 월세를 조금 내려 주실 수 있을까요?
-3. 보증금을 500만 원 올리면 월세를 얼마나 내려 주실 수 있을까요?
+2. 등기부등본과 건축물대장을 미리 볼 수 있을까요?
+3. 보증금 반환 보증에 가입할 수 있고 전입신고도 되는 집인가요?
+4. 2025년 10월부터 12월까지 맺고 신고한 이 동네 월세 계약을 찾아보니, 보증금을 1,000만 원으로 맞췄을 때 가운데 값은 월 52만 원이고 이 방은 월 45만 원이었습니다. 월세를 조금 내려 주실 수 있을까요?
+5. 보증금을 500만 원 올리면 월세를 얼마나 내려 주실 수 있을까요?
 
 확인 부탁드립니다. 감사합니다.`);
   assert.match(brokerMessage({ room: null, check: null, contracted }), /^안녕하세요\. 방을 보러 가기 전에/);

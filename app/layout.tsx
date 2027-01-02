@@ -8,8 +8,8 @@ const font = localFont({ src: "./fonts/JachiSans.woff2", variable: "--font", wei
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: `${SITE_NAME} | 내 방 크기면 동네마다 월세가 얼마일까`, template: `%s | ${SITE_NAME}` },
-  description: "방 크기를 정하거나 휴대폰으로 방을 찍으면, 그 크기의 방이 서울 동네마다 월세 얼마에 계약됐는지 보여 줘요. AI가 추천한 동네와 AI가 말한 월세를 신고된 계약에 대 봐요.",
+  title: { default: `${SITE_NAME} | 자취방을 비추면 확인할 것이 붙어요`, template: `%s | ${SITE_NAME}` },
+  description: "방 보러 가서 휴대폰으로 한 바퀴 비추면 AI가 창, 문, 벽, 천장을 찾아 확인할 것을 이름표로 붙여요. 평면도와 창에 해 드는 시각, 같은 크기 방의 동네별 월세도 보여 줘요.",
   openGraph: { siteName: SITE_NAME, locale: "ko_KR", type: "website" },
 };
 export const viewport: Viewport = { themeColor: "#ffd21f" };
@@ -22,8 +22,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="in">
             <Link href="/" className="name">{SITE_NAME}</Link>
             <nav aria-label="주요 메뉴">
-              <Link href="/q/realestate-best-general">AI가 말한 월세</Link>
-              <Link href="/n">동네</Link>
+              <Link href="/rent">동네 월세</Link>
+              <Link href="/q/realestate-best-general">AI 답</Link>
               <Link href="/how">계산 방법</Link>
             </nav>
           </div>

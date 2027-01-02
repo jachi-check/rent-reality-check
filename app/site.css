@@ -156,7 +156,79 @@ time { white-space: nowrap; }
 .section > * + * { margin-top: 18px; }
 .plain { background: var(--pale); margin-top: 80px; padding-bottom: 80px; }
 
-/* 첫 화면. 방 크기를 바꾸면 그 크기의 월세를 단 깃발이 줄자 위를 옮겨 간다. */
+/* 첫 화면. 예시 방 가운데에 서서 둘러본다. 초점 거리(70cqh)는 lib/look.ts의 FOCAL과 같다. */
+.hero { background: var(--tape); overflow: hidden; padding-bottom: 32px; }
+.hero h1 { font: 800 clamp(34px, 10.2vw, 48px)/1.12 var(--title); letter-spacing: -0.04em; margin: 4px 0 14px; }
+/* 446px은 제목, 이름 줄, 할 일, 찍기 단추의 자리. 단추까지 첫 화면에 들어온다. */
+.look { position: relative; margin-inline: calc(var(--side) * -1); container-type: size; height: clamp(200px, 100svh - 446px, 440px); overflow: hidden; background: #e9e4d8; perspective: 70cqh; touch-action: pan-y; cursor: grab; user-select: none; }
+.look:active { cursor: grabbing; }
+.cube { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; will-change: transform; }
+.cube img { position: absolute; left: -505px; top: -505px; width: 1010px; height: 1010px; max-width: none; backface-visibility: hidden; pointer-events: none; }
+/* 이름표는 제자리의 점 위에 선다 */
+.look-tag { position: absolute; translate: -50% -100%; margin-top: 7px; padding: 0 0 30px; border: 0; background: none; color: #fff; }
+.look-tag span { display: block; padding: 6px 11px 7px; border-radius: 8px; background: var(--ink); font-size: 16px; font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; white-space: nowrap; text-align: left; }
+.look-tag small { display: block; font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--tape); }
+.look-tag::before { content: ""; position: absolute; left: 50%; bottom: 7px; width: 3px; height: 24px; margin-left: -1.5px; background: var(--ink); }
+.look-tag::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 14px; height: 14px; margin-left: -7px; border: 3px solid var(--ink); border-radius: 50%; background: var(--tape); }
+/* 천장에 붙은 것은 점 아래로 매달려서 구석이 보이게 한다 */
+.look-tag.hang { translate: -50% 0; margin-top: -7px; padding: 30px 0 0; }
+.look-tag.hang::before { top: 7px; bottom: auto; }
+.look-tag.hang::after { top: 0; bottom: auto; }
+.look-tag.on { z-index: 1; color: var(--ink); }
+.look-tag.on span { background: var(--tape); box-shadow: inset 0 0 0 3px var(--ink); }
+.look-tag.on small { color: var(--ink); }
+/* 그림이 낮은 작은 휴대폰에서는 이름만 남긴다 */
+@container (max-height: 270px) { .look-tag { padding-bottom: 20px; } .look-tag.hang { padding: 20px 0 0; } .look-tag::before { height: 14px; } .look-tag small { display: none; } .look-tag span { padding: 3px 9px 4px; font-size: 15px; } }
+.look-hint { position: absolute; left: 50%; bottom: 8px; translate: -50% 0; padding: 3px 10px; border-radius: 6px; background: rgb(23 21 15 / 0.72); color: #fff; font-size: 13px; font-weight: 600; line-height: 1.5; white-space: nowrap; pointer-events: none; }
+@container (max-height: 270px) { .look-hint { left: auto; right: 12px; translate: none; } }
+.look-names { margin-top: 2px; }
+.look-names button { font-size: 20px; }
+.look-say { min-height: 94px; }
+.look-say p:first-child { font-size: 18px; font-weight: 700; line-height: 1.45; letter-spacing: -0.02em; }
+.look-say :is(blockquote, p + p) { margin-top: 4px; font-size: 14px; line-height: 1.5; color: #4a3b00; }
+.hero .first-act { margin-top: 10px; }
+@media (min-width: 1000px) {
+  .hero { padding: 28px 0 56px; }
+  .hero > .in { display: grid; grid-template: repeat(4, auto) 1fr / minmax(0, 5fr) minmax(0, 7fr); column-gap: 56px; }
+  .hero > .in > * { grid-area: auto / 1; }
+  .hero h1 { margin: 20px 0 22px; font-size: clamp(44px, 4.4vw, 62px); }
+  .hero > .in > .look { grid-area: 1 / 2 / -1 / 3; }
+  .hero > .in > .basis { align-self: end; }
+  .look { height: clamp(440px, 100svh - 150px, 660px); margin-inline: 0; border-radius: 14px; }
+  .hero .dongs { display: grid; grid-template-columns: repeat(2, max-content); width: auto; }
+  .hero .dongs button { text-align: left; }
+  .look-say { min-height: 112px; margin-top: 8px; }
+  .look-say p:first-child { font-size: 19px; }
+  .look-say :is(blockquote, p + p) { font-size: 15px; }
+}
+
+.home-rooms { padding-block: 28px 48px; }
+.unseen { margin-top: 0; }
+.unseen > .in { padding-top: 56px; }
+.unseen .source { margin-top: 12px; }
+.home-rooms .seen { margin: 0; }
+/* 중개사에게 보낼 글은 보낸 문자처럼 오른쪽에 선다 */
+.letter > p:first-child { margin-left: 12%; padding: 14px 16px; border-radius: 16px 16px 4px 16px; background: var(--tape); font-size: 16px; line-height: 1.6; white-space: pre-line; }
+.letter .picks { margin: 12px 0 0 12%; }
+.letter .pick { flex: 1; text-align: center; font-weight: 600; }
+.same-size ul { list-style: none; border-bottom: 1px solid var(--line); }
+.same-size li { border-top: 1px solid var(--line); }
+.same-size li a { display: flex; justify-content: space-between; align-items: baseline; min-height: 56px; padding: 12px 0; font-size: 19px; text-decoration: none; }
+.same-size li a::after { content: none; }
+.same-size b { font: 800 26px/1.2 var(--title); letter-spacing: -0.03em; }
+@media (min-width: 1000px) {
+  .unseen > .in { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: 72px; }
+  .unseen h2 { grid-column: 1 / -1; }
+  .letter > p:first-child, .letter .picks { margin-left: 0; }
+  .hero ~ .more ul { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 40px; border: 0; }
+  .same-size { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: 72px; align-items: start; }
+  .same-size > * { grid-column: 1; }
+  .same-size > ul { grid-area: 1 / 2 / span 5 / 3; margin-top: 0; }
+}
+
+@media (min-width: 1200px) { .hero .dongs { grid-template-columns: repeat(3, max-content); } .look-say p:first-child { font-size: 22px; } }
+
+/* 월세 화면. 방 크기를 바꾸면 그 크기의 월세를 단 깃발이 줄자 위를 옮겨 간다. */
 .rents { background: var(--tape); overflow: hidden; }
 .rents > .in { padding-top: 6px; padding-bottom: 36px; }
 /* 506px은 제목, 넓이, 줄자, 찍기 단추의 자리. 단추까지 첫 화면에 들어온다. */

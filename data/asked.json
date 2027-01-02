@@ -81,7 +81,7 @@
      },
      "fee": {
       "modelId": "openai/gpt-6-luna",
-      "text": "방을 볼 땐 귀가 동선의 밝기, 창문·환기, 누수 흔적, 관리비에 포함되는 항목도 확인하세요."
+      "text": "우선 하나만 고르라면, 직장 위치를 모를 때는 봉천동부터 살펴보되, 월세만 보지 말고 관리비까지 더한 총액으로 비교하는 걸 권해요."
      }
     },
     "size": [],
@@ -265,8 +265,8 @@
       "text": "검색 결과는 주로 커뮤니티 글과 부동산 블로그라 최신 시세와 치안은 직접 확인하셔야 합니다."
      },
      "noise": {
-      "modelId": "serpapi/google-ai-mode",
-      "text": "수압, 배수, 방음, 채광은 계약 전 낮과 밤에 직접 체크하기."
+      "modelId": "serpapi/naver-ai-mode",
+      "text": "다만 봉천동 고지대의 경사와 신림역 번화가의 소음을 살펴봐야 하고, 오래된 건물은 시설 상태를 꼼꼼히 비교하는 편이 좋아요."
      },
      "water": {
       "modelId": "serpapi/google-ai-mode",
@@ -392,8 +392,8 @@
       "text": "옵션 및 수압 체크: 방을 볼 때 수압, 곰팡이 흔적, 벌레 유입 가능성, 세탁기·에어컨 작동 여부를 꼼꼼히 체크하세요."
      },
      "fee": {
-      "modelId": "anthropic/claude-haiku-5.5",
-      "text": "풀옵션 여부에 따라 가전·가구 비용이 크게 달라지므로 관리비와 함께 비교하세요."
+      "modelId": "serpapi/google-ai-overview",
+      "text": "합리적인 예산 설정: 월급의 30%를 넘지 않는 선에서 월세와 관리비를 설정하는 것이 좋습니다."
      },
      "deed": {
       "modelId": "google/gemini-3.6-flash",
@@ -436,8 +436,8 @@
     },
     "quotes": {
      "noise": {
-      "modelId": "openai/gpt-6-luna",
-      "text": "방을 볼 땐 낮뿐 아니라 퇴근 시간대에 역에서 집까지 직접 걸어보고, 관리비에 포함된 항목과 곰팡이·수압·방음도 확인하는 걸 추천해요."
+      "modelId": "serpapi/naver-ai-mode",
+      "text": "다만 오래된 다세대 주택과 좁은 골목, 유흥가 인접 구간이 섞여 있으므로 계약 전에 건물 상태와 야간 소음을 직접 살펴보는 편이 좋습니다."
      },
      "mold": {
       "modelId": "openai/gpt-6-luna",
@@ -448,8 +448,8 @@
       "text": "방을 볼 땐 낮뿐 아니라 퇴근 시간대에 역에서 집까지 직접 걸어보고, 관리비에 포함된 항목과 곰팡이·수압·방음도 확인하는 걸 추천해요."
      },
      "fee": {
-      "modelId": "anthropic/claude-haiku-5.5",
-      "text": "풀옵션 여부에 따라 관리비와 생활비 차이가 크므로, 관리비를 포함한 총비용으로 비교하세요."
+      "modelId": "serpapi/naver-ai-mode",
+      "text": "다만 제공된 자료만으로는 구체적인 월세 수준이 확인되지 않으므로, 실제 매물의 보증금과 관리비를 포함한 총액을 비교해야 합니다."
      },
      "deed": {
       "modelId": "serpapi/naver-ai-mode",
@@ -495,8 +495,8 @@
       "text": "집 보러 갈 때는 월세뿐 아니라 관리비·공과금, 밤길과 공동현관 보안, 역까지 실제 도보 시간도 확인하세요."
      },
      "night": {
-      "modelId": "serpapi/google-ai-mode",
-      "text": "고려할 점: 원룸 밀집 지역이라 저층 주택은 방음이나 치안을 꼼꼼히 확인해야 합니다."
+      "modelId": "google/gemini-3.6-flash",
+      "text": "단점: 언덕길이나 원룸 밀집 지역이 많아 밤길 치안(골목길)을 사전 확인하는 것이 좋습니다."
      },
      "noise": {
       "modelId": "serpapi/google-ai-mode",
@@ -519,8 +519,8 @@
       "text": "다만 오래된 건물이 많아 실제 방문할 때 채광과 누수, 난방 상태를 꼼꼼히 살펴보는 편이 좋습니다."
      },
      "fee": {
-      "modelId": "anthropic/claude-haiku-5.5",
-      "text": "풀옵션(가전·가구 포함) 여부에 따라 관리비와 초기 비용이 크게 달라지니 총비용으로 비교하세요."
+      "modelId": "openai/gpt-6-luna",
+      "text": "단, 같은 동네도 역세권·건물 상태·관리비에 따라 체감 비용이 크게 달라서 실제 매물 조건을 비교해야 합니다."
      }
     },
     "size": [
@@ -560,10 +560,6 @@
      "movein": 0
     },
     "quotes": {
-     "size": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "다만 원룸텔은 일반 원룸과 공간 구조가 다를 수 있으니, 계약 전에 방 크기와 시설을 확인하는 편이 좋아요."
-     },
      "fee": {
       "modelId": "openai/gpt-6-luna",
       "text": "계약할 때 중개대상물 확인·설명서를 받고, 관리비 항목도 구체적으로 확인하는 게 좋습니다."
@@ -610,11 +606,7 @@
     "quotes": {
      "deed": {
       "modelId": "serpapi/naver-ai-mode",
-      "text": "계약 전에는 건축물대장으로 위반건축물 여부와 해당 호수의 용도를 확인하고, 등기부등본으로 소유자와 근저당을 살펴보세요."
-     },
-     "insurance": {
-      "modelId": "openai/gpt-6-luna",
-      "text": "전세나 보증금이 큰 계약이라면 HUG 안심전세 앱에서 시세, 임대인 정보, 보증 가입 가능 여부 등을 확인해 보세요."
+      "text": "피터팬의 좋은방 구하기에서 직거래 매물을 봤다면, 중개수수료를 아끼는 것보다 등기부등본과 계약 당사자를 확인하는 것을 우선하세요."
      },
      "illegal": {
       "modelId": "serpapi/naver-ai-mode",
@@ -676,8 +668,8 @@
       "text": "관리비의 경우, 단순히 명시된 금액 외에 전기, 수도, 가스 등 별도 납부 항목이 있는지 꼼꼼히 확인해야 합니다."
      },
      "deed": {
-      "modelId": "openai/gpt-6-luna",
-      "text": "계약 전에는 중개사무소의 등록 여부를 조회하고, 등기부등본·건축물대장·임대인 정보를 확인하세요."
+      "modelId": "serpapi/naver-ai-overview",
+      "text": "계약 전에는 반드시 등기부등본을 확인하여 소유자가 일치하는지, 근저당권 설정 여부를 살펴보는 것이 보증금을 안전하게 지키는 핵심입니다."
      },
      "insurance": {
       "modelId": "serpapi/naver-ai-mode",
@@ -766,8 +758,8 @@
       "text": "현장 점검: 낮과 밤에 방문해 채광·곰팡이·소음·골목 환경을 확인하고, 직거래라면 계약 당사자와 관련 서류를 직접 검증해요."
      },
      "noise": {
-      "modelId": "google/gemini-3.5-flash-lite",
-      "text": "식사 제공 여부, 방음, 보안 등 자취생들이 궁금해하는 세부 정보를 비교하기 좋습니다."
+      "modelId": "serpapi/naver-ai-mode",
+      "text": "현장 점검: 낮과 밤에 방문해 채광·곰팡이·소음·골목 환경을 확인하고, 직거래라면 계약 당사자와 관련 서류를 직접 검증해요."
      },
      "mold": {
       "modelId": "serpapi/naver-ai-mode",
@@ -875,10 +867,6 @@
       "modelId": "serpapi/naver-ai-mode",
       "text": "낮과 밤에 최소 한 번씩 방문하세요. 채광과 곰팡이 흔적은 낮에, 소음과 귀갓길 분위기는 밤에 확인하기 좋습니다."
      },
-     "air": {
-      "modelId": "serpapi/naver-ai-overview",
-      "text": "매물 탐색 시에는 앱을 활용해 시세를 파악하는 '손품'이 중요하며, 현장 방문 시에는 채광, 환기, 수압, 소음 등을 꼼꼼히 확인해야 합니다."
-     },
      "noise": {
       "modelId": "serpapi/naver-ai-mode",
       "text": "낮과 밤에 최소 한 번씩 방문하세요. 채광과 곰팡이 흔적은 낮에, 소음과 귀갓길 분위기는 밤에 확인하기 좋습니다."
@@ -886,10 +874,6 @@
      "mold": {
       "modelId": "serpapi/naver-ai-mode",
       "text": "낮과 밤에 최소 한 번씩 방문하세요. 채광과 곰팡이 흔적은 낮에, 소음과 귀갓길 분위기는 밤에 확인하기 좋습니다."
-     },
-     "water": {
-      "modelId": "serpapi/naver-ai-overview",
-      "text": "매물 탐색 시에는 앱을 활용해 시세를 파악하는 '손품'이 중요하며, 현장 방문 시에는 채광, 환기, 수압, 소음 등을 꼼꼼히 확인해야 합니다."
      },
      "fee": {
       "modelId": "openai/gpt-6-luna",
@@ -900,8 +884,8 @@
       "text": "계약 전에는 반드시 등기부등본을 확인하여 건물의 대출(융자) 상태와 소유자가 일치하는지 점검하는 것이 안전합니다."
      },
      "insurance": {
-      "modelId": "openai/gpt-6-luna",
-      "text": "전세라면 HUG 안심전세 앱에서 시세·위험성, 임대인 정보와 보증 가입 가능 여부도 살펴볼 수 있습니다."
+      "modelId": "anthropic/claude-haiku-5.5",
+      "text": "보증보험 가능 여부: 계약 전에 근저당 비율이 높거나 위반건축물이면 가입이 거절될 수 있으니 미리 문의하는 것이 안전합니다."
      }
     },
     "size": [],
@@ -959,16 +943,12 @@
       "text": "같은 중개사가 올린 주변 유사 매물도 함께 비교해 호가와 관리비 수준을 파악해요."
      },
      "deed": {
-      "modelId": "openai/gpt-6-luna",
-      "text": "다만 앱 결과만으로 안전이 보장되는 것은 아니므로 등기부등본·건축물대장과 함께 확인하세요."
-     },
-     "insurance": {
-      "modelId": "openai/gpt-6-luna",
-      "text": "매물 찾기 앱은 아니지만, 주택 시세와 전세가율, 보증 가입 가능 여부, 임대인 관련 정보 등을 확인하는 데 도움이 됩니다."
+      "modelId": "serpapi/naver-ai-overview",
+      "text": "직거래를 선호한다면 중개수수료를 아낄 수 있으나, 계약 전 반드시 등기부등본을 확인하여 안전을 확보해야 합니다."
      },
      "illegal": {
-      "modelId": "openai/gpt-6-luna",
-      "text": "다만 앱 결과만으로 안전이 보장되는 것은 아니므로 등기부등본·건축물대장과 함께 확인하세요."
+      "modelId": "serpapi/naver-ai-mode",
+      "text": "전세라면 계약 전 집지켜로 건축물대장과 보증금 안전성을 확인하고, 허위 매물 여부와 등기부등본은 현장에서 다시 검증하는 편이 안전합니다."
      }
     },
     "size": [],
@@ -998,28 +978,16 @@
     },
     "quotes": {
      "sun": {
-      "modelId": "serpapi/naver-ai-overview",
-      "text": "매물 탐색 시에는 여러 앱을 비교하고, 현장 방문 시 채광, 수압, 소음, 곰팡이 여부 등을 꼼꼼히 확인하는 것이 중요합니다."
-     },
-     "noise": {
-      "modelId": "serpapi/naver-ai-overview",
-      "text": "매물 탐색 시에는 여러 앱을 비교하고, 현장 방문 시 채광, 수압, 소음, 곰팡이 여부 등을 꼼꼼히 확인하는 것이 중요합니다."
+      "modelId": "serpapi/naver-ai-mode",
+      "text": "중개사 광고가 중심이라 사진과 실제 상태가 다를 수 있으므로, 방문 전 채광·곰팡이 흔적·누수·창문 상태를 따로 확인하는 것이 좋습니다."
      },
      "mold": {
-      "modelId": "serpapi/naver-ai-overview",
-      "text": "매물 탐색 시에는 여러 앱을 비교하고, 현장 방문 시 채광, 수압, 소음, 곰팡이 여부 등을 꼼꼼히 확인하는 것이 중요합니다."
-     },
-     "water": {
-      "modelId": "serpapi/naver-ai-overview",
-      "text": "매물 탐색 시에는 여러 앱을 비교하고, 현장 방문 시 채광, 수압, 소음, 곰팡이 여부 등을 꼼꼼히 확인하는 것이 중요합니다."
+      "modelId": "serpapi/naver-ai-mode",
+      "text": "중개사 광고가 중심이라 사진과 실제 상태가 다를 수 있으므로, 방문 전 채광·곰팡이 흔적·누수·창문 상태를 따로 확인하는 것이 좋습니다."
      },
      "deed": {
       "modelId": "serpapi/naver-ai-mode",
       "text": "현장 확인과 등기부등본 확인을 거친 확인 매물을 우선 살펴보면 헛걸음을 줄이는 데 도움이 돼요."
-     },
-     "insurance": {
-      "modelId": "openai/gpt-6-luna",
-      "text": "중개 앱은 아니지만, 시세·전세가율·보증 가입 가능 여부와 임대인 관련 정보를 확인하는 데 유용해요."
      },
      "illegal": {
       "modelId": "anthropic/claude-haiku-5.5",
@@ -1125,10 +1093,6 @@
      "movein": 1
     },
     "quotes": {
-     "deed": {
-      "modelId": "openai/gpt-6-luna",
-      "text": "계약을 고려 중인 집의 등기부등본·건축물대장 등을 공인중개사 컨설턴트와 함께 살펴보는 서비스예요."
-     },
      "insurance": {
       "modelId": "anthropic/claude-haiku-5.5",
       "text": "보증보험 가입이 되는 집인지 먼저 확인하는 것이 순서입니다."
@@ -1192,8 +1156,8 @@
     },
     "quotes": {
      "deed": {
-      "modelId": "openai/gpt-6-luna",
-      "text": "앱 정보만 믿고 계약을 결정하지 말고, 등기부등본 등 원본 서류도 따로 확인하세요."
+      "modelId": "anthropic/claude-haiku-5.5",
+      "text": "등기부등본 확인: 근저당, 가압류, 전세권 설정 여부와 임대인이 실제 소유자인지 확인합니다."
      },
      "insurance": {
       "modelId": "anthropic/claude-haiku-5.5",
@@ -1227,8 +1191,8 @@
     },
     "quotes": {
      "deed": {
-      "modelId": "anthropic/claude-haiku-5.5",
-      "text": "등기부등본과 건축물대장을 직접 떼어 확인하고, 중개사 자격과 공제증서를 점검합니다."
+      "modelId": "google/gemini-3.5-flash-lite",
+      "text": "등기변동 알림: 진단한 주택의 등기부등본에 변동 사항(가압류, 근저당 설정 등)이 생기면 알림을 보내줍니다."
      },
      "insurance": {
       "modelId": "openai/gpt-6-luna",
@@ -1418,12 +1382,12 @@
     },
     "quotes": {
      "deed": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "등기부등본과 건축물대장 등 관련 서류를 확인하고, 집주인의 소유권과 권리관계를 점검합니다."
+      "modelId": "serpapi/google-ai-mode",
+      "text": "선순위 채권 확인: 등기부등본상 근저당권 설정 금액과 내 보증금을 합친 금액이 집값의 70\\~80% 이내인지 안전선을 따져봐야 합니다."
      },
      "insurance": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "위반건축물, 가압류·가등기, 보증보험 가입 가능 여부 등 진단 결과를 확인하고 계약서 특약을 보완해요."
+      "modelId": "anthropic/claude-haiku-5.5",
+      "text": "전세보증금 반환보증 가입 가능 여부: 계약 전에 HUG, HF, SGI 중 가입 가능한지 미리 확인하세요."
      },
      "illegal": {
       "modelId": "serpapi/naver-ai-mode",
@@ -1463,10 +1427,6 @@
      "insurance": {
       "modelId": "anthropic/claude-haiku-5.5",
       "text": "보증 가입 조건과 제도는 바뀔 수 있으니 HUG나 보증기관에 최종 확인하시길 권합니다."
-     },
-     "movein": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "특히 리포트나 앱 결과가 정상이어도 임대인의 국세·지방세 체납, 확정일자 부여 현황, 전입세대 등은 별도로 확인해야 합니다."
      }
     },
     "size": [],
@@ -1537,8 +1497,8 @@
       "text": "계약 전에는 등기부등본의 소유자와 계약하려는 사람이 같은지 확인하고, 관리비와 입주일을 채팅으로 남겨 두세요."
      },
      "deed": {
-      "modelId": "anthropic/claude-haiku-5.5",
-      "text": "거래 전에는 등기부등본으로 소유주를 확인하고, 계약 전 안전 점검 기능이 있는 앱을 활용하시면 좋습니다."
+      "modelId": "serpapi/naver-ai-mode",
+      "text": "계약 전에는 등기부등본의 소유자와 계약하려는 사람이 같은지 확인하고, 관리비와 입주일을 채팅으로 남겨 두세요."
      },
      "insurance": {
       "modelId": "serpapi/naver-ai-mode",
@@ -1851,10 +1811,6 @@
      "deed": {
       "modelId": "google/gemini-3.6-flash",
       "text": "집주인 실물 신분증과 등기부등본상의 소유자가 동일인인지 확인하세요."
-     },
-     "illegal": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "권리관계 검토: 등기사항증명서에서 가압류나 근저당권을 확인하고, 건축물대장으로 건물의 법적 상태도 함께 살펴봐야 합니다."
      }
     },
     "size": [],
@@ -1919,12 +1875,7 @@
      "illegal": 0,
      "movein": 0
     },
-    "quotes": {
-     "deed": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "계약 전에는 중개사에게 매물 상태를 확인하고, 등기부 등본과 계약서를 함께 살펴보는 편이 안전합니다."
-     }
-    },
+    "quotes": {},
     "size": [],
     "how": [],
     "facing": [],
@@ -1981,12 +1932,7 @@
      "illegal": 1,
      "movein": 1
     },
-    "quotes": {
-     "fee": {
-      "modelId": "google/gemini-3.5-flash-lite",
-      "text": "UI가 직관적이고 필터 기능(관리비 포함 여부, 주차 가능 여부 등)이 세밀해서 가성비 좋은 방을 비교하기 좋습니다."
-     }
-    },
+    "quotes": {},
     "size": [],
     "how": [],
     "facing": [],
@@ -2012,12 +1958,7 @@
      "illegal": 0,
      "movein": 0
     },
-    "quotes": {
-     "deed": {
-      "modelId": "serpapi/naver-ai-overview",
-      "text": "앱에서 확인한 정보만으로 결정하기보다는, 국토부 실거래가나 등기사항증명서 등 공적 서류를 함께 확인하고 현장 임장을 병행하는 것이 중요합니다."
-     }
-    },
+    "quotes": {},
     "size": [],
     "how": [],
     "facing": [],
@@ -2166,10 +2107,6 @@
      "fee": {
       "modelId": "serpapi/naver-ai-mode",
       "text": "같은 집이 여러 플랫폼에 중복 등록될 수 있으므로, 보증금·관리비·입주일·현재 등록 여부를 같은 기준으로 비교하는 것이 중요합니다."
-     },
-     "deed": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "계약 전에는 공적 장부를 별도로 확인해요. 앱 정보만 믿기보다 등기부등본 등을 통해 소유관계와 근저당 등 권리관계를 확인하는 편이 안전합니다."
      }
     },
     "size": [],
@@ -2207,10 +2144,6 @@
      "fee": {
       "modelId": "anthropic/claude-haiku-5.5",
       "text": "다방: 대학가나 원룸·투룸을 찾을 때 많이 쓰이고, 보증금, 월세, 관리비 등을 세부적으로 설정하기 편합니다."
-     },
-     "deed": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "앱에 나온 매물은 실제 방문과 중개사 확인을 거치고, 계약 전에는 등기부등본을 열람해 권리관계를 확인하세요."
      }
     },
     "size": [],
@@ -2291,8 +2224,8 @@
       "text": "사진만으로 판단하지 말고, 현장 방문을 통해 채광, 소음, 관리 상태 등을 직접 확인하는 '발품' 과정이 필수적입니다."
      },
      "deed": {
-      "modelId": "openai/gpt-6-luna",
-      "text": "다만 앱에 올라온 매물도 직접 확인하고, 계약 전엔 등기부등본과 보증금 관련 사항을 꼭 확인하세요."
+      "modelId": "anthropic/claude-haiku-5.5",
+      "text": "마음에 드는 매물은 중개사에게 직접 확인하고, 현장 방문이나 등기부등본 확인을 거치는 것이 안전합니다."
      }
     },
     "size": [],
@@ -2352,17 +2285,13 @@
      "movein": 0
     },
     "quotes": {
-     "size": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "필터를 구체화하기: 주택 종류와 거래 유형을 먼저 정한 뒤 보증금·월세, 전용면적, 입주 시기를 추가하면 후보를 빠르게 좁힐 수 있습니다."
-     },
      "fee": {
       "modelId": "serpapi/google-ai-mode",
       "text": "관심 가는 아파트나 동네라면 호갱노노에 들어가서 실제 살고 있는 사람들의 단점이나 관리비 이슈를 체크합니다."
      },
      "deed": {
       "modelId": "serpapi/naver-ai-mode",
-      "text": "관심 매물의 등기부등본과 건축물대장을 확인해 소유자, 근저당, 주용도를 점검합니다."
+      "text": "권리관계를 서류로 확인하기: 등기부등본상 소유자와 권리관계, 선순위 채권을 확인한 뒤 계약을 진행하는 편이 안전합니다."
      },
      "illegal": {
       "modelId": "serpapi/naver-ai-mode",
@@ -2407,10 +2336,6 @@
      "fee": {
       "modelId": "serpapi/naver-ai-mode",
       "text": "거래 유형, 보증금·월세 한도, 전용면적, 주택 유형, 관리비 포함 여부를 미리 정하면 조건에 맞지 않는 매물을 줄일 수 있습니다."
-     },
-     "deed": {
-      "modelId": "serpapi/google-ai-overview",
-      "text": "앱의 매물은 실제 현장과 차이가 있을 수 있으니, 관심 매물을 추린 뒤 공인중개사를 통해 실물과 등기부등본 등을 꼭 확인하는 것이 안전합니다."
      }
     },
     "size": [
@@ -2444,21 +2369,9 @@
      "movein": 0
     },
     "quotes": {
-     "size": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "검색할 때는 거래 유형을 전세 또는 월세로 정하고 보증금과 월세 한도, 전용면적, 주택 유형, 관리비를 필터로 설정하는 편이 효율적이에요."
-     },
-     "fee": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "검색할 때는 거래 유형을 전세 또는 월세로 정하고 보증금과 월세 한도, 전용면적, 주택 유형, 관리비를 필터로 설정하는 편이 효율적이에요."
-     },
      "deed": {
       "modelId": "openai/gpt-6-luna",
       "text": "매물은 직접 보고, 계약 전엔 등기부등본과 보증금 안전 여부도 확인하세요."
-     },
-     "illegal": {
-      "modelId": "anthropic/claude-haiku-5.5",
-      "text": "국토교통부가 만든 안심전세 앱으로 보증금 위험을 조회할 수 있고, 계약 전 등기부등본과 건축물대장을 꼭 확인하세요."
      }
     },
     "size": [
@@ -2492,21 +2405,9 @@
      "movein": 0
     },
     "quotes": {
-     "sun": {
-      "modelId": "serpapi/naver-ai-overview",
-      "text": "앱 정보만으로 판단하지 말고, 실제 방문 시 수압, 채광, 곰팡이 흔적 등을 꼼꼼히 확인해야 합니다."
-     },
-     "mold": {
-      "modelId": "serpapi/naver-ai-overview",
-      "text": "앱 정보만으로 판단하지 말고, 실제 방문 시 수압, 채광, 곰팡이 흔적 등을 꼼꼼히 확인해야 합니다."
-     },
      "size": {
       "modelId": "serpapi/naver-ai-mode",
       "text": "전용면적, 입주 가능일, 층, 가격, 동 등의 조건을 동일하게 맞춰 살펴보는 편이 좋습니다."
-     },
-     "water": {
-      "modelId": "serpapi/naver-ai-overview",
-      "text": "앱 정보만으로 판단하지 말고, 실제 방문 시 수압, 채광, 곰팡이 흔적 등을 꼼꼼히 확인해야 합니다."
      },
      "fee": {
       "modelId": "anthropic/claude-haiku-5.5",
@@ -2544,18 +2445,6 @@
      "movein": 0
     },
     "quotes": {
-     "sun": {
-      "modelId": "serpapi/naver-ai-overview",
-      "text": "앱 정보만으로 판단하지 말고, 실제 방문하여 수압, 채광, 곰팡이 흔적 등을 꼼꼼히 확인해야 합니다."
-     },
-     "mold": {
-      "modelId": "serpapi/naver-ai-overview",
-      "text": "앱 정보만으로 판단하지 말고, 실제 방문하여 수압, 채광, 곰팡이 흔적 등을 꼼꼼히 확인해야 합니다."
-     },
-     "water": {
-      "modelId": "serpapi/naver-ai-overview",
-      "text": "앱 정보만으로 판단하지 말고, 실제 방문하여 수압, 채광, 곰팡이 흔적 등을 꼼꼼히 확인해야 합니다."
-     },
      "fee": {
       "modelId": "anthropic/claude-haiku-5.5",
       "text": "보증금, 월세, 관리비를 세부적으로 설정하기 편하다는 평이 많습니다."
@@ -2595,12 +2484,7 @@
      "illegal": 0,
      "movein": 0
     },
-    "quotes": {
-     "fee": {
-      "modelId": "google/gemini-3.6-flash",
-      "text": "장점: 보증금, 월세, 관리비 범위 설정 필터가 매우 직관적이고, 다방 스코어 등 매물 비교 분석 기능을 제공합니다."
-     }
-    },
+    "quotes": {},
     "size": [],
     "how": [],
     "facing": [],
@@ -2633,18 +2517,6 @@
      "movein": 2
     },
     "quotes": {
-     "sun": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "공용공간 이용 조건을 확인하고, 저녁이나 주말에 방문해 소음과 채광을 살펴보세요."
-     },
-     "noise": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "공용공간 이용 조건을 확인하고, 저녁이나 주말에 방문해 소음과 채광을 살펴보세요."
-     },
-     "fee": {
-      "modelId": "anthropic/claude-haiku-5.5",
-      "text": "관리비, 공과금, 인터넷, 청소비 등을 합산한 총 주거비로 비교하세요."
-     },
      "movein": {
       "modelId": "serpapi/naver-ai-mode",
       "text": "전입신고와 반려동물 동반 가능 여부를 확인하세요."
@@ -2707,13 +2579,9 @@
      "movein": 0
     },
     "quotes": {
-     "size": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "방을 볼 때는 개인 공간의 크기뿐 아니라 공용공간의 위치와 이용 시간도 살펴보면 실제 생활에 맞는지 판단하기 쉬워요."
-     },
      "fee": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "다만 월세와 관리비, 계약 조건은 지점과 방 유형에 따라 다르므로 비교할 때 함께 확인하는 편이 좋아요."
+      "modelId": "openai/gpt-6-luna",
+      "text": "계약 전에는 월세만 보지 말고 관리비·공과금·보증금·최소 거주기간, 그리고 방 안에 화장실과 주방이 있는지까지 확인하는 게 좋아."
      }
     },
     "size": [
@@ -2747,25 +2615,13 @@
      "movein": 1
     },
     "quotes": {
-     "sun": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "투어 때는 방의 채광과 환기, 벽 사이 소음을 살펴보고, 공용공간이 평소 생활 동선에 맞는지도 확인해 보세요."
-     },
-     "air": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "투어 때는 방의 채광과 환기, 벽 사이 소음을 살펴보고, 공용공간이 평소 생활 동선에 맞는지도 확인해 보세요."
-     },
-     "noise": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "투어 때는 방의 채광과 환기, 벽 사이 소음을 살펴보고, 공용공간이 평소 생활 동선에 맞는지도 확인해 보세요."
-     },
      "fee": {
       "modelId": "serpapi/naver-ai-mode",
       "text": "월세만 보지 말고 관리비와 공과금까지 합친 총액을 비교하세요."
      },
      "movein": {
       "modelId": "openai/gpt-6-luna",
-      "text": "다만 지점마다 전입신고 가능 여부가 다르니 계약 전에 꼭 확인하세요."
+      "text": "계약 전에는 월세만 보지 말고 보증금, 관리비·공과금 포함 여부, 중도해지 위약금, 전입신고, 개인 욕실·주방 여부까지 확인하는 게 중요해요."
      }
     },
     "size": [],
@@ -2794,13 +2650,9 @@
      "movein": 1
     },
     "quotes": {
-     "air": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "현장 확인: 공용 공간의 소음, 출입 동선, 냉난방 방식, 환기 상태는 계약 전에 직접 살펴보는 편이 좋아요."
-     },
      "noise": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "현장 확인: 공용 공간의 소음, 출입 동선, 냉난방 방식, 환기 상태는 계약 전에 직접 살펴보는 편이 좋아요."
+      "modelId": "google/gemini-3.5-flash-lite",
+      "text": "반드시 '투어' 신청하기: 사진만 보고 계약했다가 방의 실제 크기나 방음 상태, 커뮤니티 공간의 소음 등에 실망하는 경우가 있습니다."
      },
      "size": {
       "modelId": "serpapi/google-ai-overview",
@@ -2809,10 +2661,6 @@
      "option": {
       "modelId": "serpapi/google-ai-overview",
       "text": "공간·생활 성향 : 호실 내 욕실·주방·세탁기 여부, 전용면적, 커뮤니티 참여 부담 정도를 살펴보는 것이 좋습니다."
-     },
-     "heat": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "현장 확인: 공용 공간의 소음, 출입 동선, 냉난방 방식, 환기 상태는 계약 전에 직접 살펴보는 편이 좋아요."
      },
      "fee": {
       "modelId": "serpapi/google-ai-overview",
@@ -2858,21 +2706,9 @@
      "movein": 1
     },
     "quotes": {
-     "noise": {
-      "modelId": "serpapi/google-ai-overview",
-      "text": "입주 전 반드시 무료 투어를 신청해 실제 방 크기와 방음 상태, 공용 주방·세탁실의 혼잡도를 직접 확인해 보시는 것이 좋습니다."
-     },
-     "size": {
-      "modelId": "anthropic/claude-haiku-5.5",
-      "text": "방 크기: 개인실 면적은 지점마다 차이가 크니 직접 보는 것이 가장 정확합니다."
-     },
      "fee": {
       "modelId": "google/gemini-3.5-flash-lite",
       "text": "예산을 따져볼 때 총지출(월세+관리비)을 비교해 보세요."
-     },
-     "movein": {
-      "modelId": "serpapi/naver-ai-overview",
-      "text": "계약 시에는 공용 라운지나 시설 외에도 전입신고 가능 여부 등 행정적인 조건을 반드시 확인하는 것이 중요합니다."
      }
     },
     "size": [
@@ -2910,10 +2746,6 @@
      "movein": 1
     },
     "quotes": {
-     "fee": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "업플로의 구체적인 특징은 제공된 자료에서 확인되지 않아, 계약 전 지점별 비용과 관리비를 직접 비교하는 편이 좋습니다."
-     },
      "movein": {
       "modelId": "anthropic/claude-haiku-5.5",
       "text": "전입신고는 브랜드와 계약 조건에 따라 가능 여부가 달라서, 주소지 등록이 필요하다면 미리 확인해야 합니다."
@@ -2950,25 +2782,9 @@
      "movein": 1
     },
     "quotes": {
-     "noise": {
-      "modelId": "google/gemini-3.6-flash",
-      "text": "직접 방문해서 실제 방 크기, 공용공간 청결도, 방음 상태를 꼭 눈으로 확인하고 결정하는 것을 추천합니다."
-     },
-     "size": {
-      "modelId": "google/gemini-3.6-flash",
-      "text": "직접 방문해서 실제 방 크기, 공용공간 청결도, 방음 상태를 꼭 눈으로 확인하고 결정하는 것을 추천합니다."
-     },
-     "heat": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "현장 확인: 공용 주방과 라운지의 청결 상태, 냉난방, 세탁 시설, 보안 동선을 직접 살펴보는 것이 좋습니다."
-     },
      "fee": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "공용 관리비: 청소비, 보안 관리비, 인터넷 이용료 등이 별도인지 확인해요."
-     },
-     "movein": {
-      "modelId": "serpapi/naver-ai-overview",
-      "text": "일부 브랜드는 전입신고 가능 여부가 지점별로 다를 수 있으므로, 행정적 필요가 있다면 반드시 확인해야 합니다."
+      "modelId": "openai/gpt-6-luna",
+      "text": "월세만 보지 말고 관리비·공과금·보증금·최소 계약 기간·중도 퇴실 조건까지 합산해서 비교하세요."
      }
     },
     "size": [
@@ -3011,8 +2827,8 @@
       "text": "두 유형 모두 가구와 설비를 갖춘 풀옵션으로 소개됐지만, 실제 소음과 환기 상태는 현장에서 확인하는 편이 좋아요."
      },
      "fee": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "월세 외 총비용: 관리비와 공용 시설 이용료가 어떻게 산정되는지 확인해요."
+      "modelId": "openai/gpt-6-luna",
+      "text": "계약 전에는 월세만 보지 말고 관리비·공과금·보증금·최소 계약 기간, 그리고 방 안에 개별 화장실·주방이 있는지 꼭 확인하세요."
      },
      "movein": {
       "modelId": "serpapi/naver-ai-mode",
@@ -3045,14 +2861,6 @@
      "movein": 0
     },
     "quotes": {
-     "air": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "현장 확인: 온라인 후기와 광고 이미지 외에 공용 공간의 소음, 환기, 냉난방, 세탁 시설, 보안 상태를 직접 확인하는 편이 좋아요."
-     },
-     "noise": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "현장 확인: 온라인 후기와 광고 이미지 외에 공용 공간의 소음, 환기, 냉난방, 세탁 시설, 보안 상태를 직접 확인하는 편이 좋아요."
-     },
      "size": {
       "modelId": "serpapi/google-ai-overview",
       "text": "현장 투어: 사진상으로 넓어 보여도 실제 방 크기는 아담할 수 있으므로, 입주 전 반드시 직접 방문 투어를 해보시는 것을 권장합니다."
@@ -3060,10 +2868,6 @@
      "option": {
       "modelId": "anthropic/claude-haiku-5.5",
       "text": "포함 항목: 가구·가전 포함 여부, 관리비, 계약 기간(1개월 단위 등 유연한 곳이 많음)을 확인하세요."
-     },
-     "heat": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "현장 확인: 온라인 후기와 광고 이미지 외에 공용 공간의 소음, 환기, 냉난방, 세탁 시설, 보안 상태를 직접 확인하는 편이 좋아요."
      },
      "fee": {
       "modelId": "anthropic/claude-haiku-5.5",
@@ -3107,18 +2911,6 @@
      "movein": 0
     },
     "quotes": {
-     "lock": {
-      "modelId": "google/gemini-3.5-flash-lite",
-      "text": "보안 시스템: 여성 전용인 만큼 현관 도어락, 방별 잠금장치, CCTV 설치 여부를 직접 방문(견학)하여 확인하는 것을 추천합니다."
-     },
-     "night": {
-      "modelId": "google/gemini-3.5-flash-lite",
-      "text": "보안 시스템: 여성 전용인 만큼 현관 도어락, 방별 잠금장치, CCTV 설치 여부를 직접 방문(견학)하여 확인하는 것을 추천합니다."
-     },
-     "option": {
-      "modelId": "serpapi/naver-ai-overview",
-      "text": "편의 시설 및 관리: 정기적인 청소 서비스, 생활 소모품 지원, 풀옵션 가전 구비 여부 등을 확인하는 것이 중요합니다."
-     },
      "fee": {
       "modelId": "anthropic/claude-haiku-5.5",
       "text": "계약 전에는 운영사에 직접 확인하고, 보증금·관리비·계약 기간·외국인등록 가능 여부를 꼭 챙기세요."
@@ -3182,8 +2974,8 @@
     },
     "quotes": {
      "lock": {
-      "modelId": "google/gemini-3.5-flash-lite",
-      "text": "현관 디지털 도어락, 개인 방 잠금장치, CCTV 등이 잘 설치되어 있는지 계약 전 꼭 확인하시는 것이 좋습니다."
+      "modelId": "serpapi/naver-ai-overview",
+      "text": "확인 필수 사항: 계약 전에는 공동현관 출입 방식, CCTV 설치 여부, 관리자 상주 여부 등 보안 관련 사항을 반드시 확인하는 것이 좋습니다."
      },
      "night": {
       "modelId": "anthropic/claude-haiku-5.5",
@@ -3220,14 +3012,6 @@
      "movein": 0
     },
     "quotes": {
-     "lock": {
-      "modelId": "serpapi/google-ai-overview",
-      "text": "보안 시설: 공동현관 출입 통제, CCTV 위치, 개인 방 도어락, 관리자 대응 체계를 꼭 확인하세요."
-     },
-     "night": {
-      "modelId": "serpapi/google-ai-overview",
-      "text": "보안 시설: 공동현관 출입 통제, CCTV 위치, 개인 방 도어락, 관리자 대응 체계를 꼭 확인하세요."
-     },
      "fee": {
       "modelId": "anthropic/claude-haiku-5.5",
       "text": "보증금, 월세, 관리비 등 최신 조건은 검색 결과에 없어서 각 업체에 직접 문의하셔야 합니다."
@@ -3258,28 +3042,7 @@
      "illegal": 0,
      "movein": 0
     },
-    "quotes": {
-     "lock": {
-      "modelId": "google/gemini-3.5-flash-lite",
-      "text": "보안 시설 확인: 현관문 디지털 도어락 외에 개인 방 도어락이 설치되어 있는지 꼭 확인하세요."
-     },
-     "night": {
-      "modelId": "serpapi/google-ai-overview",
-      "text": "생활 규칙과 보안: 도어락·CCTV 등 보안 설비와 청소 당번, 방문객 제한 등 하우스 룰이 본인과 맞는지 사전에 확인하는 것이 좋습니다."
-     },
-     "noise": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "현장 확인: 보안 설비뿐 아니라 방 크기, 수납공간, 공용 공간의 청결 상태, 소음, 입주민 성향은 방문했을 때 살펴보는 것이 좋습니다."
-     },
-     "size": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "현장 확인: 보안 설비뿐 아니라 방 크기, 수납공간, 공용 공간의 청결 상태, 소음, 입주민 성향은 방문했을 때 살펴보는 것이 좋습니다."
-     },
-     "fee": {
-      "modelId": "serpapi/google-ai-overview",
-      "text": "총 고정비: 월세 외에 공용 관리비, 광열비, 난방비, 중개수수료나 퇴실 청소비 유무를 꼭 따져보세요."
-     }
-    },
+    "quotes": {},
     "size": [
      {
       "modelId": "serpapi/naver-ai-mode",
@@ -3311,18 +3074,6 @@
      "movein": 0
     },
     "quotes": {
-     "lock": {
-      "modelId": "google/gemini-3.5-flash-lite",
-      "text": "보안 시설 확인: 현관 디지털 도어락 외에 개인 방마다 도어락이 설치되어 있는지 확인하는 것이 좋습니다."
-     },
-     "night": {
-      "modelId": "anthropic/claude-haiku-5.5",
-      "text": "여성 전용 여부와 공용 공간, 보안 장치(출입 방식, CCTV 등)를 확인하세요."
-     },
-     "noise": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "생활 규칙: 외부인 출입, 귀가 시간, 반려동물, 흡연, 공동 청소와 소음 기준을 미리 확인해요."
-     },
      "size": {
       "modelId": "serpapi/naver-ai-mode",
       "text": "입주 조건을 비교할 때 방 크기와 월 비용을 따로 문의해 보는 것이 좋습니다."
@@ -3363,14 +3114,6 @@
      "movein": 0
     },
     "quotes": {
-     "lock": {
-      "modelId": "serpapi/google-ai-overview",
-      "text": "보안: 공동현관 비밀번호, CCTV 설치 여부, 남녀공용 공간 분리 상태 등을 직접 투어를 통해 확인하는 것이 좋습니다."
-     },
-     "night": {
-      "modelId": "serpapi/google-ai-overview",
-      "text": "보안: 공동현관 비밀번호, CCTV 설치 여부, 남녀공용 공간 분리 상태 등을 직접 투어를 통해 확인하는 것이 좋습니다."
-     },
      "fee": {
       "modelId": "serpapi/google-ai-overview",
       "text": "추가 비용: 월세 외에 관리비, 전기세, 난방비, 수도세 등 공과금 포함 여부를 반드시 확인해야 합니다."
@@ -3402,10 +3145,6 @@
      "movein": 0
     },
     "quotes": {
-     "lock": {
-      "modelId": "google/gemini-3.6-flash",
-      "text": "현관문 도어락 외에 개인 방 도어락이 설치되어 있는지 확인하세요."
-     },
      "fee": {
       "modelId": "openai/gpt-6-luna",
       "text": "다만 관리비·공과금 별도라 실제 월 지출을 확인해야 해요."
@@ -3443,8 +3182,8 @@
     },
     "quotes": {
      "fee": {
-      "modelId": "anthropic/claude-haiku-5.5",
-      "text": "보증금 정산 방식, 퇴실 청소비, 관리비에 포함되는 항목을 확인하세요."
+      "modelId": "google/gemini-3.6-flash",
+      "text": "기본 월세 외 관리비/공과금 계산 방식: 고정 관리비인지, 인원수대로 N분의 1을 하는지 확인하세요."
      }
     },
     "size": [],
@@ -3473,18 +3212,6 @@
      "movein": 0
     },
     "quotes": {
-     "lock": {
-      "modelId": "serpapi/naver-ai-overview",
-      "text": "보안 및 안전: 여성 전용 여부 외에도 각 방의 도어락 유무, 건물 CCTV 설치 여부, 관리자의 상주 여부 등을 확인하는 것이 좋습니다."
-     },
-     "night": {
-      "modelId": "serpapi/naver-ai-overview",
-      "text": "보안 및 안전: 여성 전용 여부 외에도 각 방의 도어락 유무, 건물 CCTV 설치 여부, 관리자의 상주 여부 등을 확인하는 것이 좋습니다."
-     },
-     "size": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "공개된 시설 옵션이 없어 방 크기와 공용시설, 입주 조건을 직접 문의하는 편이 좋아요."
-     },
      "option": {
       "modelId": "serpapi/naver-ai-overview",
       "text": "편의시설: 세탁기, 건조기, 냉온 정수기, 조리도구 등 생활에 필요한 옵션이 잘 갖춰져 있는지 확인하면 만족도가 높습니다."
@@ -3557,10 +3284,6 @@
      "movein": 0
     },
     "quotes": {
-     "size": {
-      "modelId": "openai/gpt-6-luna",
-      "text": "다만 일반적인 독립형 임대주택보다 공유공간·코리빙 성격이 강한 지점도 있으니, 방 크기와 공용공간 이용 방식부터 확인하세요."
-     },
      "fee": {
       "modelId": "serpapi/naver-ai-mode",
       "text": "계약 전에는 출퇴근 동선, 월세와 관리비 합계, 원하는 시설의 실제 운영 여부를 확인해 보세요."
@@ -3632,13 +3355,9 @@
      "movein": 0
     },
     "quotes": {
-     "size": {
-      "modelId": "openai/gpt-6-luna",
-      "text": "개인 공간의 크기와 공용시설 이용 방식도 계약 전에 살펴보는 걸 권합니다."
-     },
      "fee": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "월세뿐 아니라 관리비와 공용 공간 이용 조건을 합친 월 고정비를 비교해 보세요."
+      "modelId": "anthropic/claude-haiku-5.5",
+      "text": "출퇴근이 중요하다면 단지별 실제 통근 시간, 관리비 포함 여부, 계약 기간과 분양전환 조건을 꼼꼼히 확인하세요."
      },
      "deed": {
       "modelId": "serpapi/naver-ai-mode",
@@ -3765,7 +3484,7 @@
      },
      "fee": {
       "modelId": "openai/gpt-6-luna",
-      "text": "하지만 최종 선택은 브랜드보다 출근 시간, 월세·관리비 합계, 방음, 수납, 계약 기간으로 결정하는 게 낫습니다."
+      "text": "다만 편의시설을 많이 활용하지 않는다면 임대료와 관리비가 부담스러울 수 있어, 주변 비슷한 집과 월 총주거비를 비교해 보세요."
      },
      "insurance": {
       "modelId": "anthropic/claude-haiku-5.5",
@@ -3868,10 +3587,6 @@
       "modelId": "serpapi/naver-ai-mode",
       "text": "프라이버시와 수납을 중시한다면 실제 방 크기와 수납 설계를 현장에서 살펴보는 것이 중요합니다."
      },
-     "fee": {
-      "modelId": "serpapi/naver-ai-mode",
-      "text": "계약 기간, 중도 퇴거 조건, 관리비와 공과금 산정 방식은 관심 지점의 계약서에서 따로 확인해야 해요."
-     },
      "insurance": {
       "modelId": "google/gemini-3.6-flash",
       "text": "대기업/운영사가 주택도시보증공사(HUG) 보증보험에 가입되어 있는지 확인하세요."
@@ -3918,10 +3633,6 @@
      "movein": 0
     },
     "quotes": {
-     "noise": {
-      "modelId": "anthropic/claude-haiku-5.5",
-      "text": "보증금이 낮아도 청결도, 소음, 생활 태도가 맞지 않는 사람과 함께 살면 생활이 힘들어질 수 있으니 입주 전 분위기를 확인하세요."
-     },
      "fee": {
       "modelId": "anthropic/claude-haiku-5.5",
       "text": "월세에 관리비와 공과금이 포함되는지, 최소 계약 기간이 얼마인지 확인하세요."
@@ -3954,8 +3665,8 @@
     },
     "quotes": {
      "fee": {
-      "modelId": "anthropic/claude-haiku-5.5",
-      "text": "지역(서울 등), 성별 제한(여성 전용 등), 계약 기간과 관리비 포함 여부를 함께 비교하시는 것이 좋습니다."
+      "modelId": "openai/gpt-6-luna",
+      "text": "다만 3~5개월은 월 이용료 수준, 6개월 이상은 100만 원으로 안내되며, 관리비·공과금도 별도라 계약 기간에 따른 총액을 확인해야 해요."
      }
     },
     "size": [],
@@ -4015,10 +3726,6 @@
      "movein": 0
     },
     "quotes": {
-     "night": {
-      "modelId": "serpapi/naver-ai-overview",
-      "text": "셰어하우스 선택 시에는 위치, 치안, 관리자 상주 여부, CCTV 설치 위치 등 안전 관련 체크리스트를 확인하는 것이 중요합니다."
-     },
      "fee": {
       "modelId": "openai/gpt-6-luna",
       "text": "방마다 월세와 관리비가 다르니 총액을 확인하세요."
@@ -4088,10 +3795,6 @@
      "fee": {
       "modelId": "serpapi/naver-ai-mode",
       "text": "총월 납부액: 월세 외에 관리비와 공과금이 포함되는지 확인해야 해요."
-     },
-     "movein": {
-      "modelId": "serpapi/google-ai-overview",
-      "text": "일부 건물이나 단기 임대 지점은 전입신고가 제한될 수 있으므로 확정일자나 주소지 이전이 필요하다면 입주 전 반드시 문의해야 합니다."
      }
     },
     "size": [],
@@ -4120,13 +3823,9 @@
      "movein": 0
     },
     "quotes": {
-     "night": {
-      "modelId": "serpapi/google-ai-overview",
-      "text": "여성 전용 및 치안이 중요하다면: 여성 전용 지점만 전문으로 운영하는 양드레하우스나 컴피(comfi) 등을 확인해 보시는 것을 권장합니다."
-     },
      "fee": {
-      "modelId": "openai/gpt-6-luna",
-      "text": "보증금만 보지 말고 월세·관리비·공과금·퇴실청소비·환불 조건까지 합친 첫 납부액도 비교하세요."
+      "modelId": "serpapi/google-ai-overview",
+      "text": "공과금 및 관리비 포함 여부: 보증금이 적은 대신 매달 고정 관리비나 공과금(전기·가스·수도)이 별도로 부과되는지 확인해야 합니다."
      },
      "insurance": {
       "modelId": "anthropic/claude-haiku-5.5",
@@ -4160,8 +3859,8 @@
     },
     "quotes": {
      "fee": {
-      "modelId": "openai/gpt-6-luna",
-      "text": "다만 운영관리비나 퇴실청소비가 별도일 수 있으니 입주 때 필요한 총액을 확인하세요."
+      "modelId": "anthropic/claude-haiku-5.5",
+      "text": "관리비와 공과금: 관리비가 별도로 붙는 곳이 있으므로 총비용을 기준으로 비교해야 합니다."
      }
     },
     "size": [],

@@ -51,11 +51,15 @@ test("창 방향과 낮밤은 따로 센다", () => {
   assert.equal(twice, 2);
 });
 
-test("대표 문장은 다 끝난 짧은 문장이고, 가장 새 주의 것을 쓴다", () => {
+test("대표 문장은 그 항목만 말한 짧은 문장이고, 같은 조건이면 가장 새 주의 것을 쓴다", () => {
   const at = (day: string, ...texts: string[]) => ({ ...week(...texts), week: day });
   const long = "방을 볼 때는 낮과 밤에 각각 방문해 채광을 확인하고 창문도 살펴보세요.", short = "낮에 한 번 더 방문해 채광을 확인하세요.";
   assert.deepEqual(week(long, short, "채광과 밤길과 소음을 직접 체크하기", "채광을 확인하세요.").quotes.sun, { modelId: "m1", text: short });
   assert.ok(!("sun" in week("채광을 확인하세요.").quotes), "20자가 안 되면 남기지 않는다");
+  assert.ok(!("noise" in week("공용 공간의 소음은 저녁에 방문해 확인하세요.").quotes), "같이 사는 집에만 맞는 말은 남기지 않는다");
+  const mixed = "낮에 방문해 채광과 소음과 수압을 확인하세요.";
+  assert.equal(week(mixed, long).quotes.sun!.text, long, "길어도 하나만 말한 문장이 먼저다");
+  assert.equal(askedTotal([{ ...week(mixed), week: "2026-12-27" }, { ...week(long), week: "2026-12-20" }]).said.find((s) => s.topic === "sun")!.quote!.text, long, "새 주보다 하나만 말한 것이 먼저다");
   const of = (topic: Topic) => askedTotal([at("2026-12-13", short), at("2026-12-20", long), at("2026-12-27", "관리비를 확인하세요.")]).said.find((s) => s.topic === topic)!;
   assert.deepEqual(of("sun").quote, { modelId: "m0", text: long, week: "2026-12-20" });
   assert.deepEqual([of("sun").spot, of("heat").quote], ["창", null]);

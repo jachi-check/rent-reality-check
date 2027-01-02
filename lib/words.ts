@@ -1,3 +1,4 @@
+import { sideOf, sunlightIn } from "./sun.ts";
 import type { PlaceNews, RoomCheck } from "./room.ts";
 import type { KeptRoom } from "./scan/kept.ts";
 import type { Choice, Opening } from "./scan/outline.ts";
@@ -70,7 +71,7 @@ const widerBy = (a: number, b: number) => Math.round((parseFloat(pyeong(b)) - pa
 
 /** 겹쳐 볼 방. mine이면 동네 방이 아니라 내 방이나 본 방이다. */
 export type Other = { label: string; area: number; mine: boolean };
-/** 첫 화면 그림 아래의 한 줄. 늘 넓은 쪽을 말한다. */
+/** 월세 화면 그림 아래의 한 줄. 늘 넓은 쪽을 말한다. */
 export function widerLine(here: SizeRow, other: Other | null): string {
   if (!here.room || !other) return `${josa(shortName(here.name), "은", "는")} 이 월세로 신고된 계약이 적어요`;
   const name = `${shortName(here.name)} 방`, label = other.mine ? other.label : `${other.label} 방`, wider = widerBy(here.room.area, other.area), start = other.mine ? "" : "같은 돈이면 ", who = other.mine ? `${josa(name, "이", "가")} ` : "";
@@ -97,7 +98,7 @@ export function basisLine({ house, deposit, rent }: Money, { name, n, room }: Si
   const contracts = `보증금 ${won(deposit)}에 월세 ${won(rent)}쯤으로 신고된 ${shortName(name)} ${HOUSE_NAMES[house].replace("·", ",\u00a0")} 계약`;
   return room ? `${contracts} ${count(n)}의 가운데 크기예요. 부엌과 화장실도 들어간 넓이예요.` : `${contracts}이 ${count(n)}이에요. ${MIN_CONTRACTS}건보다 적으면 크기를 말하지 않아요.`;
 }
-/** 첫 화면 월세의 근거. 어떤 계약을 몇 건 세었고 절반이 얼마에 드는지 */
+/** 월세 화면 월세의 근거. 어떤 계약을 몇 건 세었고 절반이 얼마에 드는지 */
 export function rentLine(house: House, area: number, { name, n, rent }: RentRow): string {
   const [from, to] = [-NEAR_AREA, NEAR_AREA].map((by) => Math.round((area + by) * 10) / 10);
   const contracts = `넓이가 ${from}\u2060~\u2060${to}㎡인 ${shortName(name)} ${HOUSE_NAMES[house].replace("·", ",\u00a0")} 계약`;
@@ -189,7 +190,7 @@ const pause = (name: string) => (/\d$/.test(name) ? ", " : " ");
 /** 찍은 방의 그림을 못 보는 사람에게 읽어 줄 말 */
 const planLine = (name: string, walls: number, size: string, other: { name: string; size: string } | null) => `위에서 비스듬히 내려다본 ${name}. 벽 ${walls}개, 약 ${size}${other ? `, 겹쳐 그은 ${other.name}${pause(other.name)}${other.size}` : ""}`;
 
-/** 첫 화면(RentTable.tsx), 겹쳐 보기(FirstRoom.tsx)에 나오는 말. 영어 화면은 같은 꼴의 말을 건넨다. */
+/** 월세 화면(RentTable.tsx), 겹쳐 보기(FirstRoom.tsx)에 나오는 말. 영어 화면은 같은 꼴의 말을 건넨다. */
 export const ROOM_WORDS = {
   keep, won, name: shortName, size: pyeong, pause,
   /** 바닥에 눕힌 글자의 크기(cm) */
@@ -226,8 +227,8 @@ export const SCAN_WORDS = {
   keep, name: shortName, size: pyeong, metres, basis: basisLine,
   /** 고른 동네와 찍은 방(㎡)을 견준 한 줄 */
   wider: (at: SizeRow, area: number | null) => widerLine(at, area === null ? null : { label: "이\u00a0방", area, mine: true }),
-  /** 첫 화면의 주소. link는 거기에 동네와 돈을 실은 것이고, linkName은 그 주소에 적히는 동네 이름이다. */
-  home: "/", linkName: (name: string) => name, link: (shared: Shared) => `/${shareHash(shared)}`,
+  /** 월세 화면의 주소. link는 거기에 동네와 돈을 실은 것이고, linkName은 그 주소에 적히는 동네 이름이다. */
+  start: "/", home: "/rent", linkName: (name: string) => name, link: (shared: Shared) => `/rent${shareHash(shared)}`,
 
   title: ["한 바퀴 돌면", "내 방 평면도"],
   lead: "방 가운데 서서 휴대폰을 세워 들고 천천히 도세요. AI가 벽과 천장, 창과 문을 찾아 평면도를 그려요.",
@@ -294,7 +295,7 @@ export const SCAN_WORDS = {
     title: "남겨 둔 방", list: "겹쳐 볼 방 두 개", more: "하나 더 누르면 겹쳐 봐요", alone: "하나 더 찍어 남기면 겹쳐 봐요",
     paid: ({ deposit, rent }: Pick<KeptRoom, "deposit" | "rent">) => [deposit === null ? "" : `보증금 ${won(deposit)}`, rent === null ? "" : `월세 ${won(rent)}`].filter(Boolean).join(", "),
     day: (iso: string) => `${dayName(iso)}에 찍음`, doubt: "크게\u00a0틀릴\u00a0수\u00a0있어요",
-    /** 첫 화면에서 남겨 둔 방으로 가는 링크 */
+    /** 월세 화면에서 남겨 둔 방으로 가는 링크 */
     link: (n: number) => (n > 1 ? `찍어 둔 방 ${n}개 겹쳐 보기` : "찍어 둔 방 보기"),
   },
 
@@ -309,6 +310,28 @@ export const SCAN_WORDS = {
   },
 };
 export type ScanWords = typeof SCAN_WORDS;
+
+/** 그 쪽을 보는 창에 그 달에 해가 바로 드는 시각. 앞 건물과 날씨는 모르므로 시간 단위로만 말한다. */
+export function sunHours(facing: number, month: number): string {
+  const spans = sunlightIn(facing, month).map(({ from, to }) => [Math.ceil(from / 60), Math.floor(to / 60)] as const).filter(([from, to]) => to > from);
+  return spans.length ? `${spans.map(([from, to]) => `${from}\u2060~\u2060${to}시`).join(", ")}에 해가 들어요` : "해가 바로 안 들어요";
+}
+/** 첫 화면에서 방을 둘러볼 때 */
+export const LOOK_WORDS = {
+  title: ["자취방을 비추면", "확인할 것이 붙어요"], open: "내 방 비추기",
+  look: { view: "컴퓨터로 그린 예시 방", drag: "옆으로 밀어서 둘러보세요", turn: "휴대폰을 돌려서 둘러보세요", spots: "방에서 확인할 것" },
+  count: (answers: number) => `AI가 ${answers}번 말했어요`,
+  basis: (answers: number) => `방 구할 때 묻는 질문에 AI가 한 답 ${answers}개에서 확인하라고 한 것을 셌어요.`,
+  sun: (facing: number, month: number) => `${sideOf(facing)} 창이라 ${month}월엔 ${sunHours(facing, month)}`,
+  facing: (answers: number, facing: number) => `AI 답 ${answers}개 중 창이 어느 쪽인지 보라고 한 답은 ${facing}개예요. 방을 비추면 나침반으로 찾아요.`,
+  tips: {
+    mold: "천장 구석의 벽지가 들뜨거나 얼룩졌는지 보세요",
+    size: "한 바퀴 비추면 나와요. 이 방은 약 3.9평이에요",
+    lock: "문을 직접 잠가 보고 공동현관도 확인하세요",
+    night: "집에서 역까지 밤에 한 번 걸어 보세요",
+    noise: "옆집 쪽 벽에 붙어서 1분만 조용히 들어 보세요",
+  },
+};
 
 /** 주소에 적힌 동네 이름. 깨진 주소면 null */
 export function nameIn(param: string): string | null {

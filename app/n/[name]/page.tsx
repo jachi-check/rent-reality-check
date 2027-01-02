@@ -70,7 +70,7 @@ export default async function PlaceDetail({ params }: { params: Promise<{ name: 
       <div className="in">
         <h1 className="page-title">{breakable(page.name)}</h1>
         <p className="read">{period(site.book.from, site.book.to)} 맺고 신고한 새 월세 계약이에요. 임대면적 {site.book.areaMax}㎡ 이하이고 아파트는 뺐어요. {ageNote(site.book.to, site.week)}{dongs && ` ${josa(dongs, "을", "를")} 함께 셌어요.`}</p>
-        <p style={{ marginTop: 8 }}><a href={`/?n=${encodeURIComponent(page.name)}`}>이 동네에서 본 방 대 보기</a>{page.place.scope === "dongs" && inGu.map((p) => <span key={p.name}>, <a href={`/n/${encodeURIComponent(p.name)}`}>{p.name} 전체 보기</a></span>)}</p>
+        <p style={{ marginTop: 8 }}><a href={`/rent?n=${encodeURIComponent(page.name)}`}>이 동네에서 본 방 대 보기</a>{page.place.scope === "dongs" && inGu.map((p) => <span key={p.name}>, <a href={`/n/${encodeURIComponent(p.name)}`}>{p.name} 전체 보기</a></span>)}</p>
         <p style={{ marginTop: 8 }}><a href={kakaoMap(`${shortName(page.name)} 부동산`)}>카카오맵에서 {shortName(page.name)} 부동산 찾기</a></p>
         {site.stale[Q_JACHI] && <StaleNotice week={site.week} reason={site.stale[Q_JACHI]} />}
       </div>

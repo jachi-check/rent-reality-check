@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
-import { RoomCheck, type RoomPlace, type Start } from "../components/RoomCheck.tsx";
-import { WRITER } from "../components/CheckMemo.tsx";
-import { GenRankSource } from "../components/GenRankSource.tsx";
-import { StaleNotice } from "../components/StaleNotice.tsx";
-import { askedLine, askedTotal } from "../lib/asked.ts";
-import { gapHeadline, gapRows } from "../lib/gap.ts";
-import { Q_JACHI } from "../lib/site-info.ts";
-import { checkRoom, SAMPLE } from "../lib/room.ts";
-import { isDong, newestTold, opening, rentAt, shownDongs, START_MONEY } from "../lib/size.ts";
-import { contractsFor, convertedRent, histogram, wolse } from "../lib/verdict.ts";
-import { getAsked, getSite } from "../lib/load.ts";
-import { addDays, ageNote, dayName, keep, monthSpan, period, shorten } from "../lib/words.ts";
+import { RoomCheck, type RoomPlace, type Start } from "../../components/RoomCheck.tsx";
+import { WRITER } from "../../components/CheckMemo.tsx";
+import { GenRankSource } from "../../components/GenRankSource.tsx";
+import { StaleNotice } from "../../components/StaleNotice.tsx";
+import { askedLine, askedTotal } from "../../lib/asked.ts";
+import { gapHeadline, gapRows } from "../../lib/gap.ts";
+import { Q_JACHI } from "../../lib/site-info.ts";
+import { checkRoom, SAMPLE } from "../../lib/room.ts";
+import { isDong, newestTold, opening, rentAt, shownDongs, START_MONEY } from "../../lib/size.ts";
+import { contractsFor, convertedRent, histogram, wolse } from "../../lib/verdict.ts";
+import { getAsked, getSite } from "../../lib/load.ts";
+import { addDays, ageNote, dayName, keep, monthSpan, period, shorten } from "../../lib/words.ts";
 
 export const revalidate = 3600;
-export const metadata: Metadata = { alternates: { canonical: "/" } };
+export const metadata: Metadata = { title: "이 방이면 동네마다 월세 얼마", description: "방 크기를 정하거나 휴대폰으로 방을 찍으면, 그 크기의 방이 서울 동네마다 월세 얼마에 계약됐는지 보여 줘요.", alternates: { canonical: "/rent" } };
 
 export default async function Home() {
   const site = await getSite();

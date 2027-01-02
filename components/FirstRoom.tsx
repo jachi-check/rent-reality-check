@@ -36,7 +36,7 @@ function LaidRooms({ words, base, here, most }: { words: RoomWords; base: Base; 
     other={tag ? { corners: likeRoom(base.corners, area / mine), small: tag === me, label: `${tag.name}${words.pause(tag.name)}${tag.size}` } : null} />;
 }
 
-/** 첫 화면 바로 아래. 동네를 누르거나 월세를 밀면 바탕 방에 겹친 선이 그 넓이까지 움직인다. */
+/** 월세 화면 바로 아래. 동네를 누르거나 월세를 밀면 바탕 방에 겹친 선이 그 넓이까지 움직인다. */
 export function FirstRoom({ words, dongs, here, base, rent, most, line, doubt, basis, onPlace, onRent, source }: {
   words: RoomWords;
   /** 고를 수 있는 동네. 아직 못 쟀으면 room이 null이다. */

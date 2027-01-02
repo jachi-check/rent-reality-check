@@ -54,7 +54,7 @@ export default async function Ask() {
         </ol>
         <p><a className="pick main" href="/scan">내 방 크기 재기</a></p>
         <p className="note read">{keep("천장 높이를 2.3m로 보고 휴대폰 기울기로 어림한 값이에요. 가구를 사기 전에는 줄자로 다시 재세요. 카메라 화면은 이 기기 밖으로 나가지 않아요.")}</p>
-        <p><a href="/">AI가 추천한 동네는 내 돈이면 몇 평인지 보기</a></p>
+        <p><a href="/rent">AI가 추천한 동네는 내 돈이면 몇 평인지 보기</a></p>
       </section>
 
       <section className="in section">
@@ -92,7 +92,7 @@ export default async function Ask() {
         <p className="read">{keep("재는 방법은 줄자, 치수, 실측, 걸음으로 세기, 침대나 책상이 들어가는지처럼 방을 재는 말이 있는지 찾았어요.")}</p>
         <p className="read">{keep("GenRank.com이 매주 묻는 집에 관한 질문 가운데, 서울에서 혼자 살 방을 구하는 사람이 물을 만한 것을 골랐어요. 재는 방법을 물은 질문은 아니에요. AI 답만 보고 방을 보러 가면 무엇을 빠뜨리기 쉬운지 보려고 셌어요.")}</p>
         <p><a href="/how">다른 계산 방법과 한계 보기</a></p>
-        <p><a href="/">첫 화면에서 내 돈으로 방 크기 재기</a></p>
+        <p><a href="/rent">내 돈으로 방 크기 재기</a></p>
       </section>
     </>
   );
